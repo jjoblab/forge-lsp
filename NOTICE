@@ -1,0 +1,13 @@
+forge-lsp
+Copyright 2026 jjoblab
+
+Ce produit inclut des logiciels développés par des tiers :
+- ECJ (org.eclipse.jdt:ecj, EPL-2.0) — consommé via l'artefact patché
+  « ecj-art » publié par le dépôt jjoblab/forge (partie I-A de la mission) ;
+  les modifications y sont décrites dans META-INF/ECJ-ART-MODIFICATIONS.txt
+  du dit artefact.
+- La grammaire Kotlin vendorée (JetBrains, Apache-2.0) — reprise du dépôt
+  jjoblab/code-lsp à partir du lot L6 ; provenance consignée dans
+  docs/PROVENANCE.md.
+Tout code repris de jjoblab/code-lsp (Apache-2.0, même propriétaire) est
+consigné dans docs/PROVENANCE.md (origine, commit source, modifications).
