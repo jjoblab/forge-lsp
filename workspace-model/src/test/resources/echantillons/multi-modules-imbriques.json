@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "generator": {
+    "name": "forge-lsp-gradle-init",
+    "version": "0.1.0",
+    "buildTool": "gradle",
+    "buildToolVersion": "8.10.2"
+  },
+  "workspaceRoot": "/home/u/MonApp",
+  "jdk": {
+    "release": 17
+  },
+  "modules": [
+    {
+      "id": ":a",
+      "dir": "/home/u/MonApp/a",
+      "kind": "java-library",
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [
+            "/home/u/MonApp/a/src/main/java"
+          ],
+          "kotlinRoots": [],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "compilerPlugins": []
+    },
+    {
+      "id": ":a:b",
+      "dir": "/home/u/MonApp/a/b",
+      "kind": "java-library",
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [
+            "/home/u/MonApp/a/b/src/main/java"
+          ],
+          "kotlinRoots": [],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "dependencies": {
+        "compile": [],
+        "test": [],
+        "modules": [
+          {
+            "module": ":a",
+            "scope": "api"
+          }
+        ],
+        "annotationProcessors": [],
+        "kspProcessors": []
+      },
+      "compilerPlugins": []
+    },
+    {
+      "id": ":app",
+      "dir": "/home/u/MonApp/app",
+      "kind": "kotlin-jvm",
+      "language": {
+        "kotlin": {
+          "languageVersion": "2.1",
+          "jvmTarget": "17",
+          "freeCompilerArgs": []
+        }
+      },
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [],
+          "kotlinRoots": [
+            "/home/u/MonApp/app/src/main/kotlin"
+          ],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "dependencies": {
+        "compile": [],
+        "test": [],
+        "modules": [
+          {
+            "module": ":a:b",
+            "scope": "implementation"
+          }
+        ],
+        "annotationProcessors": [],
+        "kspProcessors": []
+      },
+      "compilerPlugins": []
+    }
+  ]
+}
