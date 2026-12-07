@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "1.0.0",
+  "generator": {
+    "name": "forge-lsp-gradle-init",
+    "version": "0.1.0",
+    "buildTool": "gradle",
+    "buildToolVersion": "8.10.2"
+  },
+  "workspaceRoot": "/home/u/MonApp",
+  "generatedAt": "2026-12-07T13:00:00Z",
+  "freshness": {
+    "modelHash": "sha256:7e8f9a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d",
+    "buildFilesHash": "sha256:2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a"
+  },
+  "jdk": {
+    "release": 17,
+    "home": "/usr/lib/jvm/temurin-17"
+  },
+  "modules": [
+    {
+      "id": ":app",
+      "dir": "/home/u/MonApp/app",
+      "kind": "android-application",
+      "variant": {
+        "active": "debug",
+        "available": [
+          "debug",
+          "release"
+        ]
+      },
+      "language": {
+        "javaRelease": 17,
+        "kotlin": {
+          "languageVersion": "2.1",
+          "apiVersion": "2.1",
+          "jvmTarget": "17",
+          "freeCompilerArgs": []
+        }
+      },
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [
+            "/home/u/MonApp/app/src/main/java"
+          ],
+          "kotlinRoots": [
+            "/home/u/MonApp/app/src/main/kotlin"
+          ],
+          "resourceRoots": [],
+          "generatedRoots": [
+            {
+              "path": "/home/u/MonApp/app/build/generated/data_binding_base_class_source_out/debug",
+              "origin": "viewbinding",
+              "language": "java"
+            },
+            {
+              "path": "/home/u/MonApp/app/build/generated/ksp/debug/kotlin",
+              "origin": "ksp",
+              "language": "kotlin"
+            },
+            {
+              "path": "/home/u/MonApp/app/build/generated/source/buildConfig/debug",
+              "origin": "buildconfig",
+              "language": "java"
+            }
+          ],
+          "dependsOn": []
+        },
+        {
+          "name": "test",
+          "javaRoots": [],
+          "kotlinRoots": [],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": [
+            "main"
+          ]
+        }
+      ],
+      "dependencies": {
+        "compile": [
+          {
+            "path": "/home/u/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.1.0/0123456789abcdef/kotlin-stdlib-2.1.0.jar",
+            "kind": "jar",
+            "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.1.0",
+            "sources": "/home/u/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.1.0/fedcba9876543210/kotlin-stdlib-2.1.0-sources.jar",
+            "classes": []
+          },
+          {
+            "path": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0",
+            "kind": "aar-exploded",
+            "coordinate": "androidx.appcompat:appcompat:1.7.0",
+            "classes": [
+              "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/jars/classes.jar"
+            ],
+            "rTxt": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/R.txt",
+            "resDir": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/res",
+            "manifest": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/AndroidManifest.xml"
+          }
+        ],
+        "test": [],
+        "modules": [
+          {
+            "module": ":core",
+            "scope": "api"
+          }
+        ],
+        "annotationProcessors": [],
+        "kspProcessors": [
+          "/home/u/.gradle/caches/modules-2/files-2.1/androidx.room/room-compiler/2.6.1/3c4d5e6f708192a3/room-compiler-2.6.1.jar"
+        ]
+      },
+      "compilerPlugins": [
+        {
+          "id": "compose",
+          "jar": "/home/u/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compose-compiler-plugin-embeddable/2.1.0/4d5e6f708192a3b4/kotlin-compose-compiler-plugin-embeddable-2.1.0.jar",
+          "options": []
+        }
+      ],
+      "android": {
+        "namespace": "com.exemple.app",
+        "applicationId": "com.exemple.app",
+        "compileSdk": 35,
+        "minSdk": 24,
+        "targetSdk": 35,
+        "platformJar": "/home/u/Android/Sdk/platforms/android-35/android.jar",
+        "manifest": {
+          "source": "/home/u/MonApp/app/src/main/AndroidManifest.xml",
+          "merged": "/home/u/MonApp/app/build/intermediates/merged_manifests/debug/AndroidManifest.xml"
+        },
+        "resourceDirs": [
+          "/home/u/MonApp/app/src/main/res"
+        ],
+        "generatedResourceDirs": [],
+        "assetDirs": [
+          "/home/u/MonApp/app/src/main/assets"
+        ],
+        "buildFeatures": {
+          "viewBinding": true,
+          "compose": true,
+          "buildConfig": true,
+          "dataBinding": false
+        },
+        "rClassJar": "/home/u/MonApp/app/build/intermediates/compile_and_runtime_not_namespaced_r_class_jar/debug/R.jar"
+      }
+    },
+    {
+      "id": ":core",
+      "dir": "/home/u/MonApp/core",
+      "kind": "java-library",
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [
+            "/home/u/MonApp/core/src/main/java"
+          ],
+          "kotlinRoots": [],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "compilerPlugins": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "module": ":app",
+      "message": "kapt non exécuté : processeurs non résolus"
+    }
+  ]
+}
