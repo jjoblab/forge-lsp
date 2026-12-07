@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1.0.0",
+  "generator": {
+    "name": "forge-lsp-gradle-init",
+    "version": "0.1.0",
+    "buildTool": "gradle",
+    "buildToolVersion": "8.10.2"
+  },
+  "workspaceRoot": "/home/u/MonApp",
+  "jdk": {
+    "release": 17
+  },
+  "modules": [
+    {
+      "id": ":ui-kit",
+      "dir": "/home/u/MonApp/ui-kit",
+      "kind": "android-library",
+      "variant": {
+        "active": "debug",
+        "available": [
+          "debug",
+          "release"
+        ]
+      },
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [
+            "/home/u/MonApp/ui-kit/src/main/java"
+          ],
+          "kotlinRoots": [
+            "/home/u/MonApp/ui-kit/src/main/kotlin"
+          ],
+          "resourceRoots": [
+            "/home/u/MonApp/ui-kit/src/main/res"
+          ],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "dependencies": {
+        "compile": [
+          {
+            "path": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0",
+            "kind": "aar-exploded",
+            "coordinate": "androidx.appcompat:appcompat:1.7.0",
+            "classes": [
+              "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/jars/classes.jar"
+            ],
+            "rTxt": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/R.txt",
+            "resDir": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/res",
+            "manifest": "/home/u/.gradle/caches/transforms-3/abcdef12/transformed/appcompat-1.7.0/AndroidManifest.xml"
+          },
+          {
+            "path": "/home/u/.gradle/caches/transforms-3/fedcba98/transformed/material-1.12.0",
+            "kind": "aar-exploded",
+            "coordinate": "com.google.android.material:material:1.12.0",
+            "classes": [
+              "/home/u/.gradle/caches/transforms-3/fedcba98/transformed/material-1.12.0/jars/classes.jar"
+            ],
+            "rTxt": "/home/u/.gradle/caches/transforms-3/fedcba98/transformed/material-1.12.0/R.txt",
+            "resDir": "/home/u/.gradle/caches/transforms-3/fedcba98/transformed/material-1.12.0/res",
+            "manifest": "/home/u/.gradle/caches/transforms-3/fedcba98/transformed/material-1.12.0/AndroidManifest.xml"
+          }
+        ],
+        "test": [],
+        "modules": [],
+        "annotationProcessors": [],
+        "kspProcessors": []
+      },
+      "compilerPlugins": [],
+      "android": {
+        "namespace": "com.exemple.uikit",
+        "compileSdk": 35,
+        "minSdk": 24,
+        "targetSdk": 35,
+        "platformJar": "/home/u/Android/Sdk/platforms/android-35/android.jar",
+        "manifest": {
+          "source": "/home/u/MonApp/ui-kit/src/main/AndroidManifest.xml"
+        },
+        "resourceDirs": [
+          "/home/u/MonApp/ui-kit/src/main/res"
+        ],
+        "generatedResourceDirs": [],
+        "assetDirs": [],
+        "buildFeatures": {
+          "viewBinding": true,
+          "compose": false,
+          "buildConfig": false,
+          "dataBinding": false
+        }
+      }
+    }
+  ]
+}
