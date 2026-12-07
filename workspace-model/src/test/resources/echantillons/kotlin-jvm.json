@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1.0.0",
+  "generator": {
+    "name": "forge-lsp-gradle-init",
+    "version": "0.1.0",
+    "buildTool": "gradle",
+    "buildToolVersion": "8.10.2"
+  },
+  "workspaceRoot": "/home/u/MonApp",
+  "jdk": {
+    "release": 17
+  },
+  "modules": [
+    {
+      "id": ":core",
+      "dir": "/home/u/MonApp/core",
+      "kind": "java-library",
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [
+            "/home/u/MonApp/core/src/main/java"
+          ],
+          "kotlinRoots": [],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "compilerPlugins": []
+    },
+    {
+      "id": ":math",
+      "dir": "/home/u/MonApp/math",
+      "kind": "kotlin-jvm",
+      "language": {
+        "javaRelease": 17,
+        "kotlin": {
+          "languageVersion": "2.1",
+          "apiVersion": "2.1",
+          "jvmTarget": "17",
+          "freeCompilerArgs": [
+            "-Xjvm-default=all"
+          ]
+        }
+      },
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [],
+          "kotlinRoots": [
+            "/home/u/MonApp/math/src/main/kotlin"
+          ],
+          "resourceRoots": [
+            "/home/u/MonApp/math/src/main/resources"
+          ],
+          "generatedRoots": [],
+          "dependsOn": []
+        },
+        {
+          "name": "test",
+          "javaRoots": [],
+          "kotlinRoots": [
+            "/home/u/MonApp/math/src/test/kotlin"
+          ],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": [
+            "main"
+          ]
+        }
+      ],
+      "dependencies": {
+        "compile": [
+          {
+            "path": "/home/u/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.1.0/0123456789abcdef/kotlin-stdlib-2.1.0.jar",
+            "kind": "jar",
+            "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.1.0",
+            "classes": []
+          }
+        ],
+        "test": [],
+        "modules": [
+          {
+            "module": ":core",
+            "scope": "api"
+          }
+        ],
+        "annotationProcessors": [],
+        "kspProcessors": []
+      },
+      "compilerPlugins": []
+    }
+  ]
+}
