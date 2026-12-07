@@ -13,28 +13,61 @@
 
 ## Lot L1 — `workspace-model` (2026-12-08)
 
-- Branche `lot/L1-workspace-model`.
+- Branche `lot/L1-workspace-model`, commit `d44895a`, PR #1 fusionnée
+  dans `main` (`8f048a0`), CI verte.
 - ADR 0002 : bibliothèque JSON = kotlinx-serialization-json 1.9.0 en mode
-  DOM (aucun codegen, aucune réflexion — identifiants anglais partout, D8).
+  DOM (aucun codegen, aucune réflexion).
 - ADR 0003 : politique erreurs bloquantes / avertissements tolérés / notes
-  (champs inconnus ignorés mais comptés) ; messages français avec pointeur
-  JSON ; `dependsOn`/`dependencies.modules` qui ne résolvent pas = erreurs.
-- Schéma `schemas/workspace-model.schema.json` (2020-12, famille 1.x,
-  URL stable pour le vendorage par Forge — partie I-B) embarqué en
-  ressource du jar.
-- Bibliothèque `jo.forge.lsp.model` : types, `ModelReader` (validation
-  complète, l'inventaire des problèmes ne s'arrête pas à la première
-  faute), `ModelWriter` (écriture déterministe : ordre de clés fixe,
-  listes triées — exception `freeCompilerArgs`, point fixe prouvé par
-  les golden), `ContractVersion`/migrations (famille 1 inaugurale),
-  `ModelIo` (UTF-8, BOM toléré, écriture atomique), CLI `model validate`.
-- 6 échantillons golden générés par le rédacteur (régénération
-  `-DforgeLsp.golden.regenerate=true`) ; 34 tests verts :
-  golden/roundtrip/déterminisme, conformité au schéma (networknt, test
-  seul), rejets clairs (13 cas), champs inconnus, migrations, CLI.
-- `checkArchitecture` vert (15 modules, 34 dépendances autorisées).
-- Correctifs en cours de lot (trouvés par les tests) : pointeurs racine
-  en double slash ; `checkPath` court-circuitait l'antislash derrière le
-  chemin relatif (un chemin Windows cumule maintenant les deux
-  signalements) ; `dependsOn` fantôme rétrogradé en avertissement par
-  erreur — remonté en erreur (ADR) ; CLI : fichier illisible = sortie 2.
+  (champs inconnus ignorés mais comptés).
+- Schéma `schemas/workspace-model.schema.json` (2020-12, famille 1.x)
+  embarqué en ressource du jar ; bibliothèque complète (lecture,
+  validation à pointeurs JSON, écriture déterministe — point fixe prouvé
+  par les golden, migrations, E/S atomique) ; CLI `model validate` ;
+  6 échantillons golden générés par le rédacteur ; 34 tests verts ;
+  `checkArchitecture` vert.
+
+## Lot L2 — `lsp-core` + `testing` + providers (2026-12-08)
+
+- Branche `lot/L2-lsp-core` (depuis `main` à jour).
+- ADR 0004 : **lsp4j 0.21.2** après mesure — jars 1,55 Mo (lsp4j 1,13 +
+  jsonrpc 0,14 + gson 0,28), dexage d8 sans erreur : 695 Ko (min-api 26),
+  704 Ko (min-api 19) ; preuve de famille : code-lsp livre déjà
+  lsp4j+gson dexés. Moteurs libres de lsp4j (API de lsp-core).
+- ADR 0005 : source de modèle NEUTRE injectée (`ModelSource`) — lsp-core
+  ne dépend d'aucun fournisseur (règles ADR 0001), l'adaptation vivra
+  dans server-* (L8) ; ordonnanceur priorisé (SAISIE > DIAGNOSTICS >
+  INDEX), annulation coopérative.
+- `lsp-core` : ForgeLspServer (LanguageServer + TextDocumentService +
+  WorkspaceService + ForgeLspRequests @JsonSegment), client étendu
+  ForgeLspClient (notification `forgeLsp/workspace/changed`), requêtes
+  `forgeLsp/workspace/status|refresh`, DocumentStore (incrémental UTF-16,
+  emoji = 2 unités, repli disque), LineIndex (bornes tolérantes),
+  Scheduler (priorités, `-32800`, jeton), Logger (puits + rotation),
+  MemoryBudget (LRU, basse mémoire), SymbolIndex/CrossLanguageSymbolIndex
+  (contrats), LspServerFactory (stdio + socket, crochet de sous-classe),
+  ServerOptions (--workspace/--stdio/--socket/--max-heap/--low-memory/
+  --cache-dir/--log-level/--no-k2).
+- `provider-api` : SPI ModelProvider (découverte, chargement, surveillance,
+  fichiers de build) + FileWatching (amortissement d'rafale) +
+  BuildFilesHash (algorithme-contrat pour Forge I-B et le script L7).
+- `provider-static` : `.forge-lsp.json` (assouplissements signalés en
+  notes) + Conventions (mode sans modèle annoncé, pas de kind Android
+  prétendu sans namespace) ; repli conventions sur fichier invalide.
+- `provider-file` : `.forge/workspace.json` (validation complète,
+  fraîcheur par empreinte).
+- `testing` : harnais en processus (deux lanceurs lsp4j sur tubes croisés
+  — le VRAI filage JSON-RPC), client capturant, source scriptée.
+- **Acceptation L2 prouvée (6/6)** : démarre ; initialize **74 ms**
+  (< 300 ms) ; charge le modèle (statut + notification) ; recharge sur
+  modification (amorti 150 ms, modules touchés annoncés) ; annule une
+  requête par le VRAI `$/cancelRequest` (réponse -32800, arrêt
+  coopératif) ; arrêt propre (source arrêtée).
+- Leçons : Kotlin = commentaires IMBRIQUÉS (un « forgeLsp/test/* » dans
+  un KDoc ouvre un commentaire — compilation cassée) ; lsp4j rejette les
+  services locaux à délégation multiple (« Duplicate RPC method exit ») —
+  sous-classer ForgeLspServer à la place ; les ids de requête lsp4j
+  partent de 1 (incrementAndGet) ; `RemoteEndpoint` intercepte
+  nativement `$/cancelRequest` (annulation du future → whenComplete →
+  jeton) ; ids de `ServerCapabilities.textDocumentSync` en Either.
+- 16 tests lsp-core + 5 provider-static + 5 provider-file + 6
+  acceptation testing, `checkArchitecture` vert.

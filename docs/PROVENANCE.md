@@ -9,6 +9,7 @@
 |---|---|---|---|---|
 | 2026-12-07 | *aucun code porté à ce jour* — le lot L0 ne reprend que de la documentation (cet inventaire cite code-lsp) | — | — | — |
 | 2026-12-08 | Lot L1 (`workspace-model/` : schéma, bibliothèque, CLI, échantillons) | **code neuf** — rien de porté ; la structure de l'exemple JSON du prompt de mission (§5.2) inspire les échantillons golden | — (Apache-2.0 du dépôt) | — |
+| 2026-12-08 | Lot L2 (`lsp-core/`, `provider-api/`, `provider-static/`, `provider-file/`, `testing/`) | **code neuf** — rien de porté de code-lsp ; dépendances tierces : lsp4j 0.21.2 + gson (EPL-2.0, ADR 0004, bibliothèque publiée — pas du code repris), kotlinx-serialization-json (L1) | — (Apache-2.0 du dépôt) | — |
 
 ## Méthode
 
