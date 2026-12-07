@@ -31,7 +31,7 @@
 |---|---|---|
 | L0 | Fondations : squelette, ADR 0001, CI + garde, inventaire, parité (vide), provenance | **terminé, poussé** (2026-12-07, `33415e2`) |
 | L1 | `workspace-model` : schéma 1.0.0, bibliothèque, 6 échantillons golden, `model validate` | **terminé, fusionné** (2026-12-08, PR #1, `8f048a0`) |
-| L2 | `lsp-core` + `testing` + `provider-api` + `provider-static` + `provider-file` | **en cours** (branche `lot/L2-lsp-core`, 2026-12-08) |
+| L2 | `lsp-core` + `testing` + `provider-api` + `provider-static` + `provider-file` | **terminé, fusionné** (2026-12-08, PR #2, `6daa13f`) |
 | L3 | Partie I-A dans Forge (`ecj-art` propre, publié) | à faire (parallèle) |
 | L4 | `engine-java` (parité puis P0/P1) | à faire |
 | L5 | `engine-xml` (générique puis Android) | à faire |

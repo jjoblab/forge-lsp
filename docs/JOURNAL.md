@@ -28,7 +28,8 @@
 
 ## Lot L2 — `lsp-core` + `testing` + providers (2026-12-08)
 
-- Branche `lot/L2-lsp-core` (depuis `main` à jour).
+- Branche `lot/L2-lsp-core`, commit `44ff9c6`, PR #2 fusionnée dans
+  `main` (`6daa13f`), CI verte (runs 4 et 5).
 - ADR 0004 : **lsp4j 0.21.2** après mesure — jars 1,55 Mo (lsp4j 1,13 +
   jsonrpc 0,14 + gson 0,28), dexage d8 sans erreur : 695 Ko (min-api 26),
   704 Ko (min-api 19) ; preuve de famille : code-lsp livre déjà
