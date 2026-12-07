@@ -72,3 +72,28 @@
   jeton) ; ids de `ServerCapabilities.textDocumentSync` en Either.
 - 16 tests lsp-core + 5 provider-static + 5 provider-file + 6
   acceptation testing, `checkArchitecture` vert.
+
+## Hors lot — diagnostics Forge appareil reçus et archivés (2026-12-08)
+
+- Quatre rapports de diagnostic appareil (coquille 0.4.9, moteur 0.4.10,
+  Samsung SM-A235M, Android 14 / SDK 34) : `kotlin-simple`,
+  `application-kotlin` et `application-bibliotheque` échouent sur
+  `compileKotlin` — *Failed resolution of: Ljava/lang/management/
+  ManagementFactory;* (API JVM absente d'ART, référencée par
+  kotlin-compiler-embeddable dexé) ; `application-android` (Java pur)
+  construit jusqu'à l'APK signé. Tout le reste du pipeline
+  (resolveDependencies, processResources, compileJava ECJ, dex,
+  packageApk, signApk) est sain sur l'appareil.
+- Archivage : `jjoblab/forge` — rapports bruts + synthèse dans
+  `docs/diagnostics/2026-12-07-kotlin-managementfactory/` (PR #3
+  fusionnée, commit `c165e50`) ; suivi ouvert dans l'issue forge #2.
+- Décision du mainteneur : la correction Forge sera faite **plus tard ou
+  en parallèle des lots L3 / L4 / L7** — L3 (`ecj-art`) publie précisément
+  le savoir-faire « bibliothèques compilateur patchées pour ART » qui
+  s'appliquera au compilateur Kotlin. Aucun travail moteur engagé
+  maintenant.
+- CI Forge vérifiée au passage : run 177 (tag v0.4.10) — les 4 jobs
+  verts (tests, banc, hygiène, publication) ; `main` vert (run 176). Le
+  run cache-precompile n° 2 (13:31 UTC, 2026-12-07) a échoué AVANT le
+  correctif `9e25fee` (CWD du publieur) ; la prochaine exécution
+  programmée (créneau du lundi) validera le correctif.
