@@ -11,17 +11,17 @@
 
 | Fonctionnalité | Priorité (§7.1) | Spéc. code-lsp | État |
 |---|---|---|---|
-| initialize / shutdown, cycle de vie | P0 | à recenser au portage | à porter |
-| Synchronisation de documents (incrémentale) | P0 | à recenser | à porter |
-| Diagnostics (ECJ complet, sévérités) | P0 | à recenser | à porter |
-| Complétion | P0 | à recenser | à porter |
-| Hover, signature help | P0 | à recenser | à porter |
-| definition / declaration / typeDefinition | P0 | à recenser | à porter |
-| references / documentSymbol / workspaceSymbol | P0 | à recenser | à porter |
-| rename, code actions, imports | P1 | à recenser | à porter |
-| semantic tokens, inlay hints, folding | P1 | à recenser | à porter |
-| Index persistant des dépendances | P0 | à recenser | à porter |
-| Classes Android (R, BuildConfig, ViewBinding) | P0 | à recenser | à porter |
+| initialize / shutdown, cycle de vie | P0 | cycle de vie = lsp-core (L2, 16 tests) ; l'adaptateur s'installe sans lui | porté (L4 : ADR 0007) |
+| Synchronisation de documents (incrémentale) | P0 | StatesDocuments repris (plein texte copy-on-write + époques) ; DoubleBufferTest reporté (traversait protocol.LspConverter — à réécrire contre l'adaptateur) | porté (L4) |
+| Diagnostics (ECJ complet, sévérités) | P0 | 104 suites du cahier portées vertes (fiches 001–066, cohérence P1–P8) ; publication push débouncée + pull 3.17 testés à l'assemblage | porté (L4 : 677 tests) |
+| Complétion | P0 | suites completion/ portées (fiches 036/043/044/050/053…) ; servie par le vrai protocole à l'assemblage | porté (L4) |
+| Hover, signature help | P0 | suites hover/, signature/ portées | porté (L4) |
+| definition / declaration / typeDefinition | P0 | navigation/ portée (superDefinition, cibles binaires jdt://) | porté (L4) |
+| references / documentSymbol / workspaceSymbol | P0 | navigation/ (usages, QueryExecutor) + SymbolsSpace/SymbolsDocument repris | porté (L4) |
+| rename, code actions, imports | P1 | rename/ (collisions typées AVANT écriture), codeactions/ (ModCommand), imports/ portés ; href G-023 reporté à l'adaptateur | porté (L4) |
+| semantic tokens, inlay hints, folding | P1 | coloring/, inlay/, folding/ portés | porté (L4) |
+| Index persistant des dépendances | P0 | CIDX retiré de code-lsp → code NEUF IndexJarPersistant (ADR 0007) : cache disque versionné, 0 re-scan au 2e démarrage, invalidation par empreinte, membersStatic à la demande | porté (L4 : 6 tests) |
+| Classes Android (R, BuildConfig, ViewBinding) | P0 | androidproject/ porté (classes light V-B) ; scénarios modèle→moteur testés à l'assemblage : R + BuildConfig + ViewBinding + plateforme (SDK-gated) | porté (L4) |
 
 ## Kotlin (`engine-kotlin` ← `lsp-kotlin/moteur`, étage 1)
 
