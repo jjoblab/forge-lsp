@@ -13,6 +13,12 @@ import java.util.concurrent.TimeUnit
  */
 internal object FixturesGradle {
 
+    /** Le JDK du bac à sable (convention des tests L7), s'il est présent. */
+    private val JDK_OUTILS: Path = Path.of("/home/z/my-project/tools/jdk-17.0.21.1+2")
+
+    /** Le SDK Android du bac à sable, avec la plateforme de compilation 34. */
+    private val SDK_OUTILS: Path = Path.of("/home/z/my-project/tools/android-sdk")
+
     /** La racine du dépôt, retrouvée en remontant depuis le répertoire de travail du test. */
     fun racineDuDepot(): Path {
         var dir = Path.of(System.getProperty("user.dir")).toAbsolutePath()
@@ -36,12 +42,32 @@ internal object FixturesGradle {
         return cible
     }
 
-    /** Le JAVA_HOME à transmettre au sous-processus : l'environnement, sinon la JVM du test. */
+    /**
+     * Le JAVA_HOME transmis au sous-processus : le JDK du bac à sable d'abord
+     * (Java 17, la version du dépôt), sinon l'environnement, sinon la JVM du
+     * test.
+     */
     fun javaHome(): String {
+        if (Files.isDirectory(JDK_OUTILS)) return JDK_OUTILS.toAbsolutePath().toString()
         val deLenvironnement = System.getenv("JAVA_HOME")
         if (!deLenvironnement.isNullOrBlank()) return deLenvironnement
         return System.getProperty("java.home")
     }
+
+    /**
+     * Le ANDROID_HOME transmis au sous-processus Android : le SDK du bac à
+     * sable (avec platforms/android-34) s'il est là, sinon l'environnement —
+     * null si aucun.
+     */
+    fun androidHome(): String? {
+        if (Files.isRegularFile(SDK_OUTILS.resolve("platforms/android-34/android.jar"))) {
+            return SDK_OUTILS.toAbsolutePath().toString()
+        }
+        return System.getenv("ANDROID_HOME")?.takeIf { it.isNotBlank() }
+    }
+
+    /** Le SDK Android avec la plateforme 34 est-il disponible (sinon : test sauté) ? */
+    fun sdkAndroidPresent(): Boolean = androidHome() != null
 
     /** La version majeure du JDK qui exécutera les fixtures (fichier `release`). */
     fun versionMajeureDuJdk(): Int {
@@ -60,21 +86,45 @@ internal object FixturesGradle {
         return nom.removePrefix("gradle-").substringBefore("-")
     }
 
-    /** Le résultat d'une exécution Gradle : code de sortie, sortie console. */
+    /**
+     * Le chemin d'un artefact dans le cache local de Gradle (modules-2) —
+     * c'est de là que le script lit les jars du classpath ; le test golden en
+     * a besoin pour prédire les chemins SANS lire le modèle.
+     */
+    fun artefactDuCache(groupe: String, module: String, version: String, fichier: String): Path {
+        val maison = System.getenv("GRADLE_USER_HOME")?.takeIf { it.isNotBlank() }
+            ?: Path.of(System.getProperty("user.home"), ".gradle")
+        val base = maison.resolve("caches/modules-2/files-2.1/$groupe/$module/$version")
+        val trouves = Files.walk(base).use { flux ->
+            flux.filter { Files.isRegularFile(it) && it.fileName.toString() == fichier }.toList()
+        }
+        return trouves.singleOrNull()
+            ?: error("artefact $fichier introuvable ou ambigu dans $base (${trouves.size} correspondances)")
+    }
+
+    /** Le résultat d'une exécution Gradle : code de sortie, sortie console (stdout + stderr). */
     class ResultatGradle(val code: Int, val sortie: String) {
-        fun reussit(message: String = ""): Boolean = code == 0
+        fun reussit(): Boolean = code == 0
     }
 
     /**
      * Exécute `gradlew -p <fixture> --init-script <script> forgeLspModel`.
-     * [options] s'ajoute en fin de ligne de commande (--offline, --configuration-cache…).
+     * [options] s'ajoute en fin de ligne de commande (--offline, --configuration-cache…)
+     * et [envSupplementaire] s'ajoute à l'environnement (ANDROID_HOME…).
+     * JAVA_HOME est TOUJOURS transmis (le JDK du bac à sable).
      */
-    fun executer(cheminScript: Path, fixture: Path, vararg options: String, tache: String = "forgeLspModel"): ResultatGradle {
+    fun executer(
+        cheminScript: Path,
+        fixture: Path,
+        vararg options: String,
+        tache: String = "forgeLspModel",
+        envSupplementaire: Map<String, String> = emptyMap(),
+    ): ResultatGradle {
         val racine = racineDuDepot()
         val commande = mutableListOf(
             racine.resolve("gradlew").toString(),
-            "-p", fixture.toString(),
-            "--init-script", cheminScript.toString(),
+            "-p", fixture.toAbsolutePath().normalize().toString(),
+            "--init-script", cheminScript.toAbsolutePath().toString(),
             tache,
             "--console=plain",
             "--no-daemon",
@@ -83,6 +133,8 @@ internal object FixturesGradle {
         val processus = ProcessBuilder(commande)
             .redirectErrorStream(true)
             .start()
+        processus.environment()["JAVA_HOME"] = javaHome()
+        envSupplementaire.forEach { (cle, valeur) -> processus.environment()[cle] = valeur }
         val sortie = StringBuilder()
         val lecteur = Thread {
             processus.inputStream.bufferedReader().forEachLine { ligne ->
