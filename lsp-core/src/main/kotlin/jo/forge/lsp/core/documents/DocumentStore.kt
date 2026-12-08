@@ -16,13 +16,17 @@ import org.eclipse.lsp4j.VersionedTextDocumentIdentifier
  *
  * Un document NON ouvert se lit sur le disque (dégradation honnête : les
  * requêtes hors documents ouverts restent possibles, sur l'état du disque).
+ *
+ * Le languageId (ADR 0007) sert au ROUTAGE des requêtes vers l'engine du
+ * langage du document.
  */
 public class DocumentStore public constructor() {
 
-    /** Un document ouvert : URI, version, contenu, index de lignes. */
+    /** Un document ouvert : URI, version, languageId, contenu, index de lignes. */
     public class OpenDocument(
         public val uri: String,
         public val version: Int,
+        public val languageId: String,
         public val content: String,
     ) {
         public val index: LineIndex = LineIndex(content)
@@ -33,7 +37,7 @@ public class DocumentStore public constructor() {
     /** didOpen. */
     public fun didOpen(params: DidOpenTextDocumentParams) {
         val document = params.textDocument
-        opened[document.uri] = OpenDocument(document.uri, document.version, document.text)
+        opened[document.uri] = OpenDocument(document.uri, document.version, document.languageId, document.text)
     }
 
     /** didChange incrémental ou complet (la plage manquante = contenu entier). */
@@ -48,7 +52,7 @@ public class DocumentStore public constructor() {
             if (identifiant is VersionedTextDocumentIdentifier) {
                 version = identifiant.version
             }
-            OpenDocument(identifiant.uri, version, contenu)
+            OpenDocument(identifiant.uri, version, courant?.languageId ?: "", contenu)
         }
     }
 
@@ -61,13 +65,16 @@ public class DocumentStore public constructor() {
     public fun didSave(params: DidSaveTextDocumentParams) {
         params.text?.let { texte ->
             opened.computeIfPresent(params.textDocument.uri) { _, courant ->
-                OpenDocument(courant.uri, courant.version, texte)
+                OpenDocument(courant.uri, courant.version, courant.languageId, texte)
             }
         }
     }
 
     /** Le document ouvert, ou null. */
     public fun open(uri: String): OpenDocument? = opened[uri]
+
+    /** Le languageId du document ouvert, ou null (inconnu / non ouvert). */
+    public fun languageOf(uri: String): String? = opened[uri]?.languageId?.takeIf { it.isNotBlank() }
 
     /** Le contenu effectif : tampon ouvert si présent, sinon le disque, sinon null. */
     public fun content(uri: String): String? {
