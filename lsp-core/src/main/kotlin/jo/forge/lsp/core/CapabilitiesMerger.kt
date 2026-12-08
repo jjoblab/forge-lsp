@@ -1,6 +1,7 @@
 package jo.forge.lsp.core
 
 import org.eclipse.lsp4j.ServerCapabilities
+import org.eclipse.lsp4j.TextDocumentSyncOptions
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 
 /**
@@ -19,7 +20,28 @@ internal object CapabilitiesMerger {
 
     /** Fusionne [contribution] dans [cible] (premier posant gagnant). */
     public fun merge(contribution: ServerCapabilities, cible: ServerCapabilities) {
-        // textDocumentSync et workspace : propriété du SERVEUR, jamais écrasés.
+        // textDocumentSync : le GENRE (Incremental) reste au SERVEUR, mais
+        // les OPTIONS d'un moteur (save includeText, willSaveWaitUntil —
+        // « optimize imports on save » du moteur Kotlin, ADR 0009) traversent :
+        // sans elles, la participation à la sauvegarde serait perdue.
+        if (cible.textDocumentSync == null) {
+            cible.textDocumentSync = contribution.textDocumentSync
+        } else {
+            val options = (contribution.textDocumentSync?.right) ?: null
+            if (options != null) {
+                val genre =
+                    cible.textDocumentSync?.left
+                        ?: (cible.textDocumentSync?.right as? TextDocumentSyncOptions)?.change
+                val fusionnees = TextDocumentSyncOptions()
+                fusionnees.openClose = true
+                fusionnees.change = genre
+                fusionnees.save = options.save
+                fusionnees.willSave = options.willSave
+                fusionnees.willSaveWaitUntil = options.willSaveWaitUntil
+                cible.textDocumentSync = Either.forRight(fusionnees)
+            }
+        }
+        // workspace : propriété du SERVEUR, jamais écrasé.
         if (cible.completionProvider == null) cible.completionProvider = contribution.completionProvider
         if (cible.hoverProvider == null) cible.hoverProvider = contribution.hoverProvider
         if (cible.signatureHelpProvider == null) cible.signatureHelpProvider = contribution.signatureHelpProvider
