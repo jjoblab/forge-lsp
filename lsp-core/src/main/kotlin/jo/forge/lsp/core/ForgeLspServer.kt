@@ -332,22 +332,26 @@ public open class ForgeLspServer(
 
     override fun didOpen(params: DidOpenTextDocumentParams) {
         documents.didOpen(params)
-        engines.all.forEach { it.textDocumentService()?.didOpen(params) }
+        // ADR 0007 : la notification va à l'engine du LANGAGE du document,
+        // pas à TOUS — la fumée multi-langages du lot L8 l'a prise de face
+        // (dans server-all, le moteur Kotlin publiait du kt.syntax sur les
+        // .java ouverts). Sans engine pour le langage : silence honnête.
+        serviceFor(params.textDocument.uri)?.didOpen(params)
     }
 
     override fun didChange(params: DidChangeTextDocumentParams) {
         documents.didChange(params)
-        engines.all.forEach { it.textDocumentService()?.didChange(params) }
+        serviceFor(params.textDocument.uri)?.didChange(params)
     }
 
     override fun didClose(params: DidCloseTextDocumentParams) {
         documents.didClose(params)
-        engines.all.forEach { it.textDocumentService()?.didClose(params) }
+        serviceFor(params.textDocument.uri)?.didClose(params)
     }
 
     override fun didSave(params: DidSaveTextDocumentParams) {
         documents.didSave(params)
-        engines.all.forEach { it.textDocumentService()?.didSave(params) }
+        serviceFor(params.textDocument.uri)?.didSave(params)
     }
 
     // ------------------------------------------------------------------
