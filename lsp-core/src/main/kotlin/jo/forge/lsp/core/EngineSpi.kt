@@ -55,42 +55,84 @@ public interface LanguageEngine {
 }
 
 /**
- * Le registre des engines assemblés dans un serveur : immuable après le
- * démarrage (un engine qui plante est isolé, pas retiré à chaud — la
- * reprise après crash est traitée en L8).
+ * Le registre des engines assemblés dans un serveur.
+ *
+ * REPRISE APRÈS CRASH (lot L8) : chaque engine vit dans un SLOT avec sa
+ * FABRIQUE (quand l'assembleur en fournit une, `engineFactories` de
+ * [LspServerFactory.build]) — un engine dont `onSnapshot` échoue est
+ * arrêté, RECRÉÉ par sa fabrique, rebranché au client et renourri par
+ * l'instantané en cours ; le serveur (qui écoute [onEngineRestarted])
+ * y REJOUE les documents ouverts. Sans fabrique (tests, harnais), le
+ * comportement des lots précédents tient : isolement seul, l'échec
+ * n'abat pas le serveur.
  */
-public class EngineRegistry public constructor(engines: List<LanguageEngine>) {
+public class EngineRegistry public constructor(
+    engines: List<LanguageEngine>,
+    factories: Map<String, () -> LanguageEngine> = emptyMap(),
+) {
 
-    private val engines: List<LanguageEngine> = engines.toList()
+    /** Un créneau : l'engine courant, sa fabrique de reprise (si fournie). */
+    private class Slot(
+        @Volatile var engine: LanguageEngine,
+        val fabrique: (() -> LanguageEngine)?,
+    )
 
-    /** Les engines enregistrés, par ordre d'assemblage. */
+    private val slots: List<Slot> = engines.map { Slot(it, factories[it.languageId]) }
+
+    /** Le dernier client branché — le engine recréé s'y rebranche seul. */
+    @Volatile private var client: LanguageClient? = null
+
+    /**
+     * L'écouteur de reprise (posé par ForgeLspServer) : appelé avec le
+     * NOUVEL engine après un crash — le serveur y rejoue les documents
+     * ouverts du langage (l'engine neuf ne connaît ni didOpen ni contenu).
+     */
+    @Volatile public var onEngineRestarted: ((LanguageEngine) -> Unit)? = null
+
+    /** Les engines enregistrés (courants), par ordre d'assemblage. */
     public val all: List<LanguageEngine>
-        get() = engines
+        get() = slots.map { it.engine }
 
     /** Le engine d'un langage, ou null. */
     public fun byLanguage(languageId: String): LanguageEngine? =
-        engines.firstOrNull { it.languageId == languageId }
+        slots.firstOrNull { it.engine.languageId == languageId }?.engine
 
     /** Diffuse un instantané à tous les engines (changement de modèle). */
     public fun broadcast(snapshot: WorkspaceSnapshot) {
-        engines.forEach { engine ->
-            runCatching { engine.onSnapshot(snapshot) }
-                .onFailure {
-                    // Un moteur qui échoue n'abat pas le serveur : les autres
-                    // continuent, l'échec est journalisé par l'appelant.
-                }
+        for (slot in slots) {
+            runCatching { slot.engine.onSnapshot(snapshot) }
+                .onFailure { panne -> reprendre(slot, snapshot, panne) }
         }
     }
 
-    /** Branche le client à tous les engines (ADR 0007). */
+    /**
+     * La reprise d'un SLOT failli : arrêt de l'ancien (au mieux), recréation
+     * par la fabrique, rebranchement du client, renourrissage par
+     * l'instantané FAUTIF (le modèle n'a pas changé : c'est l'engine qui a
+     * brûlé), puis le rappel de reprise (rejeu des documents par le serveur).
+     * Une fabrique absente ou fautive laisse l'isolement des lots
+     * précédents : le serveur survit, l'engine reste muet.
+     */
+    private fun reprendre(slot: Slot, snapshot: WorkspaceSnapshot, panne: Throwable) {
+        val fabrique = slot.fabrique ?: return
+        runCatching { slot.engine.shutdown() }
+        val remplacement = runCatching { fabrique() }.getOrNull() ?: return
+        slot.engine = remplacement
+        runCatching { client?.let { remplacement.connect(it) } }
+        runCatching { remplacement.onSnapshot(snapshot) }
+        runCatching { onEngineRestarted?.invoke(remplacement) }
+    }
+
+    /** Branche le client à tous les engines (ADR 0007) — et le retient pour la reprise. */
     public fun connectAll(client: LanguageClient) {
-        engines.forEach { engine -> runCatching { engine.connect(client) } }
+        this.client = client
+        slots.forEach { slot -> runCatching { slot.engine.connect(client) } }
     }
 
     /** Les capacités agrégées de tous les engines (ADR 0007). */
     public fun aggregatedCapabilities(): ServerCapabilities {
         val fusion = ServerCapabilities()
-        for (engine in engines) {
+        for (engine in all) {
             val contribution = engine.contributeCapabilities()
             CapabilitiesMerger.merge(contribution, fusion)
         }
@@ -99,6 +141,6 @@ public class EngineRegistry public constructor(engines: List<LanguageEngine>) {
 
     /** Arrête tous les engines. */
     public fun shutdownAll() {
-        engines.forEach { engine -> runCatching { engine.shutdown() } }
+        slots.forEach { slot -> runCatching { slot.engine.shutdown() } }
     }
 }

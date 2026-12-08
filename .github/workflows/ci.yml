@@ -41,6 +41,9 @@ jobs:
       - name: Architecture (ADR 0001)
         run: ./gradlew --no-daemon --console=plain checkArchitecture
 
+      - name: Packs ART (d8, lot L8)
+        run: ./gradlew --no-daemon --console=plain packsArt
+
       - name: Test négatif — la garde doit attraper une dépendance interdite
         run: |
           set -e

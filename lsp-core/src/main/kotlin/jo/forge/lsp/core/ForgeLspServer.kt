@@ -1,5 +1,6 @@
 package jo.forge.lsp.core
 
+import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import org.eclipse.lsp4j.CallHierarchyIncomingCallsParams
@@ -69,6 +70,7 @@ import org.eclipse.lsp4j.ServerCapabilities
 import org.eclipse.lsp4j.SignatureHelp
 import org.eclipse.lsp4j.SignatureHelpParams
 import org.eclipse.lsp4j.SymbolInformation
+import org.eclipse.lsp4j.TextDocumentItem
 import org.eclipse.lsp4j.TextDocumentSyncKind
 import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.TypeHierarchyItem
@@ -180,6 +182,37 @@ public open class ForgeLspServer(
     /** Le magasin des documents ouverts (incrémental UTF-16, repli disque). */
     public val documents: DocumentStore = DocumentStore()
 
+    /**
+     * La racine de l'espace de travail annoncée par le client (rootUri de
+     * initialize, lot L8) — le lanceur y découvre les fournisseurs quand
+     * --workspace est absent ; null si le client n'a rien annoncé.
+     */
+    @Volatile public var racineAnnoncee: Path? = null
+        private set
+
+    init {
+        // La REPRISE après crash d'un moteur (lot L8) : le nouveau moteur
+        // est renourri par le registre (client + instantané courant) ; le
+        // serveur y REJOUE les documents ouverts de son langage — sans ce
+        // rejeu, l'engine neuf servirait des diagnostics sur un vide.
+        engines.onEngineRestarted = { nouveau -> rejouerDocumentsOuverts(nouveau) }
+    }
+
+    /** Rejoue les didOpen des documents OUVERTS du langage du moteur repris. */
+    private fun rejouerDocumentsOuverts(engine: LanguageEngine) {
+        val service = engine.textDocumentService() ?: return
+        for (document in documents.openDocuments()) {
+            if (document.languageId != engine.languageId) continue
+            runCatching {
+                service.didOpen(
+                    DidOpenTextDocumentParams(
+                        TextDocumentItem(document.uri, document.languageId, document.version, document.content),
+                    ),
+                )
+            }
+        }
+    }
+
     private val startedAt = System.currentTimeMillis()
 
     // ------------------------------------------------------------------
@@ -191,6 +224,12 @@ public open class ForgeLspServer(
     override fun getWorkspaceService(): WorkspaceService = this
 
     override fun initialize(params: InitializeParams): CompletableFuture<InitializeResult> {
+        // La racine annoncée par le client (lot L8) : le lanceur y découvre
+        // les fournisseurs quand --workspace est absent — captée ICI (avant
+        // le chargement du modèle, qui suit initialized).
+        params.rootUri?.let { uri ->
+            runCatching { racineAnnoncee = Path.of(java.net.URI(uri)).toAbsolutePath() }
+        }
         val capacites = ServerCapabilities()
         capacites.textDocumentSync = Either.forLeft(TextDocumentSyncKind.Incremental)
         capacites.workspace = WorkspaceServerCapabilities(
@@ -293,22 +332,26 @@ public open class ForgeLspServer(
 
     override fun didOpen(params: DidOpenTextDocumentParams) {
         documents.didOpen(params)
-        engines.all.forEach { it.textDocumentService()?.didOpen(params) }
+        // ADR 0007 : la notification va à l'engine du LANGAGE du document,
+        // pas à TOUS — la fumée multi-langages du lot L8 l'a prise de face
+        // (dans server-all, le moteur Kotlin publiait du kt.syntax sur les
+        // .java ouverts). Sans engine pour le langage : silence honnête.
+        serviceFor(params.textDocument.uri)?.didOpen(params)
     }
 
     override fun didChange(params: DidChangeTextDocumentParams) {
         documents.didChange(params)
-        engines.all.forEach { it.textDocumentService()?.didChange(params) }
+        serviceFor(params.textDocument.uri)?.didChange(params)
     }
 
     override fun didClose(params: DidCloseTextDocumentParams) {
         documents.didClose(params)
-        engines.all.forEach { it.textDocumentService()?.didClose(params) }
+        serviceFor(params.textDocument.uri)?.didClose(params)
     }
 
     override fun didSave(params: DidSaveTextDocumentParams) {
         documents.didSave(params)
-        engines.all.forEach { it.textDocumentService()?.didSave(params) }
+        serviceFor(params.textDocument.uri)?.didSave(params)
     }
 
     // ------------------------------------------------------------------
