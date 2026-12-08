@@ -97,3 +97,46 @@
   run cache-precompile n° 2 (13:31 UTC, 2026-12-07) a échoué AVANT le
   correctif `9e25fee` (CWD du publieur) ; la prochaine exécution
   programmée (créneau du lundi) validera le correctif.
+
+## Lot L7 — `provider-gradle` (2026-12-08)
+
+- Branche `lot/L7-provider-gradle` ; le script Groovy
+  `forge-lsp-model.init.gradle` (977 lignes) vit en RESSOURCE
+  (`src/main/resources/forge-lsp/`), aucune dépendance de projet (ADR 0001) ;
+  seule dépendance EXTERNE et de TEST : kotlinx-serialization-json-jvm
+  (relire le JSON produit) — `checkArchitecture` VERT.
+- ADR 0006 : Groovy (et non `.kts` — le KDoc de `BuildFilesHash` gravé au
+  L2 le disait déjà), `generator` = `forge-lsp-gradle-init` 0.1.0,
+  `freshness.modelHash` omis (fraîcheur gérée par provider-file),
+  `buildFilesHash` = réimplémentation EXACTE de l'algorithme-contrat,
+  erreurs de résolution → modèle PARTIEL + `diagnostics` (jamais de build
+  cassée, jamais d'échec muet), périmètre AGP concentré, champs non fiables
+  omis plutôt que devinés.
+- La tâche `forgeLspModel` (projet racine) parcourt rootProject +
+  subprojects : kinds `java-library`/`kotlin-jvm`/`android-application`/
+  `android-library`, sourceSets (java/kotlin/resources/générées KSP/
+  ViewBinding/BuildConfig), `language` (javaRelease, Kotlin complet),
+  `dependencies` (compile/test lents, `aar-exploded` avec classes/rTxt/
+  resDir/manifeste, modules projet, annotationProcessors, kspProcessors),
+  bloc `android` (namespace, IDs, SDKs, platformJar, manifeste,
+  resourceDirs, buildFeatures, variantes), écriture ATOMIQUE et CANONIQUE
+  (listes triées, ordre des clés du schéma, indentation 2 — déterminisme).
+- **Acceptation L7 prouvée (7/7 tests, tous exécutés en local)** :
+  « Fixtures Gradle : modèle golden identique à l'attendu »
+  (ProjetJavaSimpleTest — comparaison octet pour octet, empreinte
+  `buildFilesHash` recalculée par double implémentation) ; « mode hors
+  ligne » (ModeleHorsLigneTest — second passage `--offline`, MÊME modèle
+  octet pour octet) ; « modèle partiel + `diagnostics` en cas d'erreur de
+  résolution » (ResolutionEchoueeTest — dépendance introuvable, la tâche
+  RÉUSSIT, diagnostic error) ; ET : multi-modules imbriqués `:a:b` +
+  dépendance `:a:b` (MultiModulesImbriquesTest), Kotlin JVM (KotlinJvmTest),
+  **Android réel AGP 8.5.2 avec SDK local** (ApplicationAndroidTest —
+  kind, namespace, compileSdk/minSdk, platformJar, aar-exploded androidx ;
+  `assumeTrue` sur le SDK : sauté honnêtement dans la CI GitHub sans SDK,
+  exécuté pour de vrai ici), `--configuration-cache`
+  (CacheConfigurationTest).
+- Leçons : `Assume` n'existe pas dans kotlin.test (jupiter
+  `Assumptions.assumeTrue`) ; les extensions kotlinx DOM (`.jsonArray`,
+  `.jsonPrimitive.int`) exigent leurs imports ; `Process` n'expose pas
+  `environment()` (sur le `ProcessBuilder`, avant `start()`) ; les tests
+  sous-processus exigent `JAVA_HOME` dans l'environnement enfant.
