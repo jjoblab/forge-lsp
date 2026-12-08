@@ -35,8 +35,8 @@ public object LspServerFactory {
         source: ModelSource,
         options: ServerOptions = ServerOptions(),
         engines: List<LanguageEngine> = emptyList(),
-        serverFactory: ((ModelManager, Scheduler, EngineRegistry, ServerOptions) -> ForgeLspServer)? = null,
         engineFactories: Map<String, () -> LanguageEngine> = emptyMap(),
+        serverFactory: ((ModelManager, Scheduler, EngineRegistry, ServerOptions) -> ForgeLspServer)? = null,
     ): BuiltServer {
         val scheduler = Scheduler("forge-lsp", if (options.lowMemory) 1 else 2)
         val budget = MemoryBudget(options.maxHeapMb, options.lowMemory)

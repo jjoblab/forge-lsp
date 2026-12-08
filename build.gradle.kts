@@ -35,13 +35,17 @@ val autorisations: Map<String, Set<String>> = mapOf(
     "server-common" to setOf(
         "provider-api", "provider-file", "provider-static",
         "lsp-core", "workspace-model"),
-    "server-java" to setOf("server-common", "engine-java", "provider-api", "lsp-core", "workspace-model", "testing"),
-    "server-kotlin" to setOf("server-common", "engine-kotlin", "provider-api", "lsp-core", "workspace-model", "testing"),
-    "server-xml" to setOf("server-common", "engine-xml", "provider-api", "lsp-core", "workspace-model", "testing"),
+    // provider-file/static : arêtes TRANSITIVES de server-common (la
+    // découverte embarque les deux fournisseurs) — la garde voit le graphe
+    // RÉSOLU, la table le décrit tel quel (ADR 0010).
+    "server-java" to setOf("server-common", "engine-java", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
+    "server-kotlin" to setOf("server-common", "engine-kotlin", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
+    "server-xml" to setOf("server-common", "engine-xml", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
     "server-all" to setOf(
         "server-common",
         "engine-java", "engine-kotlin", "engine-xml",
-        "provider-api", "lsp-core", "workspace-model", "testing"),
+        "provider-api", "provider-file", "provider-static",
+        "lsp-core", "workspace-model", "testing"),
     "testing" to setOf("lsp-core", "workspace-model"),
 )
 
@@ -70,6 +74,27 @@ val paquetsInterdits = listOf(
     "com/github/jjoblab/code-lsp/",
 )
 
+// La version du dépôt (lot L8) : les distributions l'emportent dans
+// leurs manifestes (Implementation-Version) et leurs noms d'archive —
+// la même source de vérité que les descripteurs de pack des moteurs.
+allprojects {
+    version = "0.1.0"
+}
+
+// L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
+// r8, chez Google (dépôt filtré dans settings.gradle.kts), version
+// épinglée — la famille 8.6 mesurée par l'ADR 0004. Résolu paresseusement
+// (la tâche packsArt seule le consomme : un build sans pack ne le télécharge pas).
+configurations {
+    create("d8Tool") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+    }
+}
+dependencies {
+    "d8Tool"("com.android.tools:r8:8.6.27")
+}
+
 subprojects {
     apply(plugin = "org.jetbrains.kotlin.jvm")
 
@@ -96,9 +121,18 @@ subprojects {
         useJUnitPlatform()
     }
 
-    // Le jar porte le même nom que le module (lisibilité des scans).
+    // Le jar porte le même nom que le module (lisibilité des scans) et sa
+    // version dans le manifeste (Implementation-Version) — le lanceur
+    // (server-common, L8) y lit la version affichée par --version, quel que
+    // soit le jar de lib/ qui charge la classe.
     tasks.withType<Jar>().configureEach {
         archiveBaseName.set(project.name)
+        manifest {
+            attributes(
+                "Implementation-Title" to project.name,
+                "Implementation-Version" to project.version.toString(),
+            )
+        }
     }
 }
 
@@ -249,4 +283,112 @@ tasks.register("tousLesTests") {
     group = "verification"
     description = "Tous les tests de tous les modules."
     dependsOn(subprojects.map { "${it.path}:test" })
+}
+
+// LE PACK ART (lot L8, ADR 0010) : les quatre distributions serveurs,
+// dexées par d8 (--release --min-api 26, la combinaison mesurée par
+// l'ADR 0004 : « classes.dex 694 744 o, aucune erreur ») et archivées
+// en <serveur>-art-<version>.zip — ce que charge un hôte Android
+// (CodeIDE embarque le serveur pour son éditeur embarqué).
+//
+// L'outil d8 vient de r8 (Google, version épinglée — résolution
+// paresseuse : un build sans pack ne le télécharge pas). android.jar
+// sert de --lib QUAND le SDK local existe (désucrage mieux informé) ;
+// sans SDK, min-api 26 s'est mesuré SANS erreur ni avertissement.
+tasks.register("packsArt") {
+    group = "distribution"
+    description = "Dexe les distributions serveurs pour ART (d8 --release --min-api 26) et les archive en *-art-<version>.zip."
+    val serveurs = listOf(
+        "server-java" to "forge-lsp-java",
+        "server-kotlin" to "forge-lsp-kotlin",
+        "server-xml" to "forge-lsp-xml",
+        "server-all" to "forge-lsp",
+    )
+    serveurs.forEach { (module, _) -> dependsOn(":$module:preparerDistribution") }
+    doLast {
+        val r8 = configurations.getByName("d8Tool").resolve()
+            .firstOrNull { it.isFile }
+            ?: throw GradleException("packsArt : l'outil d8 (com.android.tools:r8) est introuvable — dépôt Google mal configuré ?")
+        val androidJar = listOf("ANDROID_HOME", "ANDROID_SDK_ROOT")
+            .mapNotNull { System.getenv(it) }
+            .mapNotNull { home ->
+                val plateformes = java.nio.file.Path.of(home).resolve("platforms")
+                if (!java.nio.file.Files.isDirectory(plateformes)) return@mapNotNull null
+                java.nio.file.Files.list(plateformes).use { flux ->
+                    flux.filter { java.nio.file.Files.isRegularFile(it.resolve("android.jar")) }
+                        .sorted(compareByDescending { it.fileName.toString() })
+                        .map { it.resolve("android.jar").toFile() }
+                        .findFirst().orElse(null)
+                }
+            }
+            .firstOrNull()
+        val sortie = layout.buildDirectory.dir("distributions").get().asFile
+        sortie.mkdirs()
+        for ((module, nom) in serveurs) {
+            val distribution = project(module).layout.buildDirectory
+                .dir("distribution/$nom").get().asFile
+            val jars = distribution.resolve("lib").listFiles { f: File -> f.name.endsWith(".jar") }
+                ?: emptyArray()
+            check(jars.isNotEmpty()) { "packsArt : aucun jar dans ${distribution.resolve("lib")}" }
+            val dexes = project(module).layout.buildDirectory.dir("art").get().asFile.apply { mkdirs() }
+            dexes.listFiles()?.forEach { it.delete() }
+            val commande = mutableListOf(
+                System.getProperty("java.home") + "/bin/java", "-cp", r8.absolutePath,
+                "com.android.tools.r8.D8", "--release", "--min-api", "26",
+            )
+            androidJar?.let { commande.addAll(listOf("--lib", it.absolutePath)) }
+            commande.addAll(listOf("--output", dexes.absolutePath))
+            commande.addAll(jars.map { it.absolutePath })
+            val processus = ProcessBuilder(commande).redirectErrorStream(true).start()
+            val journal = processus.inputStream.bufferedReader().readText()
+            val code = processus.waitFor()
+            check(code == 0) { "packsArt : d8 a échoué pour $nom (code $code) :\n$journal" }
+            val fichiersDex = dexes.listFiles { f: File -> f.name.endsWith(".dex") }.orEmpty()
+            check(fichiersDex.isNotEmpty() && fichiersDex.all { it.length() > 0 }) {
+                "packsArt : $nom dexé sans classes.dex exploitable"
+            }
+            val archive = java.util.zip.ZipOutputStream(
+                sortie.resolve("$nom-art-${project.version}.zip").outputStream()
+            )
+            fun entrer(nomEntree: String, fichier: File) {
+                archive.putNextEntry(java.util.zip.ZipEntry(nomEntree))
+                fichier.inputStream().use { it.copyTo(archive) }
+                archive.closeEntry()
+            }
+            fichiersDex.sortedBy { it.name }.forEach { entrer(it.name, it) }
+            entrer("LISEZMOI-ART.md", ecrireLisezMoiArt(nom, fichiersDex.map { it.name }))
+            entrer("LICENSE", rootProject.file("LICENSE"))
+            entrer("NOTICE", rootProject.file("NOTICE"))
+            archive.close()
+            println(
+                "packsArt : $nom-art-${project.version}.zip — " +
+                    "${fichiersDex.size} dex, ${fichiersDex.sumOf { it.length() }} octets" +
+                    (androidJar?.let { " (désucrage informé par ${it.name})" } ?: " (sans SDK local, miroir ADR 0004)")
+            )
+        }
+    }
+}
+
+/** Le LISEZMOI du pack ART (généré : le nom du serveur et les dex vont dedans). */
+fun ecrireLisezMoiArt(nom: String, dexes: List<String>): File {
+    val fichier = layout.buildDirectory.file("tmp/lisezmoi-$nom.md").get().asFile
+    fichier.parentFile.mkdirs()
+    val version = project.version.toString()
+    fichier.writeText(
+        """
+        # Pack ART — $nom $version
+
+        Le serveur $nom dexé pour Android Runtime (ART, min-api 26) :
+        ${dexes.joinToString(", ") { "`$it`" }}. L'hôte Android (CodeIDE)
+        charge ces dex sur son classloader et démarre le serveur par sa
+        classe principale — le protocole LSP circule sur les flux que
+        l'hôte fournit (ADR 0010). Dexage : d8 (r8 8.6.27, Google,
+        Apache-2.0), --release --min-api 26 — la combinaison mesurée par
+        l'ADR 0004 du dépôt.
+
+        Licences : Apache-2.0 (forge-lsp et dépendances), EPL-2.0 pour
+        ECJ (server-java : ecj-art) — voir LICENSE et NOTICE de l'archive.
+        """.trimIndent()
+    )
+    return fichier
 }
