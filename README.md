@@ -6,13 +6,15 @@
 > poste de travail comme sur ART (Android). Il n'installe **ni Forge ni son
 > moteur**, et ne dépend **jamais de `code-lsp`**.
 
-**État (lot L8)** : les serveurs Java, Kotlin et XML sont ASSEMBLÉS et
-DISTRIBUTABLES — `java -jar` suffit. Le démarrage en 5 minutes est
-livré : voir `docs/editeurs/` (VS Code, Neovim, Helix, Emacs, CodeIDE).
-Les distributions (JVM + pack ART dexé) sortent du build
-(`distribuer`, `packsArt`) ; la reprise après crash d'un moteur et le
-tuyau nommé sont câblés (ADR 0010). Le reste du plan vit dans
-`docs/INDEX.md`.
+**État (0.1.0 — mission terminée)** : les serveurs Java, Kotlin et XML
+sont ASSEMBLÉS, DISTRIBUTABLES et FUMÉS — `java -jar` suffit. Le Kotlin
+porte DEUX étages : le moteur léger réactif (grammaire vendorée) et
+l'étage 2 — le compilateur K2 VÉRITABLE consulté en sous-processus à la
+sauvegarde (`--no-k2` le coupe). Le modèle d'espace de travail est un
+FAIT PUBLÉ : Forge l'ÉMET (dépôt frère, D-43) ou le script Gradle
+l'écrit — le serveur le découvre et le surveille. Le démarrage en 5
+minutes : `docs/editeurs/` (VS Code, Neovim, Helix, Emacs, CodeIDE) ;
+le bilan : `docs/rapport-final.md`.
 
 ## Architecture en une carte
 
