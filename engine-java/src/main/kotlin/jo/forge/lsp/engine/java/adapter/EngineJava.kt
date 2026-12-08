@@ -5,6 +5,7 @@ import java.nio.file.Path
 import jo.forge.lsp.core.LanguageEngine
 import jo.forge.lsp.core.model.WorkspaceSnapshot
 import jo.forge.lsp.engine.java.CompilationEnvironment
+import jo.forge.lsp.engine.java.index.IndexJarPersistant
 import jo.forge.lsp.engine.java.androidproject.ContractAndroidEngine
 import jo.forge.lsp.model.DependencyKind
 import org.eclipse.lsp4j.ClientCapabilities
@@ -35,6 +36,27 @@ public class EngineJava public constructor() : LanguageEngine {
 
     /** Les modules du dernier instantané (le routeur fichier → module). */
     private var modules: List<jo.forge.lsp.model.WorkspaceModule> = emptyList()
+
+    /**
+     * L'index persistant des dépendances (lot L4) : reconstruit quand
+     * l'ENSEMBLE des jars du modèle change (empreinte textuelle) — un
+     * onSnapshot aux jars identiques ne le touche pas (l'invalidation des
+     * époques de setIndexNames ne courrait que pour rien).
+     */
+    private var indexJar: IndexJarPersistant? = null
+    private var empreinteJars: String = ""
+
+    /**
+     * Le répertoire de cache de l'index : propriété `forge.lsp.cache.dir`
+     * (l'option `--cache-dir` du serveur la posera, L8), sinon la
+     * convention XDG (`XDG_CACHE_HOME`, `~/.cache`) + `forge-lsp/index-java`.
+     */
+    private fun repertoireCache(): Path {
+        System.getProperty("forge.lsp.cache.dir")?.let { return Path.of(it) }
+        val base = System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() }
+            ?: Path.of(System.getProperty("user.home"), ".cache").toString()
+        return Path.of(base, "forge-lsp", "index-java")
+    }
 
     override val languageId: String = "java"
 
@@ -161,6 +183,20 @@ public class EngineJava public constructor() : LanguageEngine {
         modules = modele.modules
         environnement.routerFileModule = ::moduleDuFichier
         adaptateur.poserRacines(listOf(Path.of(modele.workspaceRoot)))
+
+        // L'index persistant des dépendances (§7.2) : reconstruit si et
+        // seulement si l'ensemble des jars du modèle a changé. Le scan des
+        // jars inconnus de l'empreinte est le seul coût (le cache disque
+        // sert les autres) ; setIndexNames relie le port au moteur et
+        // invalide proprement les époques obsolètes.
+        val jarsTous = modele.modules.flatMap { jarsDuModule(it) }.distinct().sorted()
+        val empreinte = jarsTous.joinToString("|")
+        if (empreinte != empreinteJars) {
+            indexJar?.close()
+            indexJar = IndexJarPersistant(repertoireCache(), jarsTous)
+            environnement.setIndexNames(indexJar)
+            empreinteJars = empreinte
+        }
 
         for (module in modele.modules) {
             val racines = racinesDuModule(module)
