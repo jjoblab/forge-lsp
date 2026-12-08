@@ -25,13 +25,19 @@
 ## Découverte et mise à jour (côté serveur)
 
 - Découverte : `--workspace <dir>`, ou `initializationOptions.workspaceModel`
-  (chemin ou contenu), puis `.forge/workspace.json`, puis `.forge-lsp.json`.
+  (chemin ou contenu — ADR 0012 : la voix explicite du client PRIME sur la
+  découverte ; une chaîne est un chemin, sauf accolade ouvrante qui dit le
+  modèle en ligne ; un objet JSON est le modèle lui-même), puis
+  `.forge/workspace.json`, puis `.forge-lsp.json`.
 - Surveillance du fichier de modèle : relecture + validation + nouvel
   instantané immuable ; notification `forgeLsp/workspace/changed` (modules
-  touchés).
+  touchés). Un modèle client CHEMIN se surveille pareil ; un modèle client
+  CONTENU ne se surveille pas (le client en possède le cycle de vie —
+  nouvelle session ou `forgeLsp/workspace/refresh`).
 - Fraîcheur : si `freshness.buildFilesHash` ne correspond plus aux fichiers
   de build présents, le serveur affiche « modèle périmé » (information) et
-  continue.
+  continue. Un modèle CONTENU n'a pas d'avis de fraîcheur (`freshnessUpToDate`
+  null dans `forgeLsp/workspace/status`).
 - Mode sans modèle : conventions `src/main/java`, `src/main/kotlin`,
   `res/` (voir `provider-static`), message d'information explicite.
 

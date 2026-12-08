@@ -49,6 +49,16 @@ public class ModelManager(
         swapIn(source.initialLoad())
     }
 
+    /**
+     * La volonté explicite du client (`initializationOptions.workspaceModel`
+     * — chemin ou contenu), captée à initialize : rendue à la source AVANT
+     * le premier chargement. Tolérante : une source muète n'entend rien.
+     */
+    public fun announceClientModel(chemin: java.nio.file.Path?, contenu: String?) {
+        runCatching { source.onClientModel(chemin, contenu) }
+            .onFailure { journal.warning("annonce du modèle client ignorée (${it.message})") }
+    }
+
     /** Rechargement forcé (forgeLsp/workspace/refresh) — annulable. */
     public fun reload(jeton: CancellationState): WorkspaceSnapshot {
         jeton.throwIfCancelled()
