@@ -1,0 +1,1061 @@
+/*
+ * forge-lsp-model.init.gradle — le fournisseur Gradle du modèle d'espace de
+ * travail forge-lsp (lot L7, ADR 0006).
+ *
+ * Usage :
+ *   ./gradlew -I <chemin>/forge-lsp-model.init.gradle forgeLspModel
+ *   ./gradlew -I <script> forgeLspModel --offline
+ *   ./gradlew -I <script> forgeLspModel --configuration-cache
+ *
+ * La tâche `forgeLspModel` (projet racine) parcourt rootProject + subprojects
+ * et écrit <racine>/.forge/workspace.json (contrat 1.0.0 — schéma
+ * schemas/workspace-model.schema.json) : modules, source sets, classpaths,
+ * réglages de langage, fait Android. Le JSON est CANONIQUE (même forme que
+ * workspace-model:ModelWriter) : ordre des clés du schéma, listes triées,
+ * scalaires nuls omis, indentation de deux espaces, saut de ligne final —
+ * déterministe, mêmes entrées = mêmes octets.
+ *
+ * Règles de sûreté (AGENTS.md) : le script ne démarre jamais de serveur,
+ * n'exécute jamais de code du projet, n'écrit jamais hors de la racine de
+ * l'espace de travail, et ne doit jamais faire échouer la build de
+ * l'utilisateur : toute erreur (résolution impossible, plugin inconnu,
+ * API inaccessible) est attrapée et devient une entrée `diagnostics` dans un
+ * modèle PARTIEL — dégradation honnête, jamais de valeur inventée.
+ *
+ * Implémentation en GROOVY volontairement (ADR 0006) : le script tourne dans
+ * la JVM de Gradle de l'utilisateur, sans AUCUN accès aux bibliothèques du
+ * dépôt (l'empreinte des fichiers de build est la réimplémentation exacte de
+ * l'algorithme-contrat de provider-api:BuildFilesHash).
+ */
+
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import org.gradle.api.GradleException
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.DocsType
+
+// ---------------------------------------------------------------------------
+// Constantes du contrat (schemas/workspace-model.schema.json) — locales du
+// script : capturées par les closures ci-dessous (jamais des champs @Field,
+// que les closures de Gradle ne résolvent pas).
+// ---------------------------------------------------------------------------
+
+def NOM_TACHE = 'forgeLspModel'
+def CHEMIN_MODELE = '.forge/workspace.json'
+def NOM_GENERATEUR = 'forge-lsp-gradle-init'
+def VERSION_GENERATEUR = '0.1.0'
+def SCHEMA_VERSION = '1.0.0'
+
+// ---------------------------------------------------------------------------
+// Empreintes — réimplémentation EXACTE de provider-api:BuildFilesHash (contrat)
+// ---------------------------------------------------------------------------
+
+static String sha256Hex(byte[] octets) {
+    def digest = MessageDigest.getInstance('SHA-256').digest(octets)
+    def sb = new StringBuilder(digest.length * 2)
+    digest.each { octet -> sb.append(String.format('%02x', octet)) }
+    return sb.toString()
+}
+
+/** L'empreinte d'un contenu de fichier (« sha256:<hex> »). */
+static String empreinteContenu(File fichier) {
+    return 'sha256:' + sha256Hex(Files.readAllBytes(fichier.toPath()))
+}
+
+/**
+ * L'empreinte des fichiers de build : pour chaque fichier existant, trié par
+ * chemin RELATIF à la racine, une ligne « <chemin relatif POSIX> » puis une
+ * ligne « sha256:<hex du contenu> » ; l'empreinte globale = « sha256: » +
+ * sha256 de la concaténation UTF-8. Aucun fichier → null (champ omis).
+ */
+def empreinteFichiersBuild(File racine) {
+    // Les fichiers de build conventionnels — cf. FileModelProvider.BUILD_FILES.
+    def fichiersBuild = [
+        'settings.gradle.kts', 'settings.gradle',
+        'build.gradle.kts', 'build.gradle',
+        'gradle.properties',
+        'gradle/libs.versions.toml',
+    ]
+    def existants = fichiersBuild.findAll { new File(racine, it).isFile() }
+    if (existants.isEmpty()) return null
+    def tries = existants.collect { it.toString() }.unique().sort()
+    def sb = new StringBuilder()
+    tries.each { nom ->
+        sb.append(nom).append('\n')
+        sb.append(empreinteContenu(new File(racine, nom))).append('\n')
+    }
+    return 'sha256:' + sha256Hex(sb.toString().getBytes('UTF-8'))
+}
+
+// ---------------------------------------------------------------------------
+// JSON canonique (même forme que workspace-model:ModelWriter)
+// ---------------------------------------------------------------------------
+
+static String echapperJson(String s) {
+    def sb = new StringBuilder(s.length() + 8)
+    for (int i = 0; i < s.length(); i++) {
+        char c = s.charAt(i)
+        switch (c) {
+            case '"': sb.append('\\\"'); break
+            case '\\': sb.append('\\\\'); break
+            case '\b': sb.append('\\b'); break
+            case '\f': sb.append('\\f'); break
+            case '\n': sb.append('\\n'); break
+            case '\r': sb.append('\\r'); break
+            case '\t': sb.append('\\t'); break
+            default:
+                if (c < 0x20) sb.append(String.format('\\u%04x', (int) c))
+                else sb.append(c)
+        }
+    }
+    return sb.toString()
+}
+
+def ecrireJson(Object noeud) {
+    def sb = new StringBuilder()
+    ecrireNoeud(sb, noeud, 0)
+    sb.append('\n')
+    return sb.toString()
+}
+
+def ecrireNoeud(StringBuilder sb, Object noeud, int profondeur) {
+    def indentation = '  ' * profondeur
+    def indentationEnfant = '  ' * (profondeur + 1)
+    if (noeud instanceof Map) {
+        if (noeud.isEmpty()) { sb.append('{}'); return }
+        sb.append('{\n')
+        def index = 0
+        noeud.each { cle, valeur ->
+            sb.append(indentationEnfant).append('"').append(echapperJson(cle.toString())).append('": ')
+            ecrireNoeud(sb, valeur, profondeur + 1)
+            index++
+            if (index < noeud.size()) sb.append(',')
+            sb.append('\n')
+        }
+        sb.append(indentation).append('}')
+    } else if (noeud instanceof List) {
+        if (noeud.isEmpty()) { sb.append('[]'); return }
+        sb.append('[\n')
+        noeud.eachWithIndex { valeur, i ->
+            sb.append(indentationEnfant)
+            ecrireNoeud(sb, valeur, profondeur + 1)
+            if (i < noeud.size() - 1) sb.append(',')
+            sb.append('\n')
+        }
+        sb.append(indentation).append(']')
+    } else if (noeud instanceof Boolean || noeud instanceof Number) {
+        sb.append(noeud.toString())
+    } else {
+        sb.append('"').append(echapperJson(noeud.toString())).append('"')
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Petits utilitaires de lecture tolérante (jamais d'échec de build)
+// ---------------------------------------------------------------------------
+
+/** Chemin absolu POSIX (séparateur « / », normalisé lexicalement). */
+static String cheminPosix(File f) {
+    return f == null ? null : f.toPath().toAbsolutePath().normalize().toString().replace('\\', '/')
+}
+
+/** Lecture dynamique d'une propriété — null si inaccessible (API tierce changeante). */
+static def prop(Object cible, String nom) {
+    if (cible == null) return null
+    try {
+        return cible."${nom}"
+    } catch (ignored) {
+        return null
+    }
+}
+
+/** Cause courte, une ligne — pour les diagnostics. */
+static String causeCourte(Throwable e) {
+    if (e == null) return 'cause inconnue'
+    def message = e.getMessage() ?: e.getClass().getSimpleName()
+    message = message.split('\n')[0].trim()
+    if (message.length() > 160) message = message.substring(0, 157) + '…'
+    return message
+}
+
+/** Entier depuis JavaVersion, Integer, chaîne « 17 »/« 1.8 »/« VERSION_17 » ou ApiVersion AGP. */
+static Integer entierVersion(Object valeur) {
+    if (valeur == null) return null
+    if (valeur instanceof Integer) return valeur
+    if (valeur instanceof Number) return valeur.intValue()
+    def majeure = prop(valeur, 'majorVersion')
+    if (majeure != null) {
+        try { return Integer.parseInt(majeure.toString()) } catch (ignored) { }
+    }
+    def cordee = prop(valeur, 'apiString')
+    if (cordee != null) {
+        try { return Integer.parseInt(cordee.toString()) } catch (ignored) { }
+    }
+    def niveau = prop(valeur, 'apiLevel')
+    if (niveau instanceof Number) return niveau.intValue()
+    def s = valeur.toString().replace('VERSION_', '').replace('_', '.')
+    def morceaux = s.split('[.]')
+    if (morceaux.length > 0) {
+        try { return Integer.parseInt(morceaux[morceaux.length - 1]) } catch (ignored) { }
+    }
+    return null
+}
+
+/** Entier depuis une chaîne « android-34 » / « 34 ». */
+static Integer entierSdk(Object valeur) {
+    if (valeur == null) return null
+    if (valeur instanceof Number) return valeur.intValue()
+    def m = valeur.toString() =~ /([0-9]+)\s*$/
+    return m.find() ? Integer.parseInt(m.group(1)) : null
+}
+
+/** Les fichiers RÉELLEMENT existants d'une collection de fichiers, en chemins POSIX triés. */
+static List<String> existants(Iterable<File> fichiers) {
+    if (fichiers == null) return []
+    def resultat = new TreeSet<String>()
+    fichiers.each { f -> if (f != null && f.isDirectory()) resultat.add(cheminPosix(f)) }
+    return new ArrayList<>(resultat)
+}
+
+// ---------------------------------------------------------------------------
+// Le parcours des projets
+// ---------------------------------------------------------------------------
+
+/** La nature du module (champ `kind`). */
+def natureDuModule(def p) {
+    if (p.plugins.hasPlugin('com.android.application')) return 'android-application'
+    if (p.plugins.hasPlugin('com.android.library')) return 'android-library'
+    if (p.plugins.hasPlugin('org.jetbrains.kotlin.multiplatform')) return 'kotlin-multiplatform'
+    if (p.plugins.hasPlugin('org.jetbrains.kotlin.jvm') ||
+        p.plugins.hasPlugin('org.jetbrains.kotlin.android')) return 'kotlin-jvm'
+    return 'java-library'
+}
+
+/**
+ * Décrit un projet VENU d'être évalué (afterEvaluate) dans [descriptions] :
+ * seuls les projets qui appliquent un plugin de MODULE sont décrits — le
+ * projet racine conteneur et les projets intermédiaires (créés par Gradle
+ * pour un chemin imbriqué « :a:b ») n'en sont pas. L'identifiant du projet
+ * racine est « :<nom> » (son chemin Gradle « : » est interdit par le
+ * schéma) ; en cas de collision avec un sous-projet, la racine est omise
+ * honnêtement (diagnostic).
+ */
+def decrireProjetEvalue(def p, boolean estRacine, Map descriptions, List diagnostics) {
+    // Les plugins qui font d'un projet un MODULE décrit : le projet racine
+    // conteneur et les projets INTERMÉDIAIRES (créés par Gradle pour un
+    // chemin imbriqué « :a:b ») n'en appliquent aucun — pas des modules.
+    def pluginsModule = [
+        'com.android.application', 'com.android.library',
+        'org.jetbrains.kotlin.jvm', 'org.jetbrains.kotlin.android',
+        'org.jetbrains.kotlin.multiplatform',
+        'java', 'java-library',
+    ]
+    if (!pluginsModule.any { p.plugins.hasPlugin(it) }) return
+    def id = estRacine ? (':' + p.name) : p.path
+    if (estRacine) {
+        // L'identifiant du projet racine est « :<nom> » (son chemin Gradle
+        // « : » est interdit par le schéma) ; en cas de collision avec un
+        // sous-projet, la racine est omise honnêtement (diagnostic).
+        if (p.subprojects.any { it.path == id }) {
+            diagnostics << [severity: 'warning', message:
+                "projet racine non décrit : l'identifiant ${id} est déjà pris par un sous-projet"]
+            return
+        }
+    }
+    def module = decrireModule(p, id, diagnostics)
+    if (module != null) descriptions[id] = module
+}
+
+/** La tâche de compilation Kotlin principale (compileKotlin, sinon compile<Variant>Kotlin). */
+def tacheCompilationKotlin(def p) {
+    try {
+        def t = p.tasks.findByName('compileKotlin')
+        if (t != null) return t
+        def noms = p.tasks.names.findAll {
+            it.startsWith('compile') && it.endsWith('Kotlin') && !it.contains('Test')
+        }.sort()
+        return noms.isEmpty() ? null : p.tasks.findByName(noms.first())
+    } catch (ignored) {
+        return null
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Source sets
+// ---------------------------------------------------------------------------
+
+/** Le conteneur de source sets java (plugin java), ou null. */
+def conteneurSourceSetsJava(def p) {
+    try {
+        def conteneur = p.extensions.findByName('sourceSets')
+        if (conteneur != null) return conteneur
+        return p.hasProperty('sourceSets') ? p.sourceSets : null
+    } catch (ignored) {
+        return null
+    }
+}
+
+/** Le conteneur de source sets AGP (extension android), ou null. */
+def conteneurSourceSetsAndroid(def p) {
+    def android = p.extensions.findByName('android')
+    return prop(android, 'sourceSets')
+}
+
+/** Le conteneur de source sets Kotlin (extension kotlin, AGP+KGP), ou null. */
+def conteneurSourceSetsKotlin(def p) {
+    def kotlin = p.extensions.findByName('kotlin')
+    return prop(kotlin, 'sourceSets')
+}
+
+/**
+ * Un source set du modèle : racines java/kotlin/ressources (seulement les
+ * répertoires existants) + racines générées connues + dépendances internes.
+ * Retourne null si le source set n'existe pas.
+ */
+def sourceSetDe(def p, String nom, String nature) {
+    def javaRoots = []
+    def kotlinRoots = []
+    def resourceRoots = []
+    def manifestAndroid = null
+    def resAndroid = []
+    def assetsAndroid = []
+
+    def ss = null
+    try { ss = conteneurSourceSetsJava(p)?.findByName(nom) } catch (ignored) { }
+    if (ss != null) {
+        javaRoots = existants(prop(ss, 'java')?.srcDirs)
+        def kotlinDirect = prop(ss, 'kotlin') != null ? prop(ss, 'kotlin') : ss.extensions?.findByName('kotlin')
+        kotlinRoots = existants(kotlinDirect?.srcDirs)
+        resourceRoots = existants(prop(ss, 'resources')?.srcDirs)
+    }
+
+    if (nature == 'android-application' || nature == 'android-library') {
+        def ssAndroid = null
+        try { ssAndroid = conteneurSourceSetsAndroid(p)?.findByName(nom) } catch (ignored) { }
+        if (ssAndroid != null) {
+            javaRoots = existants(prop(ssAndroid, 'java')?.srcDirs)
+            def kotlinAndroid = null
+            try { kotlinAndroid = conteneurSourceSetsKotlin(p)?.findByName(nom)?.kotlin } catch (ignored) { }
+            if (kotlinAndroid != null) {
+                kotlinRoots = existants(kotlinAndroid.srcDirs)
+            } else {
+                def convention = new File(p.projectDir, "src/${nom}/kotlin")
+                kotlinRoots = convention.isDirectory() ? [cheminPosix(convention)] : []
+            }
+            resAndroid = existants(prop(ssAndroid, 'res')?.srcDirs)
+            assetsAndroid = existants(prop(ssAndroid, 'assets')?.srcDirs)
+            resourceRoots = resAndroid
+            def ficheManifeste = prop(prop(ssAndroid, 'manifest'), 'srcFile')
+            if (ficheManifeste != null && ficheManifeste.isFile()) manifestAndroid = cheminPosix(ficheManifeste)
+        }
+    } else if (ss != null && kotlinRoots.isEmpty()) {
+        // Kotlin JVM sans extension lisible : la convention src/<nom>/kotlin si elle existe.
+        def convention = new File(p.projectDir, "src/${nom}/kotlin")
+        if (convention.isDirectory()) kotlinRoots = [cheminPosix(convention)]
+    }
+
+    def existe = ss != null ||
+        (nature == 'android-application' || nature == 'android-library')
+    if (!existe) {
+        // Projet sans plugin java : le source set conventionnel n'existe pas.
+        return null
+    }
+
+    def m = new LinkedHashMap()
+    m['name'] = nom
+    m['javaRoots'] = javaRoots
+    m['kotlinRoots'] = kotlinRoots
+    m['resourceRoots'] = resourceRoots
+    m['generatedRoots'] = racinesGenerees(p, nom)
+    m['dependsOn'] = nom == 'test' ? ['main'] : []
+    return [carte: m, manifestAndroid: manifestAndroid, resAndroid: resAndroid, assetsAndroid: assetsAndroid]
+}
+
+/** Les racines générées CONNUES et existantes (KSP). */
+def racinesGenerees(def p, String nomSourceSet) {
+    def resultat = []
+    try {
+        if (p.configurations.findByName('ksp') != null) {
+            def dossier = p.layout.buildDirectory.dir("generated/ksp/${nomSourceSet}/kotlin").get().asFile
+            if (dossier.isDirectory()) {
+                resultat << [path: cheminPosix(dossier), origin: 'ksp', language: 'kotlin']
+            }
+        }
+    } catch (ignored) { }
+    return resultat
+}
+
+/**
+ * Les source sets du module : « main » et « test » (ceux qui existent), plus
+ * tout autre source set qui a au moins une racine existante (debug, release,
+ * androidTest vides sans sources ne polluent pas le modèle).
+ */
+def sourceSetsDuModule(def p, String nature) {
+    def resultat = []
+    def noms = new LinkedHashSet<String>()
+    def conteneurJava = conteneurSourceSetsJava(p)
+    if (conteneurJava != null) {
+        try { conteneurJava.each { noms << it.name } } catch (ignored) { }
+    }
+    if (nature == 'android-application' || nature == 'android-library') {
+        def conteneurAndroid = conteneurSourceSetsAndroid(p)
+        if (conteneurAndroid != null) {
+            try { conteneurAndroid.each { noms << it.name } } catch (ignored) { }
+        }
+    }
+    if (!noms.contains('main')) noms.add('main')
+    if (!noms.contains('test')) noms.add('test')
+
+    def principal = sourceSetDe(p, 'main', nature)
+    if (principal != null) {
+        resultat << principal
+        def test = sourceSetDe(p, 'test', nature)
+        if (test != null) {
+            if (!test.carte.javaRoots.isEmpty() || !test.carte.kotlinRoots.isEmpty() ||
+                !test.carte.resourceRoots.isEmpty() || noms.contains('test')) {
+                resultat << test
+            }
+        }
+    }
+    (noms - ['main', 'test']).sort().each { nom ->
+        def autre = sourceSetDe(p, nom, nature)
+        if (autre != null && (!autre.carte.javaRoots.isEmpty() || !autre.carte.kotlinRoots.isEmpty() ||
+            !autre.carte.resourceRoots.isEmpty())) {
+            autre.carte['dependsOn'] = ['main']
+            resultat << autre
+        }
+    }
+    return [sourceSets: resultat.sort { it.carte.name }, principal: principal]
+}
+
+// ---------------------------------------------------------------------------
+// Langage
+// ---------------------------------------------------------------------------
+
+/** javaRelease : toolchain si définie, sinon sourceCompatibility (java ou AGP). */
+def releaseJava(def p) {
+    def javaExt = p.extensions.findByName('java')
+    if (javaExt != null) {
+        try {
+            def version = javaExt.toolchain?.languageVersion?.getOrNull()
+            if (version != null) return version.asInt
+        } catch (ignored) { }
+        def parCompatibilite = entierVersion(prop(javaExt, 'sourceCompatibility'))
+        if (parCompatibilite != null) return parCompatibilite
+    }
+    def android = p.extensions.findByName('android')
+    if (android != null) {
+        def parOptions = entierVersion(prop(prop(android, 'compileOptions'), 'sourceCompatibility'))
+        if (parOptions != null) return parOptions
+    }
+    return null
+}
+
+/** Les réglages Kotlin, lus depuis la tâche de compilation principale. */
+def langueKotlin(def p) {
+    def t = tacheCompilationKotlin(p)
+    if (t == null) return null
+    def langue = null
+    def api = null
+    def cible = null
+    def args = null
+    try {
+        def options = t.kotlinOptions
+        langue = options.languageVersion
+        api = options.apiVersion
+        cible = options.jvmTarget
+        args = options.freeCompilerArgs
+    } catch (ignored) {
+        // Repli : compilerOptions (DSL moderne) — chaque lecture est gardée.
+        try {
+            def options = t.compilerOptions.get()
+            if (langue == null) langue = options.languageVersion?.orNull?.toString()
+            if (api == null) api = options.apiVersion?.orNull?.toString()
+            if (cible == null) cible = options.jvmTarget?.orNull?.toString()
+            if (args == null) args = options.freeCompilerArgs?.get()
+        } catch (ignored2) { }
+    }
+    def kotlin = new LinkedHashMap()
+    if (langue != null && !langue.isEmpty()) kotlin['languageVersion'] = langue.toString()
+    if (api != null && !api.isEmpty()) kotlin['apiVersion'] = api.toString()
+    if (cible != null && !cible.toString().isEmpty()) kotlin['jvmTarget'] = cible.toString()
+    kotlin['freeCompilerArgs'] = (args ?: []).collect { it.toString() }
+    return kotlin
+}
+
+// ---------------------------------------------------------------------------
+// Dépendances (résolution LENTE, jamais de build cassée)
+// ---------------------------------------------------------------------------
+
+/** La carte des composants → jar de sources (vue catégorie documentation, tolérante). */
+def vueSources(def p, def conf) {
+    def carte = [:]
+    try {
+        def objets = p.objects
+        def categorie = objets.named(Category, 'documentation')
+        def vue = conf.incoming.artifactView { c ->
+            c.attributes { a ->
+                a.attribute(Category.CATEGORY_ATTRIBUTE, categorie)
+                a.attribute(DocsType.DOCS_TYPE_ATTRIBUTE, DocsType.SOURCES)
+            }
+            c.lenient(true)
+        }
+        vue.artifacts.each { artefact ->
+            def fichier = artefact.file
+            if (fichier != null && fichier.isFile() && fichier.name.endsWith('-sources.jar')) {
+                carte[artefact.id.componentIdentifier.toString()] = cheminPosix(fichier)
+            }
+        }
+    } catch (ignored) { }
+    return carte
+}
+
+/** La carte des composants → répertoire AAR décompressé (attribut AGP, tolérante). */
+def vueAarEclatees(def conf) {
+    def carte = [:]
+    try {
+        def attributType = Attribute.of('artifactType', String)
+        def vue = conf.incoming.artifactView { c ->
+            c.attributes { a -> a.attribute(attributType, 'android-exploded-aar') }
+            c.lenient(true)
+        }
+        vue.artifacts.each { artefact ->
+            def fichier = artefact.file
+            if (fichier != null && fichier.isDirectory()) {
+                carte[artefact.id.componentIdentifier.toString()] = fichier
+            }
+        }
+    } catch (ignored) { }
+    return carte
+}
+
+/** Une entrée de classpath AAR décompressée (classes, R.txt, res, manifeste si présents). */
+def entreeAarEclatee(File dossier, String coordinate, String sources) {
+    def classes = new TreeSet<String>()
+    def classesJar = new File(dossier, 'jars/classes.jar')
+    if (classesJar.isFile()) classes.add(cheminPosix(classesJar))
+    def libs = new File(dossier, 'libs')
+    if (libs.isDirectory()) {
+        libs.listFiles().sort().each { f -> if (f.isFile() && f.name.endsWith('.jar')) classes.add(cheminPosix(f)) }
+    }
+    def m = new LinkedHashMap()
+    m['path'] = cheminPosix(dossier)
+    m['kind'] = 'aar-exploded'
+    if (coordinate != null) m['coordinate'] = coordinate
+    if (sources != null) m['sources'] = sources
+    m['classes'] = new ArrayList<>(classes)
+    def rTxt = new File(dossier, 'R.txt')
+    if (rTxt.isFile()) m['rTxt'] = cheminPosix(rTxt)
+    def res = new File(dossier, 'res')
+    if (res.isDirectory()) m['resDir'] = cheminPosix(res)
+    def manifeste = new File(dossier, 'AndroidManifest.xml')
+    if (manifeste.isFile()) m['manifest'] = cheminPosix(manifeste)
+    return m
+}
+
+/**
+ * Résolution LENTE d'une configuration de classpath. Le GRAPHE est résolu
+ * d'abord (une dépendance introuvable = échec honnête) puis les ARTEFACTS
+ * en vue LENIENT (ce qui ne peut pas se résoudre à la configuration est
+ * passé). Retourne [entrees: [...], modules: [...]] ou null si le graphe
+ * échoue (l'échec devient un diagnostic d'erreur porté par l'appelant).
+ */
+def resoudreClasspath(def p, String idModule, def conf, String nomConf, boolean android, def sources, def eclatees, List diagnostics) {
+    try {
+        // Le GRAPHE des dépendances d'abord : une dépendance introuvable
+        // échoue ICI, honnêtement (diagnostic d'erreur).
+        def irresolues = conf.incoming.resolutionResult.allDependencies
+            .findAll { it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult }
+        if (!irresolues.isEmpty()) {
+            def cause = irresolues[0].failure
+            diagnostics << [severity: 'error', module: idModule,
+                message: "résolution échouée : ${nomConf} : ${causeCourte(cause)}".toString()]
+            return null
+        }
+        // Les ARTEFACTS en vue LENIENT : ce qui ne peut pas se résoudre à la
+        // configuration (artefacts produits par des tâches, ambiguïté de
+        // variante du projet lui-même côté AGP) est PASSÉ, jamais inventé —
+        // les composants de projet sont sautés de toute façon.
+        def entrees = []
+        def modules = new TreeSet<String>()
+        def composants = conf.incoming.artifactView { c -> c.lenient(true) }.artifacts
+        composants.each { artefact ->
+            def identifiant = artefact.id.componentIdentifier
+            if (identifiant instanceof org.gradle.api.artifacts.component.ProjectComponentIdentifier) {
+                if (identifiant.projectPath != p.path) modules.add(identifiant.projectPath)
+                return
+            }
+            def fichier = artefact.file
+            if (fichier == null || !fichier.isFile()) return // répertoires locaux (sorties de source sets) : pas des jars
+            def cle = identifiant.toString()
+            def coordinate = null
+            if (identifiant instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                coordinate = "${identifiant.group}:${identifiant.module}:${identifiant.version}".toString()
+            }
+            def eclate = eclatees[cle]
+            if (android && eclate != null) {
+                entrees << entreeAarEclatee(eclate, coordinate, sources[cle])
+            } else if (android && fichier.name.endsWith('.aar')) {
+                diagnostics << [severity: 'warning', module: idModule,
+                    message: "AAR non décompressé pour ${coordinate ?: fichier.name} : le chemin du fichier AAR est fourni tel quel"]
+                def m = new LinkedHashMap()
+                m['path'] = cheminPosix(fichier)
+                m['kind'] = 'jar'
+                if (coordinate != null) m['coordinate'] = coordinate
+                if (sources[cle] != null) m['sources'] = sources[cle]
+                m['classes'] = []
+                entrees << m
+            } else {
+                def m = new LinkedHashMap()
+                m['path'] = cheminPosix(fichier)
+                m['kind'] = 'jar'
+                if (coordinate != null) m['coordinate'] = coordinate
+                if (sources[cle] != null) m['sources'] = sources[cle]
+                m['classes'] = []
+                entrees << m
+            }
+        }
+        entrees.sort { a, b ->
+            def parChemin = a.path <=> b.path
+            if (parChemin != 0) return parChemin
+            return (a.coordinate ?: '') <=> (b.coordinate ?: '')
+        }
+        return [entrees: entrees, modules: modules]
+    } catch (Throwable e) {
+        diagnostics << [severity: 'error', module: idModule,
+            message: "résolution échouée : ${nomConf} : ${causeCourte(e)}".toString()]
+        return null
+    }
+}
+
+/** La portée (api/implementation) déclarée pour une dépendance de projet, si déterminable. */
+def porteeDeclaree(def p, String cheminModule) {
+    try {
+        def cible = p.findProject(cheminModule)
+        if (cible == null) return null
+        def cle = "${cible.group}:${cible.name}".toString()
+        def dansApi = false
+        def dansImplementation = false
+        ['api', 'implementation'].each { nom ->
+            def conf = p.configurations.findByName(nom)
+            if (conf == null) return
+            conf.dependencies.each { d ->
+                if (d instanceof org.gradle.api.artifacts.ProjectDependency &&
+                    "${d.group}:${d.name}".toString() == cle) {
+                    if (nom == 'api') dansApi = true else dansImplementation = true
+                }
+            }
+        }
+        if (dansApi) return 'api'
+        if (dansImplementation) return 'implementation'
+    } catch (ignored) { }
+    return null
+}
+
+/** Fichiers d'une configuration de processeurs (annotationProcessor / ksp), tolérante. */
+def processeurs(def p, String idModule, String nomConf, List diagnostics) {
+    def conf = p.configurations.findByName(nomConf)
+    if (conf == null) return []
+    if (!conf.isCanBeResolved()) return []
+    try {
+        def resultat = new TreeSet<String>()
+        conf.files.each { f -> if (f != null && f.isFile()) resultat.add(cheminPosix(f)) }
+        return new ArrayList<>(resultat)
+    } catch (Throwable e) {
+        diagnostics << [severity: 'warning', module: idModule,
+            message: "processeurs ${nomConf} non résolus : ${causeCourte(e)}".toString()]
+        return []
+    }
+}
+
+/**
+ * La configuration de classpath Android : les configurations AGP sont PAR
+ * VARIANTE (debugCompileClasspath, releaseCompileClasspath,
+ * debugUnitTestCompileClasspath…), il n'existe pas de « compileClasspath »
+ * simple. La variante active (debug, sinon la première) est choisie.
+ * Retourne [conf: …, nom: …] ou null.
+ */
+def configurationClasspathAndroid(def p, boolean tests) {
+    try {
+        def noms = p.configurations.names.findAll { it.endsWith('CompileClasspath') }.sort()
+        def candidats = tests
+            ? noms.findAll { it.contains('UnitTest') && !it.contains('AndroidTest') }
+            : noms.findAll { !it.contains('Test') }
+        if (candidats.isEmpty()) return null
+        def choisi = candidats.find { it.contains('debug') } ?: candidats.first()
+        def conf = p.configurations.findByName(choisi)
+        if (conf == null || !conf.isCanBeResolved()) return null
+        return [conf: conf, nom: choisi]
+    } catch (ignored) {
+        return null
+    }
+}
+
+/** Les dépendances d'un module — null si la configuration ne s'y prête pas. */
+def dependancesDuModule(def p, String idModule, boolean android, List diagnostics) {
+    def confCompile = null
+    def confTest = null
+    def nomCompile = 'compileClasspath'
+    def nomTest = 'testCompileClasspath'
+    if (android) {
+        def compile = configurationClasspathAndroid(p, false)
+        def tests = configurationClasspathAndroid(p, true)
+        if (compile != null) { confCompile = compile.conf; nomCompile = compile.nom }
+        if (tests != null) { confTest = tests.conf; nomTest = tests.nom }
+        if (compile == null && tests == null) {
+            diagnostics << [severity: 'warning', module: idModule,
+                message: 'configurations de classpath Android introuvables : dépendances non résolues']
+        }
+    } else {
+        confCompile = p.configurations.findByName('compileClasspath')
+        confTest = p.configurations.findByName('testCompileClasspath')
+    }
+    def uneConfiguration = [confCompile, confTest,
+        p.configurations.findByName('annotationProcessor'), p.configurations.findByName('ksp')]
+        .any { it != null }
+    if (!uneConfiguration) return null
+
+    def modulesVus = new TreeSet<String>()
+    def compile = null
+    def test = null
+    if (confCompile != null && confCompile.isCanBeResolved()) {
+        def sources = vueSources(p, confCompile)
+        def eclatees = android ? vueAarEclatees(confCompile) : [:]
+        def resultat = resoudreClasspath(p, idModule, confCompile, nomCompile, android, sources, eclatees, diagnostics)
+        if (resultat == null) return null
+        compile = resultat
+        modulesVus.addAll(resultat.modules)
+    }
+    if (confTest != null && confTest.isCanBeResolved()) {
+        def sources = vueSources(p, confTest)
+        def eclatees = android ? vueAarEclatees(confTest) : [:]
+        def resultat = resoudreClasspath(p, idModule, confTest, nomTest, android, sources, eclatees, diagnostics)
+        // Un classpath de TEST en échec ne sacrifie pas le classpath de
+        // compilation : le modèle reste PARTIEL + diagnostic (dégradation
+        // honnête), test vide.
+        if (resultat != null) {
+            test = resultat
+            modulesVus.addAll(resultat.modules)
+        }
+    }
+
+    def modules = []
+    modulesVus.each { chemin ->
+        def m = new LinkedHashMap()
+        m['module'] = chemin
+        def portee = porteeDeclaree(p, chemin)
+        if (portee != null) m['scope'] = portee
+        modules << m
+    }
+    modules.sort { a, b ->
+        def parModule = a.module <=> b.module
+        if (parModule != 0) return parModule
+        return (a.scope ?: '') <=> (b.scope ?: '')
+    }
+
+    def d = new LinkedHashMap()
+    d['compile'] = compile == null ? [] : compile.entrees
+    d['test'] = test == null ? [] : test.entrees
+    d['modules'] = modules
+    d['annotationProcessors'] = processeurs(p, idModule, 'annotationProcessor', diagnostics)
+    d['kspProcessors'] = processeurs(p, idModule, 'ksp', diagnostics)
+    return d
+}
+
+// ---------------------------------------------------------------------------
+// Fait Android (uniquement pour kind android-*)
+// ---------------------------------------------------------------------------
+
+/** Le fait Android du module — null si l'extension est inaccessible. */
+def faitAndroid(def p, String idModule, def principal, List diagnostics) {
+    def android = p.extensions.findByName('android')
+    if (android == null) return null
+    def namespace = prop(android, 'namespace')
+    if (namespace == null || namespace.toString().isEmpty()) {
+        diagnostics << [severity: 'error', module: idModule,
+            message: 'namespace Android indisponible : le fait android ne peut pas être produit']
+        return null
+    }
+    def defaut = prop(android, 'defaultConfig')
+    // (le champ « variant » vit au NIVEAU MODULE — le schéma ne le définit
+    // pas dans le fait Android ; voir decrireModule.)
+
+    def m = new LinkedHashMap()
+    m['namespace'] = namespace.toString()
+    def idApplication = prop(defaut, 'applicationId')
+    if (idApplication != null && !idApplication.toString().isEmpty()) m['applicationId'] = idApplication.toString()
+    def compileSdk = entierSdk(prop(android, 'compileSdk')) ?: entierSdk(prop(android, 'compileSdkVersion'))
+    if (compileSdk != null) m['compileSdk'] = compileSdk
+    def minSdk = entierVersion(prop(defaut, 'minSdk')) ?: entierVersion(prop(defaut, 'minSdkVersion'))
+    if (minSdk != null) m['minSdk'] = minSdk
+    def targetSdk = entierVersion(prop(defaut, 'targetSdk')) ?: entierVersion(prop(defaut, 'targetSdkVersion'))
+    if (targetSdk != null) m['targetSdk'] = targetSdk
+    if (compileSdk != null) {
+        def platformJar = platformJar(compileSdk)
+        if (platformJar != null) m['platformJar'] = platformJar
+    }
+
+    def sourceManifeste = null
+    if (principal != null && principal.manifestAndroid != null) {
+        sourceManifeste = principal.manifestAndroid
+    } else {
+        def convention = new File(p.projectDir, 'src/main/AndroidManifest.xml')
+        if (convention.isFile()) sourceManifeste = cheminPosix(convention)
+    }
+    if (sourceManifeste != null) {
+        m['manifest'] = [source: sourceManifeste]
+    }
+
+    m['resourceDirs'] = principal == null ? [] : principal.resAndroid
+    m['generatedResourceDirs'] = []
+    m['assetDirs'] = principal == null ? [] : principal.assetsAndroid
+
+    def fonctionnalites = prop(android, 'buildFeatures')
+    if (fonctionnalites != null) {
+        def drapeaux = new LinkedHashMap()
+        ['viewBinding', 'compose', 'buildConfig', 'dataBinding'].each { nom ->
+            def valeur = prop(fonctionnalites, nom)
+            if (valeur instanceof Boolean) drapeaux[nom] = valeur
+        }
+        if (!drapeaux.isEmpty()) m['buildFeatures'] = drapeaux
+    }
+
+    return m
+}
+
+/** android.jar de la plateforme de compilation, depuis ANDROID_HOME si trouvable. */
+static String platformJar(int compileSdk) {
+    def racineSdk = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+    if (racineSdk == null) return null
+    def potientiel = new File(racineSdk, "platforms/android-${compileSdk}/android.jar")
+    return potientiel.isFile() ? cheminPosix(potientiel) : null
+}
+
+/** Les variantes : noms de build types (× saveurs), la première debug si présente. */
+def variantesAndroid(def android) {
+    try {
+        def types = new TreeSet<String>()
+        prop(android, 'buildTypes')?.each { types.add(it.name.toString()) }
+        if (types.isEmpty()) return null
+        def disponibles = new ArrayList<>(types)
+        def active = disponibles.contains('debug') ? 'debug' : disponibles.first()
+        return [active: active, available: disponibles]
+    } catch (ignored) {
+        return null
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Plugins compilateur (compose — le seul détecté, honnêtement)
+// ---------------------------------------------------------------------------
+
+def pluginsCompilateur(def p) {
+    def resultat = []
+    def t = tacheCompilationKotlin(p)
+    if (t != null && p.plugins.hasPlugin('org.jetbrains.kotlin.plugin.compose')) {
+        try {
+            def jar = t.pluginClasspath?.files
+                ?.findAll { it.isFile() && it.name ==~ /(?i).*compose.*compiler.*\.jar/ }
+                ?.sort { it.name }
+                ?.find()
+            if (jar != null) {
+                resultat << [id: 'compose', jar: cheminPosix(jar), options: []]
+            }
+        } catch (ignored) { }
+    }
+    return resultat
+}
+
+// ---------------------------------------------------------------------------
+// Le modèle complet
+// ---------------------------------------------------------------------------
+
+/** Le module d'un projet — null si le projet résiste (diagnostic alors émis). */
+def decrireModule(def p, String id, List diagnostics) {
+    try {
+        def nature = natureDuModule(p)
+        def android = nature == 'android-application' || nature == 'android-library'
+
+        def ensemble = sourceSetsDuModule(p, nature)
+        def langage = new LinkedHashMap()
+        def release = releaseJava(p)
+        if (release != null) langage['javaRelease'] = release
+        def kotlin = langueKotlin(p)
+        if (kotlin != null && !(kotlin.isEmpty())) langage['kotlin'] = kotlin
+
+        def m = new LinkedHashMap()
+        m['id'] = id
+        m['dir'] = cheminPosix(p.projectDir)
+        m['kind'] = nature
+        if (android) {
+            def variantes = variantesAndroid(p.extensions.findByName('android'))
+            if (variantes != null) m['variant'] = variantes
+        }
+        if (!langage.isEmpty()) m['language'] = langage
+        m['sourceSets'] = ensemble.sourceSets.collect { it.carte }
+        def dependances = dependancesDuModule(p, id, android, diagnostics)
+        if (dependances != null) m['dependencies'] = dependances
+        m['compilerPlugins'] = pluginsCompilateur(p)
+        if (android) {
+            def fait = faitAndroid(p, id, ensemble.principal, diagnostics)
+            if (fait != null) m['android'] = fait
+        }
+        return m
+    } catch (Throwable e) {
+        diagnostics << [severity: 'error', module: id,
+            message: "module non décrit : ${causeCourte(e)}".toString()]
+        return null
+    }
+}
+
+/** La release Java de l'espace de travail : toolchain racine si définie, sinon la JVM de Gradle. */
+def releaseJdkRacine(def gradle) {
+    try {
+        def javaExt = gradle.rootProject.extensions.findByName('java')
+        if (javaExt != null) {
+            def version = javaExt.toolchain?.languageVersion?.getOrNull()
+            if (version != null) return version.asInt
+        }
+    } catch (ignored) { }
+    return entierVersion(System.getProperty('java.specification.version'))
+}
+
+/** Assemble l'arbre du modèle (ordre des clés = celui du schéma). */
+def construireModele(def gradle, Collection modules, List diagnostics) {
+    def racineDir = gradle.rootProject.projectDir
+
+    def modulesTries = new ArrayList(modules)
+    modulesTries.sort { a, b -> a.id <=> b.id }
+
+    def modele = new LinkedHashMap()
+    // Constantes en LITTÉRAUX ici : une MÉTHODE du script ne voit pas les
+    // locales du corps du script (elles ne sont capturées que par les
+    // closures — cf. en-tête du fichier).
+    modele['schemaVersion'] = '1.0.0'
+    modele['generator'] = [
+        name: 'forge-lsp-gradle-init',
+        version: '0.1.0',
+        buildTool: 'gradle',
+        buildToolVersion: gradle.gradleVersion,
+    ]
+    modele['workspaceRoot'] = cheminPosix(racineDir)
+    def empreinte = empreinteFichiersBuild(racineDir)
+    if (empreinte != null) modele['freshness'] = [buildFilesHash: empreinte]
+    modele['jdk'] = [release: releaseJdkRacine(gradle)]
+    modele['modules'] = modulesTries
+    if (!diagnostics.isEmpty()) {
+        def rangGravite = [info: 0, warning: 1, error: 2]
+        modele['diagnostics'] = diagnostics.sort { a, b ->
+            def parModule = (a.module ?: '') <=> (b.module ?: '')
+            if (parModule != 0) return parModule
+            def parGravite = (rangGravite[a.severity] ?: 0) <=> (rangGravite[b.severity] ?: 0)
+            if (parGravite != 0) return parGravite
+            return a.message <=> b.message
+        }
+    }
+
+    // Garde : le modèle ne s'écrit JAMAIS hors de la racine de l'espace de travail.
+    def cible = new File(racineDir, '.forge/workspace.json')
+    def cheminRacine = racineDir.toPath().toAbsolutePath().normalize()
+    def cheminCible = cible.toPath().toAbsolutePath().normalize()
+    if (!cheminCible.startsWith(cheminRacine)) {
+        throw new GradleException("forgeLspModel : la cible ${cheminCible} sort de la racine ${cheminRacine}")
+    }
+    return [modele: modele, cible: cible]
+}
+
+// ---------------------------------------------------------------------------
+// Enregistrement de la tâche (projet racine) et exécution
+// ---------------------------------------------------------------------------
+
+/** La tâche est-elle demandée sur la ligne de commande ? */
+static boolean tacheDemandee(def gradle) {
+    return gradle.startParameter.taskNames.any { nom ->
+        def pur = nom.startsWith(':') ? nom.substring(1) : nom
+        return pur == 'forgeLspModel'
+    }
+}
+
+gradle.projectsLoaded {
+    gradle.rootProject.tasks.register(NOM_TACHE) { t ->
+        t.group = 'forge-lsp'
+        t.description = "Écrit ${CHEMIN_MODELE} — le modèle d'espace de travail forge-lsp (contrat ${SCHEMA_VERSION})."
+    }
+    if (tacheDemandee(gradle)) {
+        // Les modules se décrivent dans le afterEvaluate de CHAQUE projet : la
+        // résolution des classpaths doit se faire depuis le contexte du projet
+        // (résoudre depuis le script d'initialisation est déprécié depuis
+        // Gradle 8.4 et échouera en Gradle 9).
+        def descriptions = new LinkedHashMap()
+        def diagnostics = []
+        def racine = gradle.rootProject
+        // La description passe dans un SECOND afterEvaluate : le nôtre,
+        // enregistré à projectsLoaded, passerait AVANT ceux des plugins
+        // (AGP crée ses configurations de variante dans le sien) — le
+        // rappel interne passe APRÈS eux, toujours dans le contexte du
+        // projet (résoudre depuis le script d'initialisation est déprécié
+        // depuis Gradle 8.4 et échouera en Gradle 9).
+        racine.afterEvaluate {
+            racine.afterEvaluate { decrireProjetEvalue(racine, true, descriptions, diagnostics) }
+        }
+        racine.subprojects.each { p ->
+            p.afterEvaluate {
+                p.afterEvaluate { decrireProjetEvalue(p, false, descriptions, diagnostics) }
+            }
+        }
+        gradle.projectsEvaluated {
+            def donnees = null
+            try {
+                donnees = construireModele(gradle, descriptions.values(), diagnostics)
+            } catch (Throwable e) {
+                // Jamais un échec muet : modèle minimal + diagnostic d'erreur.
+                def racineDir = gradle.rootProject.projectDir
+                donnees = [
+                    modele: [
+                        schemaVersion: SCHEMA_VERSION,
+                        workspaceRoot: cheminPosix(racineDir),
+                        modules: [],
+                        diagnostics: [[severity: 'error',
+                            message: "générateur forge-lsp interrompu : ${causeCourte(e)}".toString()]],
+                    ],
+                    cible: new File(racineDir, CHEMIN_MODELE),
+                ]
+            }
+            def texte = ecrireJson(donnees.modele)
+            def cible = donnees.cible
+            gradle.rootProject.tasks.named(NOM_TACHE) { t ->
+                // L'action ne capture QUE le texte et la cible (compatibilité
+                // cache de configuration : aucun Project, aucun Gradle, aucun
+                // appel de méthode du script — que des classes du JDK).
+                t.doLast {
+                    def dossier = cible.getParentFile()
+                    if (dossier != null && !dossier.isDirectory()) dossier.mkdirs()
+                    def temporaire = File.createTempFile('workspace.json.tmp-', '', dossier)
+                    try {
+                        Files.write(temporaire.toPath(), texte.getBytes('UTF-8'))
+                        def source = temporaire.toPath()
+                        def destination = cible.toPath()
+                        try {
+                            Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE)
+                        } catch (IOException e) {
+                            // Plateformes sans remplacement atomique, ou cible
+                            // déjà posée : repli par copie-remplacement.
+                            try {
+                                Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
+                            } catch (IOException e2) {
+                                throw new GradleException(
+                                    "forgeLspModel : impossible d'écrire ${destination} : ${e2.getMessage()}", e2)
+                            }
+                        }
+                    } finally {
+                        if (temporaire.isFile()) temporaire.delete()
+                    }
+                    println("forgeLspModel : modèle écrit dans ${cible}")
+                }
+            }
+        }
+    }
+}
