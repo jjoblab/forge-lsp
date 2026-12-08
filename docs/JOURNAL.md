@@ -140,3 +140,46 @@
   `.jsonPrimitive.int`) exigent leurs imports ; `Process` n'expose pas
   `environment()` (sur le `ProcessBuilder`, avant `start()`) ; les tests
   sous-processus exigent `JAVA_HOME` dans l'environnement enfant.
+
+## Lot L4 — `engine-java` (2026-12-08)
+
+- Branche `lot/L4-engine-java`, 4 commits : le cœur porté (23e6d1d),
+  lsp-core routage/capacités (48caf79), l'adaptateur + l'assemblage
+  (cd7f3c3), l'index persistant + la documentation.
+- **Étape 1 — le cœur** : reprise intégrale du module `:java` de code-lsp
+  (@bb5d2c8, Apache-2.0, même propriétaire) : 98 fichiers principaux +
+  109 de test, renommés `jo.forge.lsp.engine.java`. **677 tests verts,
+  23 sautés honnêtement** (gated : corpus Android réel des bancs,
+  scénarios appareil, bancs de latence). NE SE PORTENT PAS :
+  `protocol/` (l'adaptateur le remplace), `launcher/` (server-java, L8),
+  `bench/FormatExchangeTest` (source set formatBanc).
+- **Étape 2a — lsp-core (ADR 0007)** : SPI étendu
+  (workspaceService/contributeCapabilities/onClientCapabilities/connect),
+  routage des requêtes par languageId (repli extension), fusion des
+  capacités, traversée des capacités client et du client vers les
+  moteurs. 7 tests nouveaux (EngineRoutingTest) ; correctif de
+  robustesse d'une course préexistante de SchedulerTest.
+- **Étape 2b — l'adaptateur** : `ServiceDocumentsJava` (la chirurgie de
+  `JavaLanguageServer` : cycle de vie et régime figé retirés,
+  installés par `EngineJava`), reprise de 9 fichiers protocol/ + le
+  portage du 12e (StatesDocuments). `EngineJava` traduit l'instantané en
+  contextes par module : racines, classpath (jars + classes AAR +
+  platformJar + rClassJar), niveau, contrat Android → classes light
+  R/BuildConfig/Binding. Amendements ADR 0001 : testing en TEST des
+  server-*, ecj-art en binaire d'exécution des assemblages (runtimeOnly).
+  7 tests d'assemblage au VRAI filage JSON-RPC (capacités, diagnostics
+  push + pull, complétion, classpath du modèle, contrat Android complet).
+- **Étape 3 — l'index persistant** : `IndexJarPersistant` (code NEUF :
+  CIDX avait été retiré de code-lsp), les DEUX contrats — le port
+  IndexNames du moteur + l'API SymbolIndex de lsp-core. Format versionné
+  sur disque, empreinte taille+mtime, écriture atomique, 0 re-scan au
+  second démarrage (asserté), membersStatic à la demande par le lecteur
+  ECJ. 6 tests.
+- Leçon du jour : `checkArchitecture` contrôle 3c (cœur lsp4j-free) a
+  failli sur EngineJava mal placé AVANT son déplacement dans adapter/ —
+  la garde était vivante. Le routeur fichier→module doit rendre l'ID du
+  module (`:app`), pas son répertoire (piège des paires Kotlin).
+- **Acceptation L4** : suite Java portée verte ; scénarios Android
+  (R, BuildConfig, ViewBinding, plateforme — les 2 derniers SDK-gated,
+  exécutés pour de vrai ici) ; index persistant. 770 tests verts sur le
+  dépôt, checkArchitecture vert.
