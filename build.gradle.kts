@@ -39,11 +39,15 @@ val autorisations: Map<String, Set<String>> = mapOf(
     // découverte embarque les deux fournisseurs) — la garde voit le graphe
     // RÉSOLU, la table le décrit tel quel (ADR 0010).
     "server-java" to setOf("server-common", "engine-java", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
-    "server-kotlin" to setOf("server-common", "engine-kotlin", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
+    // ADR 0011 (lot L9) : server-kotlin et server-all assemblent l'étage 2
+    // (engine-kotlin-k2) au-dessus de l'étage 1 — le lien est porté par
+    // l'ASSEMBLEUR, jamais par le moteur (l'étage 2 reçoit l'étage 1 par
+    // construction, AUCUNE arête engine-kotlin ↔ engine-kotlin-k2).
+    "server-kotlin" to setOf("server-common", "engine-kotlin", "engine-kotlin-k2", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
     "server-xml" to setOf("server-common", "engine-xml", "provider-api", "provider-file", "provider-static", "lsp-core", "workspace-model", "testing"),
     "server-all" to setOf(
         "server-common",
-        "engine-java", "engine-kotlin", "engine-xml",
+        "engine-java", "engine-kotlin", "engine-kotlin-k2", "engine-xml",
         "provider-api", "provider-file", "provider-static",
         "lsp-core", "workspace-model", "testing"),
     "testing" to setOf("lsp-core", "workspace-model"),
@@ -327,8 +331,14 @@ tasks.register("packsArt") {
         for ((module, nom) in serveurs) {
             val distribution = project(module).layout.buildDirectory
                 .dir("distribution/$nom").get().asFile
-            val jars = distribution.resolve("lib").listFiles { f: File -> f.name.endsWith(".jar") }
-                ?: emptyArray()
+            // ADR 0011 (lot L9) : le compilateur de l'étage 2 (55 Mo à
+            // dexer) est EXCLU du pack ART — l'hôte Android le provisionne
+            // séparément (docs/limites.md) ; le serveur dexé dégrade
+            // honnêtement sans lui (l'ancre ne le trouve pas).
+            val jars = distribution.resolve("lib")
+                .listFiles { f: File -> f.name.endsWith(".jar") }
+                .orEmpty()
+                .filterNot { it.name.startsWith("kotlin-compiler-embeddable") }
             check(jars.isNotEmpty()) { "packsArt : aucun jar dans ${distribution.resolve("lib")}" }
             val dexes = project(module).layout.buildDirectory.dir("art").get().asFile.apply { mkdirs() }
             dexes.listFiles()?.forEach { it.delete() }
