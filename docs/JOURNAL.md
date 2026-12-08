@@ -492,3 +492,46 @@
 - INDEX (les liens des trois documents, L11 terminé), limites.md (la
   ligne des suites protocol/ requalifiée : décision L11, jamais une
   promesse silencieuse), README (l'état 0.1.0, mission terminée).
+
+## Lot L12 — le modèle annoncé par le client, le cache rendu à la fabrique (2026-12-09)
+
+> Le projet directeur de la suite : **joide est le SEUL consommateur de
+> forge-lsp — c'est forge-lsp qui s'adapte**. Deux écarts bloquaient
+> l'hôte Android : une promesse non tenue et une option sans effet.
+
+- **`initializationOptions.workspaceModel` (ADR 0012)** — la promesse de
+  `docs/workspace-model.md` devient code : le client annonce son modèle à
+  initialize, **chemin OU contenu**. `ModeleInitialClient` (lsp-core)
+  analyse : une chaîne est un chemin (sauf accolade ouvrante — le modèle
+  en ligne), un objet JSON est le modèle lui-même, toute autre forme
+  n'est PAS une annonce. Le SPI optionnel `ModelSource.onClientModel`
+  (no-op par défaut — les sources existantes ne changent pas) le reçoit
+  via `ModelManager.announceClientModel` (tolérant : une source qui crie
+  est journalisée, jamais fatale).
+- **L'annonce PRIME sur la découverte** — `SourceModeleFournisseurs` sert
+  d'abord la voix du client (comme `--workspace` prime sur `rootUri`) :
+  un chemin est lu, validé et surveillé comme un fichier de modèle (même
+  hors de l'espace de travail — un miroir) ; un contenu passe par le
+  MÊME lecteur (`ModelIo`), sans surveillance (le client possède le cycle
+  de vie), fraîcheur `UNKNOWN` — `forgeLsp/workspace/status` le dit
+  honnêtement. Un chemin absent : dégradation annoncée, jamais fatal.
+- **`--cache-dir` rendu à la fabrique** — `LspServerFactory.build` pose
+  elle-même `forge.lsp.cache.dir` (constante publique `PROP_CACHE_DIR`)
+  quand l'option est remplie : le CLI et l'hôte ART (qui appelle la
+  fabrique directement) n'ont plus qu'à remplir l'option. Un hôte multi-
+  serveurs aux caches différents pose la propriété entre deux assemblages
+  (documenté dans l'ADR).
+- **Tests** : `ModeleInitialClientTest` (lsp-core, 10 tests — le parseur,
+  initialize rend l'annonce, la tolérance, la propriété de cache) ;
+  `SourceModeleFournisseursTest` +4 (contenu qui prime sur le fichier
+  découvert, chemin hors racine servi, chemin absent dégradé honnête,
+  annonce retirée → la découverte reprend ses droits). 9/9 vert.
+- **Le corpus de parité re-signé** (la procédure du dépôt : tout fichier
+  Kotlin du dépôt entre dans le digest structurel —
+  `Fiche010ParityCorpusDepotTest` — et la baseline se re-signe par
+  `-Dparite.majBase=true`) : 612 fichiers signés (+2 nouveaux, 6
+  digestes rafraîchis), le diff fait partie de la revue.
+- **Docs** : `workspace-model.md` (la sémantique complète : prime,
+  surveillance, fraîcheur), `editeurs/codeide.md` (les particularités
+  appareil : la fabrique pose le cache, le modèle EN LIGNE pour les hôtes
+  SAF), `adr/0012-modele-client-et-cache-dir.md`.

@@ -32,4 +32,13 @@ public interface ModelSource {
 
     /** Arrête la surveillance (arrêt propre du serveur). */
     public fun stop()
+
+    /**
+     * Le modèle annoncé PAR LE CLIENT (`initializationOptions.workspaceModel`
+     * — chemin ou contenu), capté à initialize. No-op par défaut : une
+     * source qui n'écoute pas le client garde sa chaîne de découverte.
+     * Une source qui l'écoute fait PRIMER cette annonce sur sa découverte
+     * (la volonté explicite du client, comme --workspace prime sur rootUri).
+     */
+    public fun onClientModel(chemin: java.nio.file.Path?, contenu: String?) {}
 }
