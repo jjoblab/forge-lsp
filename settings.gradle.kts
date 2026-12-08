@@ -22,6 +22,14 @@ dependencyResolutionManagement {
             content { includeGroup("com.github.jjoblab"); includeGroup("com.github.jjoblab.forge") }
         }
         mavenCentral()
+        // syntax-api (lot L6) : la grammaire Kotlin vendorée est écrite
+        // CONTRE cette API — publiée dans intellij-dependencies (pas sur
+        // Central, avec ses transitifs lang-syntax/annotations), épinglée
+        // 0.3.340 par le tag amont v2.3.0 (ADR 0009). Central reste
+        // devant : ce qui s'y trouve (annotations…) s'y résout.
+        maven(url = "https://cache-redirector.jetbrains.com/intellij-dependencies") {
+            content { includeGroup("org.jetbrains") }
+        }
     }
 }
 
