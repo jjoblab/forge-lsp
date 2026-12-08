@@ -369,3 +369,82 @@
   packsArt` vert — 74 tests verts sur les modules touchés (28 lsp-core,
   16 server-common, 8 fumées sous-processus), les 638 Kotlin et les
   suites des autres lots inchangées.
+
+## Lot L9 — l'étage 2 Kotlin : l'oracle K2 en sous-processus, décorateur de l'étage 1 (2026-12-08)
+
+- Branche `lot/L9-engine-kotlin-k2` (basée sur main après la fusion L8,
+  PR #10 → `8d2e65b`). **ADR 0011** : le compilateur VÉRITABLE consulté
+  en SOUS-PROCESSUS (l'option 3 — le tas du serveur reste celui de
+  l'étage 1, le budget est le tas du FILS), servi par un DÉCORATEUR du
+  SPI. La table ADR 0001 s'élargit : `server-kotlin` et `server-all`
+  dépendent de `engine-kotlin-k2` (l'ASSEMBLEUR porte le lien — aucune
+  arête engine-kotlin ↔ engine-kotlin-k2, l'étage 2 reçoit l'étage 1 par
+  construction) ; le décorateur vit dans `adapter/` (la garde du build :
+  le cœur d'un moteur ne voit jamais lsp4j — contrôle 3c).
+- **`OracleK2`** (le cœur, protocole MIROIR du germe ModeProfondK2 de
+  code-lsp @ bb5d2c8, PROVENANCE à jour) : l'ancre de classe localise le
+  jar SANS l'initialiser (`Class.forName(…, false, …)` — CodeSource
+  seul), la commande porte le budget `-Xmx`, `-no-stdlib` + l'ancre
+  stdlib, `-language-version`/`-jvm-target` DU MODÈLE, `-Xplugin` des
+  plugins compilateur actifs, le classpath des dépendances + AAR
+  explosés + plateforme ; la relève FILTRE aux diagnostics du fichier
+  SAUVEGARDÉ (les frères compilés avec lui ont les leurs), un échec CLI
+  (version refusée…) est une INDISPONIBILITÉ — jamais un « sain »
+  inventé ; interruption propre par délai et par annulation
+  (destroyForcibly). **Le jarsDuCompilateur à deux mondes** : le
+  compilateur embarqué n'est pas autonome (sa POM porte stdlib,
+  script-runtime, reflect, daemon, coroutines — la première fumée l'a
+  pris de face : `NoClassDefFoundError`) — `java.class.path` quand il
+  porte la fermeture (tests, `-cp`), sinon TOUS les jars du répertoire
+  du compilateur (lancement `-jar` : la distribution les y a posés).
+- **`EngineKotlinK2`** (l'adaptateur) : délègue TOUT le SPI à l'étage 1
+  et ajoute la consultation à `didSave` (JAMAIS le chemin de frappe),
+  coalescée par délai (`K2Options.delaiActivationMs`), UN fil dédié
+  (une consultation à la fois : le budget tient), l'UNION dédupliquée
+  des publications (l'étage 1 d'abord, la provenance `forge-lsp-k2` dans
+  le champ source — la fin de plage diffère par construction, la
+  déduplication compare début + gravité + texte), `didClose` vide
+  l'autorité périmée. **LA GARDE DU CLASSPATH VIDE** (prise de face par
+  le test d'extrémité L10) : un modèle partiel (dépendances non résolues
+  — le champ dependencies vide) verrait TOUTES les importations externes
+  « non résolues » par le compilateur — des erreurs du MODÈLE, pas du
+  projet : sur un classpath nu (stdlib seule), les « unresolved
+  reference » sont TUÉS (annoncé une fois), les autres diagnostics
+  (syntaxe, types des symboles résolus) restent.
+- **`--no-k2` est CONSOMMÉ** : `LanceurServeur.lancer` gagne la variante
+  qui reçoit les options ANALYSÉES ; `composerMoteurs` (ServeurKotlin,
+  miroir dans ServeurTous) assemble l'étage 1 NU quand le drapeau est
+  posé — l'étage 2 est le DÉFAUT (mission : « désactivable »). Le
+  budget dérive des options : `--max-heap`/2 (plancher 256 Mo),
+  `--low-memory` → 256 Mo.
+- **La distribution** : `kotlin-compiler-embeddable:2.2.10` en
+  `runtimeOnly` — le jar voyage dans lib/ (Class-Path du manifeste),
+  JAMAIS chargé par le serveur. **Le pack ART l'EXCLUT** (55 Mo à
+  dexer) : sur ART l'étage 2 dégrade honnêtement (l'ancre ne trouve
+  rien, le message d'info le dit) — l'hôte qui veut l'autorité
+  provisionne le jar dexé (limites.md).
+- **Le banc de panne EN REQUÊTE** (la limite L8 restante, prise de
+  face) : `RepriseRequeteTest` au VRAI filage sur tuyaux — la panne
+  d'une requête se voit comme `-32603` (le comportement VÉRIFIÉ de
+  lsp4j 0.21.2), le serveur survit, la requête suivante est servie.
+  **La leçon ré-apprise** : la première version du test lisait les
+  cadres EN CARACTÈRES — la désynchronisation octets/caractères du L8
+  s'est reproduite (« panne simulée » porte un é) ; le lecteur du test
+  lit en octets. Une reproduction hors Gradle (lsp4j sur tuyaux, trois
+  cas) a tranché le comportement AVANT de blâmer le serveur.
+- **Re-signature de la baseline de parité (fiche 010)** : les nouveaux
+  fichiers du corpus (oracle, décorateur, tests, banc) ont déplacé le
+  digeste — re-signée par la procédure documentée
+  (`-Dparite.majBase=true --rerun-tasks`), le diff vérifié ligne à
+  ligne : additions de fichiers nouveaux, déplacements de hachés pour
+  les fichiers modifiés, AUCUN fichier de la grammaire vendorée.
+- **Acceptation L9** : `:engine-kotlin-k2:test` 17/17 (dont le
+  compilateur VÉRITABLE en sous-processus : fichier sain vide, erreurs
+  ligne/colonne/texte, frères filtrés, version refusée = indisponible,
+  délai = interruption propre), `AssemblageKotlinK2Test` 3/3 au vrai
+  filage JSON-RPC (l'union republiée, la provenance étiquetée, les
+  sauvegardes coalescées), `RepriseRequeteTest` 1/1, la fumée de la
+  DISTRIBUTION déployée compile en sous-processus depuis le jar (le
+  verdict « type mismatch » porté par `forge-lsp-k2`), `ModeleForgeTest`
+  1/1 (l'extrémité à l'autre du L10 : le modèle ÉMIS PAR FORGE nourrit
+  le serveur — voir le lot suivant). 1685 + 22 tests verts sur le dépôt.

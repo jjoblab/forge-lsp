@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "1.0.0",
+  "generator": {
+    "name": "forge",
+    "version": "0.4.10"
+  },
+  "workspaceRoot": "/home/z/my-project/repos/forge/examples/application-compose",
+  "generatedAt": "2026-12-08T10:15:30Z",
+  "jdk": {
+    "release": 17,
+    "home": "/home/z/my-project/tools/jdk-17.0.21.1+2"
+  },
+  "modules": [
+    {
+      "id": ":app",
+      "dir": "/home/z/my-project/repos/forge/examples/application-compose/app",
+      "kind": "android-application",
+      "variant": {
+        "active": "debug",
+        "available": [
+          "debug"
+        ]
+      },
+      "language": {
+        "javaRelease": 17,
+        "kotlin": {
+          "jvmTarget": "17"
+        }
+      },
+      "sourceSets": [
+        {
+          "name": "main",
+          "javaRoots": [],
+          "kotlinRoots": [
+            "/home/z/my-project/repos/forge/examples/application-compose/app/src/main/kotlin"
+          ],
+          "resourceRoots": [
+            "/home/z/my-project/repos/forge/examples/application-compose/app/src/main/res"
+          ],
+          "generatedRoots": [],
+          "dependsOn": []
+        },
+        {
+          "name": "test",
+          "javaRoots": [],
+          "kotlinRoots": [],
+          "resourceRoots": [],
+          "generatedRoots": [],
+          "dependsOn": []
+        }
+      ],
+      "dependencies": {
+        "compile": [],
+        "test": [],
+        "modules": [],
+        "annotationProcessors": [],
+        "kspProcessors": []
+      },
+      "compilerPlugins": [],
+      "android": {
+        "namespace": "demo.app",
+        "compileSdk": 34,
+        "minSdk": 28,
+        "targetSdk": 34,
+        "manifest": {
+          "source": "/home/z/my-project/repos/forge/examples/application-compose/app/src/main/AndroidManifest.xml"
+        },
+        "resourceDirs": [
+          "/home/z/my-project/repos/forge/examples/application-compose/app/src/main/res"
+        ],
+        "assetDirs": [
+          "/home/z/my-project/repos/forge/examples/application-compose/app/src/main/assets"
+        ],
+        "buildFeatures": {
+          "viewBinding": false,
+          "compose": false,
+          "buildConfig": false
+        }
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "module": ":app",
+      "message": "5 dépendance(s) Maven déclarée(s) non résolue(s) — la section dependencies est vide tant qu'un build n'a pas tourné"
+    }
+  ]
+}

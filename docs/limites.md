@@ -17,9 +17,9 @@
 | ~~Empaquetage~~ | LEVÉE (L8, ADR 0010) : jar lanceur + distribution `bin/`+`lib/` par serveur (`distribuer`), fumées sous-processus, et packs ART dexés (`packsArt`, d8 de Central-Google épinglé, min-api 26). | — |
 | Un seul espace de travail | `--workspace` unique par serveur (D5) ; `didChangeWorkspaceFolders` ignoré honnêtement. | — (décision) |
 | Notebook | `NotebookDocumentService` non implémenté (défaut lsp4j : null). | — (hors périmètre prompt) |
-| Étage 2 Kotlin | `--no-k2` est mémorisé, rien ne le consomme encore (l'oracle K2 du banc de fidélité tourne déjà en sous-processus, test seul — L6). | L9 |
+| ~~Étage 2 Kotlin~~ | LEVÉE (L9, ADR 0011) : `--no-k2` est CONSOMMÉ — le compilateur K2 VÉRITABLE est consulté en sous-processus à la sauvegarde (diagnostics faisant autorité, union dédupliquée, provenance `forge-lsp-k2`, budget du FILS, interruption propre). RESTENT : hover/inlay EXACTS par l'étage 2 (l'Analysis API en sous-processus — chantier à venir, l'oracle CLI ne sert que les diagnostics) ; le pack ART n'embarque PAS le compilateur (55 Mo à dexer — l'hôte le provisionne, dégradation annoncée). | — (suite possible) |
 | Suites protocole Kotlin | Les scénarios « cas dorés »/chantiers A–L/utilisateur Compose de code-lsp (protocol/, 10 fichiers) éprouvaient `ServerLanguageKotlin` en direct — à réécrire contre `ServiceDocumentsKotlin`. | L11 (portage des suites protocoles) |
-| Reprise après crash d'un moteur | LEVÉE pour `onSnapshot` (L8, ADR 0010) : le moteur fautif est arrêté, RECRÉÉ par sa fabrique, rebranché au client, renourri par l'instantané, et le serveur y REJOUE les documents ouverts du langage. RESTE : un moteur qui échoue en REQUÊTE (complétion, etc.) n'est pas redémarré — lsp4j répond -32603, le serveur survit. | L9/L11 (banc de panne en requête) |
+| ~~Reprise après crash d'un moteur~~ | LEVÉE pour `onSnapshot` (L8, ADR 0010) : le moteur fautif est arrêté, RECRÉÉ par sa fabrique, rebranché au client, renourri par l'instantané, et le serveur y REJOUE les documents ouverts du langage. LE BANC DE PANNE EN REQUÊTE est posé (L9, `RepriseRequeteTest`) : la panne se voit au fil comme `-32603` (vérifié au vrai filage), le serveur survit, la requête suivante est servie — le moteur fautif n'est PAS redémarré (décision : la panne d'une requête n'empoisonne pas le moteur). | — |
 
 ## Décisions de périmètre assumées
 

@@ -1,6 +1,9 @@
 // server-all — forge-lsp (ADR 0001).
 dependencies {
 api(project(":engine-java")); api(project(":engine-kotlin")); api(project(":engine-xml"))
+// ADR 0011 (lot L9) : l'étage 2 Kotlin — le compilateur du sous-processus
+// voyage dans lib/ (runtimeOnly transitif de engine-kotlin-k2).
+implementation(project(":engine-kotlin-k2"))
 implementation(project(":server-common"))
 implementation(project(":provider-api")); implementation(project(":lsp-core")); implementation(project(":workspace-model"))
 

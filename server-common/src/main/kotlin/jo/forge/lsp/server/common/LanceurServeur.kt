@@ -68,6 +68,19 @@ public object LanceurServeur {
      *   d'autres (ADR 0010).
      */
     public fun lancer(args: Array<String>, nom: String, moteurs: Map<String, () -> LanguageEngine>) {
+        lancer(args, nom) { _: ServerOptions -> moteurs }
+    }
+
+    /**
+     * Le point d'entrée des serveurs dont l'ASSEMBLAGE dépend des options
+     * (lot L9 : `--no-k2` fait assembler l'étage 1 Kotlin NU — la
+     * fabrique de moteurs reçoit les options ANALYSÉES, elle choisit).
+     */
+    public fun lancer(
+        args: Array<String>,
+        nom: String,
+        moteursParOptions: (ServerOptions) -> Map<String, () -> LanguageEngine>,
+    ) {
         when (val issue = analyser(args.toList())) {
             Issue.Aide -> {
                 println(aide(nom))
@@ -83,7 +96,7 @@ public object LanceurServeur {
                 System.err.println(aide(nom))
                 exitProcess(EXIT_USAGE)
             }
-            is Issue.Demarrage -> demarrer(issue.options, nom, moteurs)
+            is Issue.Demarrage -> demarrer(issue.options, nom, moteursParOptions(issue.options))
         }
     }
 
@@ -170,7 +183,8 @@ OPTIONS
   --low-memory         mode basse mémoire (appareil : ordonnanceur réduit)
   --cache-dir <rép>    répertoire de cache (index persistants)
   --log-level <niveau> trace|debug|info|warning|error (défaut : info)
-  --no-k2              désactive l'étage 2 Kotlin (mémorisé, lot L9)
+  --no-k2              désactive l'étage 2 Kotlin (le compilateur K2
+                       consulté à la sauvegarde — lot L9)
   --version, -V        afficher la version puis sortir
   --aide, --help, -h   cette aide
 
