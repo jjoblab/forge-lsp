@@ -7,9 +7,11 @@
 
 | Limite | Détail | Levée par |
 |---|---|---|
-| Aucune fonctionnalité de langage (XML, Kotlin) | Java est servi (L4 : complétion, diagnostics, navigation… au vrai protocole) ; XML et Kotlin restent vides jusqu'à L5/L6 — les réponses null sont la réponse honnête du protocole. | L5 (XML), L6 (Kotlin) |
+| ~~Aucune fonctionnalité de langage (XML, Kotlin)~~ | Java servi (L4). XML servi (L5 : complétion, diagnostics, navigation, renommage borné, formatage, couleurs — au vrai protocole, ADR 0008). Kotlin reste vide jusqu'à L6 — les réponses null sont la réponse honnête du protocole. | L6 (Kotlin) |
 | ~~Contribution de capacités des moteurs~~ | LEVÉE (L4) : ADR 0007 — `contributeCapabilities()` fusionne dans `initialize`, le routage va à l'engine du langage du document. | — |
-| ~~Index persistant~~ | LEVÉE pour Java (L4) : `IndexJarPersistant` (ADR 0007) — cache disque versionné, invalidation par empreinte de jar. Les autres langages suivront à leur lot. | L5/L6 |
+| ~~Index persistant~~ | LEVÉE pour Java (L4) : `IndexJarPersistant` (ADR 0007) — cache disque versionné, invalidation par empreinte de jar. Les autres langages suivront à leur lot. | L6 (l'index XML est en mémoire, incrémental mtime — suffisant à l'échelle res/) |
+| Ressources de bibliothèques XML : noms seuls | Le modèle forge-lsp ne porte pas d'archives `.aar` : les NOMS des ressources de bibliothèques viennent des `R.txt` explosés (aucun faux positif `@style/Theme.Material3`), mais les dossiers `res/` explosés des AAR ne sont PAS indexés comme bibliothèques (l'entrée `definirAar` du moteur attend des zips — saut de définition dans les res de bibliothèques indisponible). | L10 (émission du modèle : `resDir` en racine bibliothèque) |
+| Corpus LayoutLib | `CorpusLayoutLibTest` s'auto-skippe : le dépôt frère de fixtures n'existe pas dans le bac forge-lsp (`-Dcorpus.racine=…` le sert). | — (porte de sortie conservée) |
 | Assemblage fournisseurs → serveur | Les fournisseurs (file, static) sont livrés et testés SEULEMENT en unitaire ; le choix discovery (file > static > conventions) vit dans `server-*`. | L8 |
 | Transport | stdio et socket TCP local sont fournis ; tuyau nommé pas encore. | L8 |
 | Empaquetage | Pas encore de jar exécutable ni de pack ART dexé (l'entrée CLI de `workspace-model` est provisoire). | L8 |
