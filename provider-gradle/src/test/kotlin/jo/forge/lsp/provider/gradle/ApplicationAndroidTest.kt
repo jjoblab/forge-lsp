@@ -3,12 +3,13 @@ package jo.forge.lsp.provider.gradle
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
-import kotlin.test.Assume.assumeTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

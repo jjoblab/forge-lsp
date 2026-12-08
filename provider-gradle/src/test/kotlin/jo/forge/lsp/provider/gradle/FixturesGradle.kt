@@ -92,7 +92,8 @@ internal object FixturesGradle {
      * a besoin pour prédire les chemins SANS lire le modèle.
      */
     fun artefactDuCache(groupe: String, module: String, version: String, fichier: String): Path {
-        val maison = System.getenv("GRADLE_USER_HOME")?.takeIf { it.isNotBlank() }
+        val maison: Path = System.getenv("GRADLE_USER_HOME")?.takeIf { it.isNotBlank() }
+            ?.let { Path.of(it) }
             ?: Path.of(System.getProperty("user.home"), ".gradle")
         val base = maison.resolve("caches/modules-2/files-2.1/$groupe/$module/$version")
         val trouves = Files.walk(base).use { flux ->
@@ -130,11 +131,13 @@ internal object FixturesGradle {
             "--no-daemon",
         )
         commande.addAll(options)
-        val processus = ProcessBuilder(commande)
+        val constructeur = ProcessBuilder(commande)
             .redirectErrorStream(true)
-            .start()
-        processus.environment()["JAVA_HOME"] = javaHome()
-        envSupplementaire.forEach { (cle, valeur) -> processus.environment()[cle] = valeur }
+        // L'environnement se pose sur le CONSTRUCTEUR (avant start()) :
+        // Process n'expose pas environment().
+        constructeur.environment()["JAVA_HOME"] = javaHome()
+        envSupplementaire.forEach { (cle, valeur) -> constructeur.environment()[cle] = valeur }
+        val processus = constructeur.start()
         val sortie = StringBuilder()
         val lecteur = Thread {
             processus.inputStream.bufferedReader().forEachLine { ligne ->

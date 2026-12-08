@@ -23,3 +23,5 @@
 4. La notice EPL-2.0 d'ECJ vit dans le dépôt Forge (artefact `ecj-art`) ;
    `forge-lsp` cite l'artefact binaire, il ne redistribue pas ECJ en
    source.
+
+| 2026-12-08 | `provider-gradle/src/main/resources/forge-lsp/forge-lsp-model.init.gradle` + tests | code neuf (aucune reprise) | — | écrit pour le lot L7 ; l'algorithme d'empreinte des fichiers de build est la réimplémentation EXPLICITE de l'algorithme-contrat documenté dans `provider-api:BuildFilesHash.kt` (parité prouvée par double implémentation dans les tests) |
