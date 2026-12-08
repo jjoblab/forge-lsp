@@ -535,3 +535,33 @@
   surveillance, fraîcheur), `editeurs/codeide.md` (les particularités
   appareil : la fabrique pose le cache, le modèle EN LIGNE pour les hôtes
   SAF), `adr/0012-modele-client-et-cache-dir.md`.
+
+## Lot L13 — la publication Maven de l'hôte unique : la branche `maven` (2026-12-09)
+
+> joide n'embarque pas les distributions assemblées : sur ART il appelle la
+> fabrique dans son processus — il lui faut les BIBLIOTHÈQUES. Le dépôt
+> n'avait AUCUN canal de publication (jitpack.yml pointait une tâche
+> inexistante). Le précédent du dépôt frère forge devient la voie : une
+> branche orpheline servie en lecture anonyme.
+
+- **Neuf modules, groupe `jo.forge.lsp`, version du dépôt** (ADR 0013) :
+  `workspace-model`, `provider-api`, `provider-static`, `provider-file`,
+  `lsp-core`, `server-common`, `engine-java`, `engine-kotlin`,
+  `engine-xml` — la publication `hote` du build racine verse dans le
+  dépôt `staging` (`build/maven-staging`), POM honnêtes (api → compile,
+  implementation → runtime ; `lsp-core` tire `lsp4j` et `workspace-model`
+  en compile, vérifié).
+- **Exclusions volontaires** : les server-* (distributions, pas
+  bibliothèques), `engine-kotlin-k2` (55 Mo de compilateur — l'étage 2 se
+  provisionne, ADR 0011), `provider-gradle` (bureau), `testing` (harnais).
+  `ecj-art` reste compileOnly : l'hôte l'ajoute lui-même
+  (`com.github.jjoblab.forge:ecj-art:3.40.0-1`, JitPack) — le miroir du
+  compagnon de code-lsp.
+- **`tools/publier-maven.sh`** : neuf publications → clone propre →
+  branche orpheline `maven` (README du dépôt + `jo/forge/lsp/**`) →
+  poussée ; `--sans-pousser` pour la revue locale d'abord. L'URL
+  d'origine (jeton compris) reste dans la configuration git — jamais dans
+  le script ni dans la branche publiée.
+- **Consommation (le README de la branche)** :
+  `maven(url = "https://raw.githubusercontent.com/jjoblab/forge-lsp/maven/")`
+  avec `content { includeGroup("jo.forge.lsp") }`.
