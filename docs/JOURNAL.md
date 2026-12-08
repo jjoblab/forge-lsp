@@ -526,6 +526,11 @@
   `SourceModeleFournisseursTest` +4 (contenu qui prime sur le fichier
   découvert, chemin hors racine servi, chemin absent dégradé honnête,
   annonce retirée → la découverte reprend ses droits). 9/9 vert.
+- **Le corpus de parité re-signé** (la procédure du dépôt : tout fichier
+  Kotlin du dépôt entre dans le digest structurel —
+  `Fiche010ParityCorpusDepotTest` — et la baseline se re-signe par
+  `-Dparite.majBase=true`) : 612 fichiers signés (+2 nouveaux, 6
+  digestes rafraîchis), le diff fait partie de la revue.
 - **Docs** : `workspace-model.md` (la sémantique complète : prime,
   surveillance, fraîcheur), `editeurs/codeide.md` (les particularités
   appareil : la fabrique pose le cache, le modèle EN LIGNE pour les hôtes
