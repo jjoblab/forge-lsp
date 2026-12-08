@@ -39,7 +39,7 @@
 | Classes synthétiques Android (R, BuildConfig, ViewBinding) | P0 | AndroidRealKotlinTest + fiches 039/040 portées (racines du modèle → scan dédié `build/generated`, namespace du build) | porté (L6) |
 | Renommage, actions de code, imports | P1 | P5/P7 (cycle quickfix, rename) + chantiers A–L (auto-import, organise imports, extractions, inline) portés côté session | porté (L6) |
 | Suites protocole (cas dorés, chantiers A/F/K/L, styles, utilisateur Compose) | P1 | protocol/ (10 fichiers) éprouvaient `ServerLanguageKotlin` en direct | reporté (à réécrire contre l'adaptateur — miroir du report L4) |
-| Distribution autonome `java -jar lspkotlin.jar` | P0 | launcher/ (3 fichiers : options, fumée, banc projet réel) | reporté à L8 (l'empaquetage) |
+| Distribution autonome `java -jar lspkotlin.jar` | P0 | launcher/ (3 fichiers : options, fumée, banc projet réel) | porté (L8) : `forge-lsp-kotlin` — options §9 + `--aide`/`--version`, fumée SOUS-PROCESSUS de la distribution déployée (version, usage code 2, initialize→didOpen→diagnostics→shutdown→exit code 0), pack ART dexé ; le banc projet réel complet reste L11 (la fumée en tient lieu à échelle fixture) |
 
 ## XML (`engine-xml` ← `lsp-xml/moteur`)
 
@@ -55,7 +55,7 @@
 | Renommage borné d'une ressource (`values` + documents ouverts) | P2 | RenameXmlTest, rangeRenamable/rename portés ; prepareRename + rename testés à l'assemblage | porté (L5) |
 | Liens vers les classes de vues personnalisées | P1 | garde X4 par `VueNomsJars` (FQCN des jars du modèle — code neuf, le pont forge-bridge ne se porte pas) | porté (L5, adapté) |
 | Couleurs, sélection, édition liée, pliage, symboles, surlignage, survol, définitions, correctifs | P1 | suites session/ rules/ resolution/ symbols/ folds/ portées ; capacités annoncées = servies (matrice honnête testée à l'assemblage) | porté (L5) |
-| Distribution autonome `java -jar lspxml.jar` | P0 | LauncherOptionsTest, LauncherSmokeTest, ProjetReelSessionTest (banc projet réel en sous-processus) | reporté à L8 (l'empaquetage) |
+| Distribution autonome `java -jar lspxml.jar` | P0 | LauncherOptionsTest, LauncherSmokeTest, ProjetReelSessionTest (banc projet réel en sous-processus) | porté (L8) : `forge-lsp-xml` — fumée sous-processus (version, usage, session complète avec découverte du modèle), pack ART dexé ; le banc projet réel complet reste L11 |
 
 ## Socle (`lsp-core`)
 
