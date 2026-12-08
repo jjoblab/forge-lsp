@@ -448,3 +448,47 @@
   verdict « type mismatch » porté par `forge-lsp-k2`), `ModeleForgeTest`
   1/1 (l'extrémité à l'autre du L10 : le modèle ÉMIS PAR FORGE nourrit
   le serveur — voir le lot suivant). 1685 + 22 tests verts sur le dépôt.
+
+## Lot L10 — la partie I-B dans Forge : l'émission du modèle (2026-12-08)
+
+- La moitié du lot vit dans le DÉPÔT FRÈRE (branche `chantier/8-emission-modele`,
+  PR Forge #5 fusionnée, 835b0db, décision D-43 de conception.md) : le
+  schéma vendoré + test d'empreinte, l'émetteur `WorkspaceModelFile`
+  (import + après-build, écriture atomique, l'échec n'échoue jamais le
+  build), la conformité au schéma prouvée sur QUATRE exemples
+  (networknt en test seulement), le diagnostic du contrat pour les
+  dépendances déclarées non résolues (l'état PARTIEL annoncé), le
+  générateur de fixture (`-Dfixture.forge.modele`, procédure du
+  parite maison). La leçon du jour : `Runtime.Version` est ABSENTE
+  d'ART — l'audit de surface de Forge (SurfaceArtTest) l'a pris de face
+  (« un build appareil mourrait de Failed resolution of ») ; le niveau
+  JDK se parse de `java.version`.
+- **Côté forge-lsp** (entré avec le lot L9) : `ModeleForgeTest` —
+  l'EXTRÉMITÉ À L'AUTRE : le modèle ÉMIS PAR FORGE
+  (application-compose, rebasé sur l'espace temporaire du test) traverse
+  le VRAI fournisseur « file » (découverte de `.forge/workspace.json`)
+  et nourrit le VRAI serveur Kotlin — étage 1 servi, étage 2 consulté à
+  la sauvegarde : la GARDE du classpath vide (aucun « unresolved
+  reference » du modèle partiel) et l'AUTORITÉ quand même (une vraie
+  faute de type publiée, provenance `forge-lsp-k2`). La fixture
+  (`server-kotlin/src/test/resources/modele-forge/`) porte les sources
+  de l'exemple (provenance : jjoblab/forge, Apache-2.0).
+
+## Lot L11 — documentation finale, guide de migration, bilan (2026-12-08)
+
+- `docs/rapport-final.md` : le bilan de la mission — la promesse tenue
+  (distribué, ART, nourri, indépendant), les onze lots, les chiffres,
+  les six décisions qui structurent le dépôt, les limites restantes à
+  l'écrit, les notes de version 0.1.0.
+- `docs/migration-depuis-code-lsp.md` : la table de correspondance
+  (lspjava/lspkotlin/lspxml → les quatre distributions), ce qui change
+  pour l'éditeur (options §9, le modèle par FICHIER, les packs ART),
+  ce qui reste (parite.md), ce qui ne se porte pas et pourquoi
+  (suites protocol/ → décision de suivi documentée, XSD/DTD, index
+  commun cross-language par conception).
+- `docs/performances.md` : les mesures RÉELLES du dépôt (initialize
+  74 ms, empreintes des distributions et packs, l'étage 2 mesuré) et
+  ce qui reste à mesurer (les bancs projet réel).
+- INDEX (les liens des trois documents, L11 terminé), limites.md (la
+  ligne des suites protocol/ requalifiée : décision L11, jamais une
+  promesse silencieuse), README (l'état 0.1.0, mission terminée).
