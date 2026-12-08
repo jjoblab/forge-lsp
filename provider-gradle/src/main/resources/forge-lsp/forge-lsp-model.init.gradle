@@ -235,34 +235,38 @@ def natureDuModule(def p) {
 }
 
 /**
- * Les projets à décrire : tous les sous-projets, plus le projet racine S'IL
- * applique un plugin de module (build mono-projet). L'identifiant du projet
- * racine est « :<nom> » (son chemin Gradle « : » est interdit par le schéma) ;
- * en cas de collision avec un sous-projet, la racine est omise honnêtement.
+ * Décrit un projet VENU d'être évalué (afterEvaluate) dans [descriptions] :
+ * seuls les projets qui appliquent un plugin de MODULE sont décrits — le
+ * projet racine conteneur et les projets intermédiaires (créés par Gradle
+ * pour un chemin imbriqué « :a:b ») n'en sont pas. L'identifiant du projet
+ * racine est « :<nom> » (son chemin Gradle « : » est interdit par le
+ * schéma) ; en cas de collision avec un sous-projet, la racine est omise
+ * honnêtement (diagnostic).
  */
-def projetsADecrire(def gradle, List diagnostics) {
-    def racine = gradle.rootProject
-    def projets = []
-    // Les plugins qui font d'un projet un MODULE décrit (le projet racine
-    // conteneur n'en est pas un).
+def decrireProjetEvalue(def p, boolean estRacine, Map descriptions, List diagnostics) {
+    // Les plugins qui font d'un projet un MODULE décrit : le projet racine
+    // conteneur et les projets INTERMÉDIAIRES (créés par Gradle pour un
+    // chemin imbriqué « :a:b ») n'en appliquent aucun — pas des modules.
     def pluginsModule = [
         'com.android.application', 'com.android.library',
         'org.jetbrains.kotlin.jvm', 'org.jetbrains.kotlin.android',
         'org.jetbrains.kotlin.multiplatform',
         'java', 'java-library',
     ]
-    def racineEstModule = pluginsModule.any { racine.plugins.hasPlugin(it) }
-    if (racineEstModule) {
-        def idRacine = ':' + racine.name
-        if (racine.subprojects.any { it.path == idRacine }) {
+    if (!pluginsModule.any { p.plugins.hasPlugin(it) }) return
+    def id = estRacine ? (':' + p.name) : p.path
+    if (estRacine) {
+        // L'identifiant du projet racine est « :<nom> » (son chemin Gradle
+        // « : » est interdit par le schéma) ; en cas de collision avec un
+        // sous-projet, la racine est omise honnêtement (diagnostic).
+        if (p.subprojects.any { it.path == id }) {
             diagnostics << [severity: 'warning', message:
-                "projet racine non décrit : l'identifiant ${idRacine} est déjà pris par un sous-projet"]
-        } else {
-            projets << [projet: racine, id: idRacine]
+                "projet racine non décrit : l'identifiant ${id} est déjà pris par un sous-projet"]
+            return
         }
     }
-    racine.subprojects.each { projets << [projet: it, id: it.path] }
-    return projets
+    def module = decrireModule(p, id, diagnostics)
+    if (module != null) descriptions[id] = module
 }
 
 /** La tâche de compilation Kotlin principale (compileKotlin, sinon compile<Variant>Kotlin). */
@@ -553,15 +557,31 @@ def entreeAarEclatee(File dossier, String coordinate, String sources) {
 }
 
 /**
- * Résolution LENTE d'une configuration de classpath. Retourne
- * [entrees: [...], modules: [...]] ou null si la résolution échoue
- * (l'échec devient un diagnostic d'erreur porté par l'appelant).
+ * Résolution LENTE d'une configuration de classpath. Le GRAPHE est résolu
+ * d'abord (une dépendance introuvable = échec honnête) puis les ARTEFACTS
+ * en vue LENIENT (ce qui ne peut pas se résoudre à la configuration est
+ * passé). Retourne [entrees: [...], modules: [...]] ou null si le graphe
+ * échoue (l'échec devient un diagnostic d'erreur porté par l'appelant).
  */
-def resoudreClasspath(def p, def conf, String nomConf, boolean android, def sources, def eclatees, List diagnostics) {
+def resoudreClasspath(def p, String idModule, def conf, String nomConf, boolean android, def sources, def eclatees, List diagnostics) {
     try {
+        // Le GRAPHE des dépendances d'abord : une dépendance introuvable
+        // échoue ICI, honnêtement (diagnostic d'erreur).
+        def irresolues = conf.incoming.resolutionResult.allDependencies
+            .findAll { it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult }
+        if (!irresolues.isEmpty()) {
+            def cause = irresolues[0].failure
+            diagnostics << [severity: 'error', module: idModule,
+                message: "résolution échouée : ${nomConf} : ${causeCourte(cause)}".toString()]
+            return null
+        }
+        // Les ARTEFACTS en vue LENIENT : ce qui ne peut pas se résoudre à la
+        // configuration (artefacts produits par des tâches, ambiguïté de
+        // variante du projet lui-même côté AGP) est PASSÉ, jamais inventé —
+        // les composants de projet sont sautés de toute façon.
         def entrees = []
         def modules = new TreeSet<String>()
-        def composants = conf.incoming.artifacts.resolvedArtifacts.get()
+        def composants = conf.incoming.artifactView { c -> c.lenient(true) }.artifacts
         composants.each { artefact ->
             def identifiant = artefact.id.componentIdentifier
             if (identifiant instanceof org.gradle.api.artifacts.component.ProjectComponentIdentifier) {
@@ -579,7 +599,7 @@ def resoudreClasspath(def p, def conf, String nomConf, boolean android, def sour
             if (android && eclate != null) {
                 entrees << entreeAarEclatee(eclate, coordinate, sources[cle])
             } else if (android && fichier.name.endsWith('.aar')) {
-                diagnostics << [severity: 'warning', module: p.path,
+                diagnostics << [severity: 'warning', module: idModule,
                     message: "AAR non décompressé pour ${coordinate ?: fichier.name} : le chemin du fichier AAR est fourni tel quel"]
                 def m = new LinkedHashMap()
                 m['path'] = cheminPosix(fichier)
@@ -605,7 +625,7 @@ def resoudreClasspath(def p, def conf, String nomConf, boolean android, def sour
         }
         return [entrees: entrees, modules: modules]
     } catch (Throwable e) {
-        diagnostics << [severity: 'error', module: p.path,
+        diagnostics << [severity: 'error', module: idModule,
             message: "résolution échouée : ${nomConf} : ${causeCourte(e)}".toString()]
         return null
     }
@@ -636,7 +656,7 @@ def porteeDeclaree(def p, String cheminModule) {
 }
 
 /** Fichiers d'une configuration de processeurs (annotationProcessor / ksp), tolérante. */
-def processeurs(def p, String nomConf, List diagnostics) {
+def processeurs(def p, String idModule, String nomConf, List diagnostics) {
     def conf = p.configurations.findByName(nomConf)
     if (conf == null) return []
     if (!conf.isCanBeResolved()) return []
@@ -645,16 +665,54 @@ def processeurs(def p, String nomConf, List diagnostics) {
         conf.files.each { f -> if (f != null && f.isFile()) resultat.add(cheminPosix(f)) }
         return new ArrayList<>(resultat)
     } catch (Throwable e) {
-        diagnostics << [severity: 'warning', module: p.path,
+        diagnostics << [severity: 'warning', module: idModule,
             message: "processeurs ${nomConf} non résolus : ${causeCourte(e)}".toString()]
         return []
     }
 }
 
+/**
+ * La configuration de classpath Android : les configurations AGP sont PAR
+ * VARIANTE (debugCompileClasspath, releaseCompileClasspath,
+ * debugUnitTestCompileClasspath…), il n'existe pas de « compileClasspath »
+ * simple. La variante active (debug, sinon la première) est choisie.
+ * Retourne [conf: …, nom: …] ou null.
+ */
+def configurationClasspathAndroid(def p, boolean tests) {
+    try {
+        def noms = p.configurations.names.findAll { it.endsWith('CompileClasspath') }.sort()
+        def candidats = tests
+            ? noms.findAll { it.contains('UnitTest') && !it.contains('AndroidTest') }
+            : noms.findAll { !it.contains('Test') }
+        if (candidats.isEmpty()) return null
+        def choisi = candidats.find { it.contains('debug') } ?: candidats.first()
+        def conf = p.configurations.findByName(choisi)
+        if (conf == null || !conf.isCanBeResolved()) return null
+        return [conf: conf, nom: choisi]
+    } catch (ignored) {
+        return null
+    }
+}
+
 /** Les dépendances d'un module — null si la configuration ne s'y prête pas. */
-def dependancesDuModule(def p, boolean android, List diagnostics) {
-    def confCompile = p.configurations.findByName('compileClasspath')
-    def confTest = p.configurations.findByName('testCompileClasspath')
+def dependancesDuModule(def p, String idModule, boolean android, List diagnostics) {
+    def confCompile = null
+    def confTest = null
+    def nomCompile = 'compileClasspath'
+    def nomTest = 'testCompileClasspath'
+    if (android) {
+        def compile = configurationClasspathAndroid(p, false)
+        def tests = configurationClasspathAndroid(p, true)
+        if (compile != null) { confCompile = compile.conf; nomCompile = compile.nom }
+        if (tests != null) { confTest = tests.conf; nomTest = tests.nom }
+        if (compile == null && tests == null) {
+            diagnostics << [severity: 'warning', module: idModule,
+                message: 'configurations de classpath Android introuvables : dépendances non résolues']
+        }
+    } else {
+        confCompile = p.configurations.findByName('compileClasspath')
+        confTest = p.configurations.findByName('testCompileClasspath')
+    }
     def uneConfiguration = [confCompile, confTest,
         p.configurations.findByName('annotationProcessor'), p.configurations.findByName('ksp')]
         .any { it != null }
@@ -666,7 +724,7 @@ def dependancesDuModule(def p, boolean android, List diagnostics) {
     if (confCompile != null && confCompile.isCanBeResolved()) {
         def sources = vueSources(p, confCompile)
         def eclatees = android ? vueAarEclatees(confCompile) : [:]
-        def resultat = resoudreClasspath(p, confCompile, 'compileClasspath', android, sources, eclatees, diagnostics)
+        def resultat = resoudreClasspath(p, idModule, confCompile, nomCompile, android, sources, eclatees, diagnostics)
         if (resultat == null) return null
         compile = resultat
         modulesVus.addAll(resultat.modules)
@@ -674,10 +732,14 @@ def dependancesDuModule(def p, boolean android, List diagnostics) {
     if (confTest != null && confTest.isCanBeResolved()) {
         def sources = vueSources(p, confTest)
         def eclatees = android ? vueAarEclatees(confTest) : [:]
-        def resultat = resoudreClasspath(p, confTest, 'testCompileClasspath', android, sources, eclatees, diagnostics)
-        if (resultat == null) return null
-        test = resultat
-        modulesVus.addAll(resultat.modules)
+        def resultat = resoudreClasspath(p, idModule, confTest, nomTest, android, sources, eclatees, diagnostics)
+        // Un classpath de TEST en échec ne sacrifie pas le classpath de
+        // compilation : le modèle reste PARTIEL + diagnostic (dégradation
+        // honnête), test vide.
+        if (resultat != null) {
+            test = resultat
+            modulesVus.addAll(resultat.modules)
+        }
     }
 
     def modules = []
@@ -698,8 +760,8 @@ def dependancesDuModule(def p, boolean android, List diagnostics) {
     d['compile'] = compile == null ? [] : compile.entrees
     d['test'] = test == null ? [] : test.entrees
     d['modules'] = modules
-    d['annotationProcessors'] = processeurs(p, 'annotationProcessor', diagnostics)
-    d['kspProcessors'] = processeurs(p, 'ksp', diagnostics)
+    d['annotationProcessors'] = processeurs(p, idModule, 'annotationProcessor', diagnostics)
+    d['kspProcessors'] = processeurs(p, idModule, 'ksp', diagnostics)
     return d
 }
 
@@ -708,16 +770,18 @@ def dependancesDuModule(def p, boolean android, List diagnostics) {
 // ---------------------------------------------------------------------------
 
 /** Le fait Android du module — null si l'extension est inaccessible. */
-def faitAndroid(def p, def principal, List diagnostics) {
+def faitAndroid(def p, String idModule, def principal, List diagnostics) {
     def android = p.extensions.findByName('android')
     if (android == null) return null
     def namespace = prop(android, 'namespace')
     if (namespace == null || namespace.toString().isEmpty()) {
-        diagnostics << [severity: 'error', module: p.path,
+        diagnostics << [severity: 'error', module: idModule,
             message: 'namespace Android indisponible : le fait android ne peut pas être produit']
         return null
     }
     def defaut = prop(android, 'defaultConfig')
+    // (le champ « variant » vit au NIVEAU MODULE — le schéma ne le définit
+    // pas dans le fait Android ; voir decrireModule.)
 
     def m = new LinkedHashMap()
     m['namespace'] = namespace.toString()
@@ -758,9 +822,6 @@ def faitAndroid(def p, def principal, List diagnostics) {
         }
         if (!drapeaux.isEmpty()) m['buildFeatures'] = drapeaux
     }
-
-    def variantes = variantesAndroid(android)
-    if (variantes != null) m['variant'] = variantes
 
     return m
 }
@@ -829,12 +890,17 @@ def decrireModule(def p, String id, List diagnostics) {
         m['id'] = id
         m['dir'] = cheminPosix(p.projectDir)
         m['kind'] = nature
+        if (android) {
+            def variantes = variantesAndroid(p.extensions.findByName('android'))
+            if (variantes != null) m['variant'] = variantes
+        }
+        if (!langage.isEmpty()) m['language'] = langage
         m['sourceSets'] = ensemble.sourceSets.collect { it.carte }
-        def dependances = dependancesDuModule(p, android, diagnostics)
+        def dependances = dependancesDuModule(p, id, android, diagnostics)
         if (dependances != null) m['dependencies'] = dependances
         m['compilerPlugins'] = pluginsCompilateur(p)
         if (android) {
-            def fait = faitAndroid(p, ensemble.principal, diagnostics)
+            def fait = faitAndroid(p, id, ensemble.principal, diagnostics)
             if (fait != null) m['android'] = fait
         }
         return m
@@ -857,19 +923,17 @@ def releaseJdkRacine(def gradle) {
     return entierVersion(System.getProperty('java.specification.version'))
 }
 
-/** Construit l'arbre du modèle (ordre des clés = celui du schéma). */
-def construireModele(def gradle) {
-    def diagnostics = []
+/** Assemble l'arbre du modèle (ordre des clés = celui du schéma). */
+def construireModele(def gradle, Collection modules, List diagnostics) {
     def racineDir = gradle.rootProject.projectDir
 
-    def modules = []
-    projetsADecrire(gradle, diagnostics).each { entree ->
-        def module = decrireModule(entree.projet, entree.id, diagnostics)
-        if (module != null) modules << module
-    }
-    modules.sort { a, b -> a.id <=> b.id }
+    def modulesTries = new ArrayList(modules)
+    modulesTries.sort { a, b -> a.id <=> b.id }
 
     def modele = new LinkedHashMap()
+    // Constantes en LITTÉRAUX ici : une MÉTHODE du script ne voit pas les
+    // locales du corps du script (elles ne sont capturées que par les
+    // closures — cf. en-tête du fichier).
     modele['schemaVersion'] = '1.0.0'
     modele['generator'] = [
         name: 'forge-lsp-gradle-init',
@@ -881,7 +945,7 @@ def construireModele(def gradle) {
     def empreinte = empreinteFichiersBuild(racineDir)
     if (empreinte != null) modele['freshness'] = [buildFilesHash: empreinte]
     modele['jdk'] = [release: releaseJdkRacine(gradle)]
-    modele['modules'] = modules
+    modele['modules'] = modulesTries
     if (!diagnostics.isEmpty()) {
         def rangGravite = [info: 0, warning: 1, error: 2]
         modele['diagnostics'] = diagnostics.sort { a, b ->
@@ -907,13 +971,6 @@ def construireModele(def gradle) {
 // Enregistrement de la tâche (projet racine) et exécution
 // ---------------------------------------------------------------------------
 
-gradle.projectsLoaded {
-    gradle.rootProject.tasks.register(NOM_TACHE) { t ->
-        t.group = 'forge-lsp'
-        t.description = "Écrit ${CHEMIN_MODELE} — le modèle d'espace de travail forge-lsp (contrat ${SCHEMA_VERSION})."
-    }
-}
-
 /** La tâche est-elle demandée sur la ligne de commande ? */
 static boolean tacheDemandee(def gradle) {
     return gradle.startParameter.taskNames.any { nom ->
@@ -922,55 +979,82 @@ static boolean tacheDemandee(def gradle) {
     }
 }
 
-if (tacheDemandee(gradle)) {
-    gradle.projectsEvaluated {
-        def donnees = null
-        try {
-            donnees = construireModele(gradle)
-        } catch (Throwable e) {
-            // Jamais un échec muet : modèle minimal + diagnostic d'erreur.
-            def racineDir = gradle.rootProject.projectDir
-            donnees = [
-                modele: [
-                    schemaVersion: SCHEMA_VERSION,
-                    workspaceRoot: cheminPosix(racineDir),
-                    modules: [],
-                    diagnostics: [[severity: 'error',
-                        message: "générateur forge-lsp interrompu : ${causeCourte(e)}".toString()]],
-                ],
-                cible: new File(racineDir, CHEMIN_MODELE),
-            ]
+gradle.projectsLoaded {
+    gradle.rootProject.tasks.register(NOM_TACHE) { t ->
+        t.group = 'forge-lsp'
+        t.description = "Écrit ${CHEMIN_MODELE} — le modèle d'espace de travail forge-lsp (contrat ${SCHEMA_VERSION})."
+    }
+    if (tacheDemandee(gradle)) {
+        // Les modules se décrivent dans le afterEvaluate de CHAQUE projet : la
+        // résolution des classpaths doit se faire depuis le contexte du projet
+        // (résoudre depuis le script d'initialisation est déprécié depuis
+        // Gradle 8.4 et échouera en Gradle 9).
+        def descriptions = new LinkedHashMap()
+        def diagnostics = []
+        def racine = gradle.rootProject
+        // La description passe dans un SECOND afterEvaluate : le nôtre,
+        // enregistré à projectsLoaded, passerait AVANT ceux des plugins
+        // (AGP crée ses configurations de variante dans le sien) — le
+        // rappel interne passe APRÈS eux, toujours dans le contexte du
+        // projet (résoudre depuis le script d'initialisation est déprécié
+        // depuis Gradle 8.4 et échouera en Gradle 9).
+        racine.afterEvaluate {
+            racine.afterEvaluate { decrireProjetEvalue(racine, true, descriptions, diagnostics) }
         }
-        def texte = ecrireJson(donnees.modele)
-        def cible = donnees.cible
-        gradle.rootProject.tasks.named(NOM_TACHE) { t ->
-            // L'action ne capture QUE le texte et la cible (compatibilité
-            // cache de configuration : aucun Project, aucun Gradle, aucun
-            // appel de méthode du script — que des classes du JDK).
-            t.doLast {
-                def dossier = cible.getParentFile()
-                if (dossier != null && !dossier.isDirectory()) dossier.mkdirs()
-                def temporaire = File.createTempFile('workspace.json.tmp-', '', dossier)
-                try {
-                    Files.write(temporaire.toPath(), texte.getBytes('UTF-8'))
-                    def source = temporaire.toPath()
-                    def destination = cible.toPath()
+        racine.subprojects.each { p ->
+            p.afterEvaluate {
+                p.afterEvaluate { decrireProjetEvalue(p, false, descriptions, diagnostics) }
+            }
+        }
+        gradle.projectsEvaluated {
+            def donnees = null
+            try {
+                donnees = construireModele(gradle, descriptions.values(), diagnostics)
+            } catch (Throwable e) {
+                // Jamais un échec muet : modèle minimal + diagnostic d'erreur.
+                def racineDir = gradle.rootProject.projectDir
+                donnees = [
+                    modele: [
+                        schemaVersion: SCHEMA_VERSION,
+                        workspaceRoot: cheminPosix(racineDir),
+                        modules: [],
+                        diagnostics: [[severity: 'error',
+                            message: "générateur forge-lsp interrompu : ${causeCourte(e)}".toString()]],
+                    ],
+                    cible: new File(racineDir, CHEMIN_MODELE),
+                ]
+            }
+            def texte = ecrireJson(donnees.modele)
+            def cible = donnees.cible
+            gradle.rootProject.tasks.named(NOM_TACHE) { t ->
+                // L'action ne capture QUE le texte et la cible (compatibilité
+                // cache de configuration : aucun Project, aucun Gradle, aucun
+                // appel de méthode du script — que des classes du JDK).
+                t.doLast {
+                    def dossier = cible.getParentFile()
+                    if (dossier != null && !dossier.isDirectory()) dossier.mkdirs()
+                    def temporaire = File.createTempFile('workspace.json.tmp-', '', dossier)
                     try {
-                        Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE)
-                    } catch (IOException e) {
-                        // Plateformes sans remplacement atomique, ou cible
-                        // déjà posée : repli par copie-remplacement.
+                        Files.write(temporaire.toPath(), texte.getBytes('UTF-8'))
+                        def source = temporaire.toPath()
+                        def destination = cible.toPath()
                         try {
-                            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
-                        } catch (IOException e2) {
-                            throw new GradleException(
-                                "forgeLspModel : impossible d'écrire ${destination} : ${e2.getMessage()}", e2)
+                            Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE)
+                        } catch (IOException e) {
+                            // Plateformes sans remplacement atomique, ou cible
+                            // déjà posée : repli par copie-remplacement.
+                            try {
+                                Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
+                            } catch (IOException e2) {
+                                throw new GradleException(
+                                    "forgeLspModel : impossible d'écrire ${destination} : ${e2.getMessage()}", e2)
+                            }
                         }
+                    } finally {
+                        if (temporaire.isFile()) temporaire.delete()
                     }
-                } finally {
-                    if (temporaire.isFile()) temporaire.delete()
+                    println("forgeLspModel : modèle écrit dans ${cible}")
                 }
-                println("forgeLspModel : modèle écrit dans ${cible}")
             }
         }
     }
