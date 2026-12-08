@@ -32,3 +32,10 @@ Thumbs.db
 *.token
 secrets.properties
 keystore.properties
+
+# Banc de fidélité K2 (engine-kotlin, lot L6) : le sous-processus du
+# compilateur laisse ses sorties dans le répertoire du module (miroir du
+# .gitignore de code-lsp, lsp-kotlin/moteur).
+engine-kotlin/mondes/
+engine-kotlin/META-INF/
+engine-kotlin/*.class
