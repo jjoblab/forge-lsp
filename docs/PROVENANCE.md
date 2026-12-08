@@ -10,6 +10,7 @@
 | 2026-12-07 | *aucun code porté à ce jour* — le lot L0 ne reprend que de la documentation (cet inventaire cite code-lsp) | — | — | — |
 | 2026-12-08 | Lot L1 (`workspace-model/` : schéma, bibliothèque, CLI, échantillons) | **code neuf** — rien de porté ; la structure de l'exemple JSON du prompt de mission (§5.2) inspire les échantillons golden | — (Apache-2.0 du dépôt) | — |
 | 2026-12-08 | Lot L2 (`lsp-core/`, `provider-api/`, `provider-static/`, `provider-file/`, `testing/`) | **code neuf** — rien de porté de code-lsp ; dépendances tierces : lsp4j 0.21.2 + gson (EPL-2.0, ADR 0004, bibliothèque publiée — pas du code repris), kotlinx-serialization-json (L1) | — (Apache-2.0 du dépôt) | — |
+| 2026-12-08 | Lot L4 étape 1 (`engine-java/src/` : 98 fichiers principaux, 109 fichiers de test, fixtures `projetandroid/` + `projetreel/`) | `jjoblab/code-lsp` @ `bb5d2c8` — `lsp-java/moteur` (module `:java`, étiquette v2.2.0-1, branche `refonte/forge-bridge`) | Apache-2.0 (même propriétaire) | renommage de paquet `jo.codeide.lsp.java` → `jo.forge.lsp.engine.java` (sources et chaînes) ; paquets `protocol/` (12 fichiers) et `launcher/` (3) NON portés — le protocole vit dans lsp-core (ADR 0004), le lanceur dans server-java : colle réécrite en étape 2 ; `bench/FormatExchangeTest` non porté (source set `formatBanc`, banc de parité croisé hors périmètre L4) ; `DoubleBufferTest` (464 l., traversait `protocol.JavaLanguageServer`) reporté à l'adaptateur ; méthode href (G-023) de `ComplementCatalogTest` reportée à l'adaptateur |
 
 ## Méthode
 
