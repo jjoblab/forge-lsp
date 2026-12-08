@@ -66,6 +66,10 @@ include(":engine-xml")
 project(":engine-xml").projectDir = file("engine-xml")
 
 // Les points d'entrée : assemblage uniquement, aucune logique métier.
+// server-common (L8) : le socle PARTAGÉ des lanceurs — découverte des
+// fournisseurs, adaptateur ModelSource, ligne de commande et transports.
+include(":server-common")
+project(":server-common").projectDir = file("server-common")
 include(":server-java")
 project(":server-java").projectDir = file("server-java")
 include(":server-kotlin")

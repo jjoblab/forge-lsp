@@ -7,6 +7,7 @@
 // jarLanceur de code-lsp qui posait lib/ecj-3.40.0-art.jar).
 dependencies {
     api(project(":engine-java"))
+    implementation(project(":server-common"))
     implementation(project(":provider-api")); implementation(project(":lsp-core")); implementation(project(":workspace-model"))
 
     // Le compagnon ECJ patché (binaire Forge, D2) : runtimeOnly — le CODE du
