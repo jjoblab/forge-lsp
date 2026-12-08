@@ -4,6 +4,7 @@
 // (aucun compagnon binaire à embarquer, contrairement à server-java).
 dependencies {
     api(project(":engine-xml"))
+    implementation(project(":server-common"))
     implementation(project(":provider-api")); implementation(project(":lsp-core")); implementation(project(":workspace-model"))
 
     // ADR 0007 : les tests d'assemblage utilisent le harnais du module testing

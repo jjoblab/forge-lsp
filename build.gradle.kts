@@ -29,10 +29,17 @@ val autorisations: Map<String, Set<String>> = mapOf(
     // ADR 0007 (lot L4) : les server-* assemblent moteurs et harnais —
     // « testing » est leur dépendance de TEST (tests d'assemblage : le
     // vrai filage JSON-RPC du harnais autour du serveur assemblé).
-    "server-java" to setOf("engine-java", "provider-api", "lsp-core", "workspace-model", "testing"),
-    "server-kotlin" to setOf("engine-kotlin", "provider-api", "lsp-core", "workspace-model", "testing"),
-    "server-xml" to setOf("engine-xml", "provider-api", "lsp-core", "workspace-model", "testing"),
+    // ADR 0010 (lot L8) : « server-common » est le socle PARTAGÉ des
+    // lanceurs — découverte des fournisseurs (d'où provider-file/static),
+    // adaptateur ModelSource, ligne de commande et transports.
+    "server-common" to setOf(
+        "provider-api", "provider-file", "provider-static",
+        "lsp-core", "workspace-model"),
+    "server-java" to setOf("server-common", "engine-java", "provider-api", "lsp-core", "workspace-model", "testing"),
+    "server-kotlin" to setOf("server-common", "engine-kotlin", "provider-api", "lsp-core", "workspace-model", "testing"),
+    "server-xml" to setOf("server-common", "engine-xml", "provider-api", "lsp-core", "workspace-model", "testing"),
     "server-all" to setOf(
+        "server-common",
         "engine-java", "engine-kotlin", "engine-xml",
         "provider-api", "lsp-core", "workspace-model", "testing"),
     "testing" to setOf("lsp-core", "workspace-model"),

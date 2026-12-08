@@ -4,6 +4,12 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.StandardProtocolFamily
+import java.nio.channels.ServerSocketChannel
+import java.net.UnixDomainSocketAddress
+import java.nio.ByteBuffer
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Future
 import org.eclipse.lsp4j.jsonrpc.Launcher
@@ -30,13 +36,15 @@ public object LspServerFactory {
         options: ServerOptions = ServerOptions(),
         engines: List<LanguageEngine> = emptyList(),
         serverFactory: ((ModelManager, Scheduler, EngineRegistry, ServerOptions) -> ForgeLspServer)? = null,
+        engineFactories: Map<String, () -> LanguageEngine> = emptyMap(),
     ): BuiltServer {
         val scheduler = Scheduler("forge-lsp", if (options.lowMemory) 1 else 2)
         val budget = MemoryBudget(options.maxHeapMb, options.lowMemory)
         val journal = Logger("serveur")
         val manager = ModelManager(source, budget, scheduler, journal)
-        val serveur = serverFactory?.invoke(manager, scheduler, EngineRegistry(engines), options)
-            ?: ForgeLspServer(manager, scheduler, EngineRegistry(engines), options)
+        val registre = EngineRegistry(engines, engineFactories)
+        val serveur = serverFactory?.invoke(manager, scheduler, registre, options)
+            ?: ForgeLspServer(manager, scheduler, registre, options)
         return BuiltServer(serveur, manager, scheduler, budget)
     }
 
@@ -55,6 +63,7 @@ public object LspServerFactory {
         private val listening: Future<Void>,
         private val socket: ServerSocket?,
         private val scheduler: Scheduler,
+        private val tuyau: Path? = null,
     ) : AutoCloseable {
 
         /** Le client distant typé (notifications forgeLsp/ incluses). */
@@ -64,10 +73,14 @@ public object LspServerFactory {
         /** Attends la fin de la session (EOF du client ou exit). */
         public fun awaitSession(): Void? = try { listening.get() } catch (e: Exception) { null }
 
-        /** Arrêt propre : ferme le lanceur, le socket, l'ordonnanceur. */
+        /** Arrêt propre : ferme le lanceur, le socket, le tuyau, l'ordonnanceur. */
         override fun close() {
             runCatching { listening.cancel(true) }
             runCatching { socket?.close() }
+            // Le tuyau nommé est une ENTRÉE du système de fichiers : la
+            // fermer ne la retire pas — la supprimer sinon le prochain
+            // démarrage échouerait sur « address already in use ».
+            tuyau?.let { chemin -> runCatching { Files.deleteIfExists(chemin) } }
             scheduler.shutdown()
         }
     }
@@ -84,11 +97,83 @@ public object LspServerFactory {
         return Pair(handle, socket.localPort)
     }
 
+    /**
+     * Branche le serveur sur un TUYAU NOMMÉ — socket de domaine Unix (lot
+     * L8) : le chemin est créé par [bind], un seul client est accepté, le
+     * fichier disparaît à la fermeture du handle.
+     *
+     * La JVM ne sait pas ouvrir de socket de domaine sous Windows (les
+     * tuyaux nommés Windows sont un autre mécanisme) : l'appel échoue avec
+     * un message honnête plutôt qu'une panne obscure — dégradation
+     * documentée (docs/limites.md).
+     */
+    public fun connectPipe(built: BuiltServer, path: Path): ServerHandle {
+        val canal: ServerSocketChannel = try {
+            ServerSocketChannel.open(StandardProtocolFamily.UNIX)
+        } catch (e: UnsupportedOperationException) {
+            throw UnsupportedOperationException(
+                "le tuyau nommé (socket de domaine Unix) n'est pas disponible sur cette plateforme — " +
+                    "utilisez --stdio ou --socket <port>",
+                e,
+            )
+        }
+        Files.deleteIfExists(path)
+        path.toAbsolutePath().parent?.let { runCatching { Files.createDirectories(it) } }
+        canal.bind(UnixDomainSocketAddress.of(path.toAbsolutePath()))
+        val connexion = canal.accept()
+        val handle = connectStreams(
+            built,
+            FluxEntrantCanal(connexion),
+            FluxSortantCanal(connexion),
+            null,
+            path.toAbsolutePath(),
+        )
+        runCatching { canal.close() }
+        return handle
+    }
+
+    /**
+     * L'entrée d'un canal de domaine Unix : l'adaptateur `socket()` de la
+     * JVM ne fournit PAS de flux pour AF_UNIX (`getInputStream` lève
+     * « Not supported ») — le canal bloquant se lit directement.
+     */
+    private class FluxEntrantCanal(private val canal: java.nio.channels.SocketChannel) : InputStream() {
+        override fun read(): Int {
+            val octet = ByteBuffer.allocate(1)
+            while (true) {
+                when (canal.read(octet)) {
+                    -1 -> return -1
+                    0 -> continue // mode bloquant : boucle prudente
+                    else -> return octet.get(0).toInt() and 0xFF
+                }
+            }
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            return canal.read(ByteBuffer.wrap(b, off, len))
+        }
+    }
+
+    /** La sortie d'un canal de domaine Unix (écriture directe, en boucle). */
+    private class FluxSortantCanal(private val canal: java.nio.channels.SocketChannel) : OutputStream() {
+        override fun write(b: Int) {
+            val tampon = ByteBuffer.wrap(byteArrayOf(b.toByte()))
+            while (tampon.hasRemaining()) canal.write(tampon)
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            val tampon = ByteBuffer.wrap(b, off, len)
+            while (tampon.hasRemaining()) canal.write(tampon)
+        }
+    }
+
     private fun connectStreams(
         built: BuiltServer,
         input: InputStream,
         output: OutputStream,
         socket: ServerSocket?,
+        tuyau: Path? = null,
     ): ServerHandle {
         val launcher = Launcher.Builder<ForgeLspClient>()
             .setLocalService(built.server)
@@ -98,6 +183,6 @@ public object LspServerFactory {
             .create()
         built.server.client = launcher.remoteProxy
         val listening = launcher.startListening()
-        return ServerHandle(built.server, launcher, listening, socket, built.scheduler)
+        return ServerHandle(built.server, launcher, listening, socket, built.scheduler, tuyau)
     }
 }
