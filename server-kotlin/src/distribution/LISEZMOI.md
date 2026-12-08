@@ -26,6 +26,17 @@ d'information) — jamais de résultat faux silencieux.
 `--cache-dir <rép>`, `--log-level <niveau>`, `--no-k2`, `--version`,
 `--aide`. La liste complète vit dans `--aide`.
 
+## L'étage 2 (compilateur K2 embarqué, lot L9)
+
+`lib/` embarque le compilateur Kotlin (`kotlin-compiler-embeddable`) :
+à CHAQUE sauvegarde d'un document Kotlin, le serveur consulte le
+compilateur VÉRITABLE dans un SOUS-PROCESSUS (son tas est borné, il
+n'atteint jamais celui du serveur) et republie ses diagnostics —
+étiquetés `forge-lsp-k2` — À CÔTÉ de ceux, sûrs, du moteur léger.
+La version de langage, la cible JVM et les plugins compilateur viennent
+du modèle d'espace de travail. `--no-k2` coupe l'étage 2 (moteur léger
+seul) ; sans compilateur trouvé, le serveur le DIT et continue.
+
 ## Licences
 
 Apache-2.0 (forge-lsp et ses dépendances — voir `LICENSE` et `NOTICE`) ;

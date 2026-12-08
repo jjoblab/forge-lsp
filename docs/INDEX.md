@@ -12,7 +12,8 @@
 | [`adr/0007-moteurs-adaptateurs-routage.md`](adr/0007-moteurs-adaptateurs-routage.md) | Les moteurs possèdent leur adaptateur ; lsp-core route par langage et fusionne les capacités (lot L4) |
 | [`adr/0008-portage-moteur-xml.md`](adr/0008-portage-moteur-xml.md) | Le portage du moteur XML (lot L5) : suite JUnit 4 sur engine vintage, sync incrémentale assumée, nourrissage par le modèle |
 | [`adr/0009-portage-moteur-kotlin.md`](adr/0009-portage-moteur-kotlin.md) | Le portage du moteur Kotlin étage 1 (lot L6) |
-| [`adr/0010-distributions-serveurs.md`](adr/0010-distributions-serveurs.md) | Les distributions des serveurs (lot L8) : socle des lanceurs, transports, reprise après crash, empaquetage JVM et ART | Le portage du moteur Kotlin étage 1 (lot L6) : grammaire vendorée exemptée, options de sauvegarde fusionnées, guichet de nourrissage |
+| [`adr/0010-distributions-serveurs.md`](adr/0010-distributions-serveurs.md) | Les distributions des serveurs (lot L8) : socle des lanceurs, transports, reprise après crash, empaquetage JVM et ART |
+| [`adr/0011-etage-2-kotlin.md`](adr/0011-etage-2-kotlin.md) | L'étage 2 Kotlin (lot L9) : le compilateur K2 en sous-processus, décorateur de l'étage 1, `--no-k2` consommé, budget du FILS |
 | [`workspace-model.md`](workspace-model.md) | Le contrat neutre : principes, table de tous les champs, golden, migrations (L1) |
 | [`../schemas/workspace-model.schema.json`](../schemas/workspace-model.schema.json) | Le schéma JSON 2020-12 — la référence structurelle (à vendorer par Forge) |
 | [`fournisseurs.md`](fournisseurs.md) | Écrire un fournisseur de modèle (SPI, surveillance, empreinte des fichiers de build) (L2) |
@@ -28,6 +29,7 @@
 - `moteurs/java.md` (L4+, ADR 0007 en attendant) — kotlin/xml couverts par les ADR 0008/0009.
 - ~~`editeurs/*.md` (L8)~~ LIVRÉS : [`editeurs/vscode.md`](editeurs/vscode.md), [`editeurs/neovim.md`](editeurs/neovim.md), [`editeurs/helix.md`](editeurs/helix.md), [`editeurs/emacs.md`](editeurs/emacs.md), [`editeurs/codeide.md`](editeurs/codeide.md).
 - `performances.md` (L4+), `migration-depuis-code-lsp.md` (L11).
+- `moteurs/kotlin-k2.md` : couvert par l'ADR 0011 (le décorateur, l'oracle, le budget).
 
 ## Journal des lots
 
@@ -42,6 +44,6 @@
 | L6 | `engine-kotlin` étage 1 | **terminé** (2026-12-08, ADR 0009) |
 | L7 | `provider-gradle` | **terminé, fusionné** (2026-12-08, PR #5, ADR 0006) |
 | L8 | `server-*`, empaquetage JVM et ART, docs éditeurs | **terminé** (2026-12-08, ADR 0010 — socle `server-common`, transports stdio/socket/tuyau, reprise après crash, distributions + fumées sous-processus, packs ART, docs éditeurs) |
-| L9 | `engine-kotlin-k2` (optionnel) | à faire |
-| L10 | Partie I-B dans Forge (émission du modèle) | à faire |
+| L9 | `engine-kotlin-k2` (optionnel) | **terminé** (2026-12-08, ADR 0011 — oracle K2 en sous-processus, décorateur de l'étage 1, union dédupliquée à la sauvegarde, `--no-k2` consommé, compilateur embarqué dans la distribution, pack ART sans lui — dégradation annoncée) |
+| L10 | Partie I-B dans Forge (émission du modèle) | **terminé** (2026-12-08, dépôt Forge branche `chantier/8-emission-modele` : schéma vendoré + test d'empreinte, émetteur `WorkspaceModelFile` à l'import et d'après-build, conformité sur 4 exemples, fixture d'extrémité `ModeleForgeTest`) |
 | L11 | Documentation finale, guide de migration, bilan | à faire |

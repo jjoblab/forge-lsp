@@ -101,4 +101,83 @@ class FumeeDistributionTest {
             assertEquals(0, serveur.sessionPropre(), "shutdown + exit + fermeture stdin → sortie propre")
         }
     }
+
+    /**
+     * La fumée de l'ÉTAGE 2 (lot L9, ADR 0011) : le compilateur K2
+     * VÉRITABLE voyage dans lib/ de la distribution — la sauvegarde d'un
+     * document faux publie le verdict FAISANT AUTORITÉ (source
+     * « forge-lsp-k2 ») depuis le jar DÉPLOYÉ, en SOUS-PROCESSUS.
+     */
+    @Test
+    fun `l'étage 2 compile en sous-processus depuis la distribution déployée`() {
+        assumeTrue(jar != null, "distribution forge-lsp-kotlin absente — fumée sautée")
+        val jarCompilateur = Files.list(distDir!!.resolve("lib")).use { flux ->
+            flux.filter { it.fileName.toString().startsWith("kotlin-compiler-embeddable") }
+                .findFirst().orElse(null)
+        }
+        assumeTrue(
+            jarCompilateur != null && Files.isRegularFile(jarCompilateur),
+            "kotlin-compiler-embeddable absent de lib/ — fumée K2 sautée",
+        )
+        val racine = Files.createTempDirectory("fumee-k2")
+        val sources = racine.resolve("app/src/main/kotlin").apply { Files.createDirectories(this) }
+        Files.writeString(
+            sources.resolve("Mesure.kt"),
+            "package demo\n\nval taille: Int = \"grand\"\n",
+        )
+        val modele = WorkspaceModel(
+            schemaVersion = "1.0.0",
+            workspaceRoot = racine.toString(),
+            modules = listOf(
+                WorkspaceModule(
+                    id = ":app",
+                    dir = racine.resolve("app").toString(),
+                    kind = ModuleKind.KOTLIN_JVM,
+                    sourceSets = listOf(
+                        SourceSetEntry(name = "main", kotlinRoots = listOf(sources.toString())),
+                    ),
+                ),
+            ),
+        )
+        Files.createDirectories(racine.resolve(".forge"))
+        ModelIo.write(racine.resolve(".forge/workspace.json"), modele)
+        val mesure = sources.resolve("Mesure.kt").toUri().toString()
+
+        ProcessusLsp(jar!!, racine).use { serveur ->
+            processus = serveur
+            serveur.requete(1, "initialize", """{"capabilities":{},"rootUri":null}""")
+            serveur.attendreReponse(1)
+            serveur.notification("initialized", "{}")
+            serveur.attendreNotification("forgeLsp/workspace/changed")
+            serveur.notification(
+                "textDocument/didOpen",
+                """{"textDocument":{"uri":"$mesure","languageId":"kotlin","version":1,"text":"package demo\n\nval taille: Int = \"grand\"\n"}}""",
+            )
+            // L'étage 1 parle d'abord (ses diagnostics sûrs).
+            serveur.attendreNotification("textDocument/publishDiagnostics", delaiMs = 60_000)
+
+            // La SAUVEGARDE part au compilateur VÉRITABLE : le sous-processus
+            // démarre depuis lib/ du jar déployé (~5 s) puis l'union
+            // REPUBLIÉE porte la provenance forge-lsp-k2.
+            serveur.notification("textDocument/didSave", """{"textDocument":{"uri":"$mesure"}}""")
+            // Le poll honnête sur la FILE des cadres (ils y restent) : la
+            // publication qui porte la PROVENANCE de l'étage 2.
+            val echeance = System.currentTimeMillis() + 120_000
+            var union = ""
+            while (System.currentTimeMillis() < echeance && union.isEmpty()) {
+                union = serveur.cadres.firstOrNull { cadre ->
+                    cadre.contains("\"method\":\"textDocument/publishDiagnostics\"") &&
+                        cadre.contains("\"uri\":\"$mesure\"") &&
+                        cadre.contains("forge-lsp-k2")
+                } ?: ""
+                if (union.isEmpty()) Thread.sleep(50)
+            }
+            assertTrue(union.isNotEmpty(), "l'union étage 1 + étage 2 publiée avec provenance forge-lsp-k2 — cadres : ${serveur.cadres.toList()}")
+            assertTrue(
+                "type mismatch" in union || "inferred type is String" in union,
+                "le verdict du compilateur : $union",
+            )
+            assertEquals(0, serveur.sessionPropre(), "shutdown + exit + fermeture stdin → sortie propre")
+        }
+    }
 }
