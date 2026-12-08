@@ -5,6 +5,10 @@
 // aucun compagnon binaire externe (contrairement à server-java/ecj-art).
 dependencies {
     api(project(":engine-kotlin"))
+    // ADR 0011 (lot L9) : l'étage 2 — assemblé par défaut, --no-k2 l'exclut.
+    // Son runtimeOnly (kotlin-compiler-embeddable) voyage dans lib/ : le
+    // compilateur du SOUS-PROCESSUS, jamais chargé par le serveur.
+    implementation(project(":engine-kotlin-k2"))
     implementation(project(":server-common"))
     implementation(project(":provider-api")); implementation(project(":lsp-core")); implementation(project(":workspace-model"))
 
