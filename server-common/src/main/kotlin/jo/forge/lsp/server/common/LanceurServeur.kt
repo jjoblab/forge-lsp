@@ -147,14 +147,18 @@ public object LanceurServeur {
         LanceurServeur::class.java.`package`.implementationVersion ?: "développement"
 
     /** Le texte d'aide (les options §9, identiques pour tous les serveurs). */
-    private fun aide(nom: String): String = """
+    private fun aide(nom: String): String {
+        // Le nom complet du serveur varie (forge-lsp-java, forge-lsp…) :
+        // les colonnes s'alignent sur son padding, pas sur une largeur fixe.
+        val b = nom.padEnd(15)
+        return """
 $nom — serveur de langage forge-lsp (protocole LSP 3.17)
 
 USAGE
-  $nom [options]                serveur sur stdio (transport par défaut)
-  $nom --socket 4444            serveur sur TCP localhost:4444 (un client)
-  $nom --pipe /tmp/forge.sock   serveur sur un tuyau nommé (socket de
-                                domaine Unix — Linux/macOS)
+  $b [options]          serveur sur stdio (transport par défaut)
+  $b --socket 4444      serveur sur TCP localhost:4444 (un client)
+  $b --pipe <chemin>    serveur sur un tuyau nommé (socket de domaine
+                        Unix — Linux/macOS)
 
 OPTIONS
   --workspace <rép>    racine de l'espace de travail (défaut : le rootUri
@@ -163,7 +167,7 @@ OPTIONS
   --socket <N>         transport TCP sur localhost (0 = port libre)
   --pipe <chemin>      transport tuyau nommé (socket de domaine Unix)
   --max-heap <Mo>      plafond de tas visé pour le budget mémoire
-  --low-memory        mode basse mémoire (appareil : ordonnanceur réduit)
+  --low-memory         mode basse mémoire (appareil : ordonnanceur réduit)
   --cache-dir <rép>    répertoire de cache (index persistants)
   --log-level <niveau> trace|debug|info|warning|error (défaut : info)
   --no-k2              désactive l'étage 2 Kotlin (mémorisé, lot L9)
@@ -181,6 +185,7 @@ EXEMPLES
   java -jar $nom.jar --workspace ~/projets/monapp
   java -jar $nom.jar --socket 2089 --log-level debug
 """.trim()
+    }
 
     private val AIDE = setOf("--aide", "--help", "-h")
     private val VERSION = setOf("--version", "-V")
