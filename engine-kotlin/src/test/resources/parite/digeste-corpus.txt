@@ -216,6 +216,7 @@
 5b5f2097a4efe9abf0e82e854bd614cbd752e2057f8be40d3cd047d0f0e0bc0a  lsp-core/src/main/kotlin/jo/forge/lsp/core/memory/MemoryBudget.kt
 5b6463b0c721cbfc15892c39d2dba8612c5be1c2f1f0a8624860700b09e2ca00  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/coherence/P5CycleQuickFixTest.kt
 5bb775b894518a940149e89bcd352b7a3e57461ec2ad09bb6c0ab9b9bb08cadc  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/completion/ScaleVariantsTest.kt
+5c056580b7803d2db7d6a9f5d9c508c41265ab0945b9d416c6c478082f05a239  testing/src/test/kotlin/jo/forge/lsp/testing/AcceptanceTest.kt
 5c17a7dec3f6188ac78aded890ad24a670dcd5a373b5ce0ba3fba20a1c867bc1  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/SegmentBaseApiTest.kt
 5d9f071ea11816248a62f47d287b92a762e4a0fa2a04f31435981f8a68203570  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/hover/ChantierDOrigineHoverTest.kt
 5ea3fe6f965c2adf338213a9158987df256570acc72178e5b3236cac7723873c  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/rules/ReglesValues.kt
@@ -467,7 +468,6 @@ cd8aa334ee2fe96fce33ffda9eaf9f3ec48a744e2caf07f979095233326917e6  engine-kotlin/
 cdd93f2973711297b61c9e0ea492fd0b0deee07a01fb3583a4315d999380846a  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/completion/ServiceCompletion.kt
 ce0ae85effdb5784ce17434d67de3f028c33c26aeaf1022948c2c1e5b997834e  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/codeactions/Fiche065FamillesProblemeTest.kt
 ce9e638758a11ab35afe554e68917e4d51d68addde7802d6066f2b559a898b15  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/ModeProfondK2Test.kt
-ceeee58d373693d6167365b588b3566d28af722990ba83fda0bdf7c91d95cbe2  testing/src/test/kotlin/jo/forge/lsp/testing/AcceptanceTest.kt
 cf3509485791a2cbdece1cdabac3742d82b0899af4f8f642cc41ea2489cac684  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/session/DiagnosticsTyping.kt
 cfb9378154fa932c547a1d0d38f3106a5d581197d64239cc373a6a49a62a6ceb  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/signature/AideSignatures.kt
 cfd5fa0d6d3c1b389cf7035c602968576be3bd4717ea10e9d5c151d203a85b82  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche017DiagnosticsPerDeclarationTest.kt
