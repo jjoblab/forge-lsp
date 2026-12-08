@@ -6,10 +6,13 @@
 > poste de travail comme sur ART (Android). Il n'installe **ni Forge ni son
 > moteur**, et ne dépend **jamais de `code-lsp`**.
 
-**État (lot L0)** : fondations du dépôt — squelette multi-modules, règles
-d'architecture vérifiées par le build (`checkArchitecture`), CI. Les
-serveurs arrivent lot par lot (voir `docs/INDEX.md`) ; le démarrage en
-5 minutes sera livré avec le lot L8.
+**État (lot L8)** : les serveurs Java, Kotlin et XML sont ASSEMBLÉS et
+DISTRIBUTABLES — `java -jar` suffit. Le démarrage en 5 minutes est
+livré : voir `docs/editeurs/` (VS Code, Neovim, Helix, Emacs, CodeIDE).
+Les distributions (JVM + pack ART dexé) sortent du build
+(`distribuer`, `packsArt`) ; la reprise après crash d'un moteur et le
+tuyau nommé sont câblés (ADR 0010). Le reste du plan vit dans
+`docs/INDEX.md`.
 
 ## Architecture en une carte
 

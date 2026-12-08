@@ -309,3 +309,63 @@
   (`-Dparite.majBase=true --rerun-tasks`), diff vérifié ligne à ligne,
   `:engine-kotlin:test` complet vert à la suite (2026-12-08, poussé sur
   `lot/L6-engine-kotlin`).
+
+## Lot L8 — les distributions : lanceurs, transports, reprise, empaquetage, docs éditeurs (2026-12-08)
+
+- Branche `lot/L8-distributions` (basée sur main après la fusion L6,
+  PR #9 → `e1c375b`). **ADR 0010** : le module `server-common` porte le
+  socle PARTAGÉ des lanceurs — la découverte des fournisseurs
+  (fichier > statique > conventions, sans cache), l'adaptateur
+  `SourceModeleFournisseurs` (fraîcheur par empreinte des fichiers de
+  build, surveillance par le fournisseur, racine résolue paresseusement
+  : `--workspace` > `rootUri` de initialize > répertoire de travail) et
+  la ligne de commande §9 complète (`--aide`/`--version`, codes 0/1/2,
+  bannière stderr). Table ADR 0001 amendée (5 lignes server-*).
+- **Les transports** : stdio et socket (L2) rejoints par le TUYAU NOMMÉ
+  `--pipe` — socket de domaine Unix ; l'adaptateur `socket()` de la JVM
+  ne sert PAS AF_UNIX (« Not supported ») : flux écrits sur le canal
+  bloquant, fichier du tuyau supprimé à la fermeture. Refus honnête
+  sous Windows (dégradation documentée).
+- **La reprise après crash** (levée de la limite L2) : `EngineRegistry`
+  à SLOTS + FABRIQUES (`LspServerFactory.build(…, engineFactories)`) —
+  un `onSnapshot` fautif arrête le moteur, le recrée, le rebranche au
+  client, le renourrit par l'instantané fautif ; le serveur y REJOUE
+  les didOpen des documents ouverts du langage. Sans fabrique,
+  l'isolement des lots précédents tient (4 tests).
+- **Les mains** : `ServeurJava`, `ServeurKotlin`, `ServeurXml`,
+  `ServeurTous` (server-all, trois langages un processus) — chacun trois
+  lignes sur `LanceurServeur`, moteurs passés en fabriques.
+- **L'empaquetage** (miroir du jarLanceur de code-lsp, PROVENANCE à
+  jour) : jar lanceur (Main-Class + Class-Path vers lib/) dans une
+  distribution bin/ + lib/ + LISEZMOI + licences, zip `distribuer`,
+  câblé dans `assemble`. **Les fumées** (`FumeeDistributionTest` ×4,
+  harnais `ProcessusLsp` du module testing) lancent le JAR DÉPLOYÉ en
+  sous-processus : version, usage (code 2), initialize → découverte du
+  modèle `.forge/workspace.json` → didOpen → diagnostics PUBLIÉS →
+  shutdown → exit (code 0) — java, xml et les DEUX dans server-all.
+- **Les packs ART** : `packsArt` (tâche racine) dexe les quatre
+  distributions par d8 (`--release --min-api 26`, ADR 0004) — l'outil
+  vient de `com.android.tools:r8:8.6.27` (Google Maven, dépôt FILTRÉ,
+  version épinglée, résolution paresseuse) : le pack se construit SANS
+  SDK local ; `android.jar` en `--lib` quand il existe. CI : étape
+  `packsArt` ajoutée. Les quatre zips : 3,9–10,3 Mo de dex.
+- **Trois défauts pris de face par les fumées** :
+  (1) `ModuleInfo` sans paquet ×16 — la JVM tolère, d8 NON (« defined
+  multiple times ») : paquets posés partout ;
+  (2) les notifications de documents (didOpen/…) allaient à TOUS les
+  moteurs — dans server-all, le moteur Kotlin publiait du kt.syntax sur
+  les .java : routage par LANGAGE comme les requêtes (ADR 0007) ;
+  (3) server-all sans ecj-art (seul server-java l'embarquait) — le
+  moteur Java y était muet : runtimeOnly posé.
+- **La leçon du cadrage** : Content-Length compte en OCTETS — un lecteur
+  en caractères désynchronise sur un « é » multioctet et perd les cadres
+  suivants (la réponse shutdown disparaissait) : `ProcessusLsp` lit en
+  octets.
+- **Les docs éditeurs** : `docs/editeurs/` — VS Code, Neovim, Helix,
+  Emacs, CodeIDE (pack ART) ; README (démarrage en 5 minutes livré),
+  INDEX, limites (4 limites levées), parité (les lignes « distribution
+  autonome » du cahier deviennent PORTÉES), ADR 0010.
+- **Acceptation L8** : `./gradlew tousLesTests checkArchitecture
+  packsArt` vert — 74 tests verts sur les modules touchés (28 lsp-core,
+  16 server-common, 8 fumées sous-processus), les 638 Kotlin et les
+  suites des autres lots inchangées.
