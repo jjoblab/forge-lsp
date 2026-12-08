@@ -27,13 +27,19 @@
 
 | Fonctionnalité | Priorité | Spéc. code-lsp | État |
 |---|---|---|---|
-| Grammaire vendorée (analyse tolérante) | P0 | à recenser | à porter |
-| Résolveur étage 1 (symboles, types sûrs) | P0 | à recenser | à porter |
-| Diagnostics SÛRS seuls (rien d'inventé) | P0 | à recenser | à porter |
-| Complétion, hover, navigation | P0 | à recenser | à porter |
-| Métadonnées Kotlin du classpath (kotlinx-metadata-jvm) | P1 | à recenser | à porter |
-| Compose ( @Composable, lambdas à receveur) | P1 | à recenser | à porter |
-| Cross-language Kotlin ↔ Java (index commun) | P1 | à recenser | à porter |
+| Grammaire vendorée (analyse tolérante) | P0 | fiches 010–013 portées (ParseurKotlin, façade Kt, tolérance aux fautes) + digeste structurel RE-SIGNÉ contre le corpus forge-lsp (583 fichiers) | porté (L6 : ADR 0009, 638 tests) |
+| Résolveur étage 1 (symboles, types sûrs) | P0 | fiches 006/008/009/015–053 (index des appelables, résolution, typage, occurrences prouvées) portées | porté (L6) |
+| Diagnostics SÛRS seuls (rien d'inventé) | P0 | P1–P9 (cohérence : zéro faux positif sur corpus, vrais positifs par mutation, équivalence de chemins, résistance à la frappe) + DiagnosticsElargis portés ; when non exhaustif publié au vrai protocole (assemblage) | porté (L6) |
+| Complétion, hover, navigation | P0 | fiches 043/045/047/051–053 (complétion contextuelle/membre/intelligente, hover riche, navigation super/types) portées ; complétion membre servie au vrai protocole (assemblage) | porté (L6) |
+| Formatage (formatter, styles, plages, à la frappe) | P0 | fiches 014/019 portées (pliage, formateur) | porté (L6) |
+| Métadonnées Kotlin du classpath (kotlin-metadata-jvm) | P1 | fiches 002–005 (décodeur @Metadata, lecteur raw, typealias kotlinx) portées — kotlinx-metadata-jvm 2.2.10 en dépendance | porté (L6) |
+| Compose ( @Composable, lambdas à receveur) | P1 | fiches 025/033 (reproduction Compose, coroutines réelles) + TestUserAndroidCompose (protocole — REPORTÉ avec la suite protocole) | porté (L6, scénario utilisateur reporté) |
+| Cross-language Kotlin ↔ Java (index commun) | P1 | — (décision d'architecture : les moteurs ne se connaissent PAS — l'index commun est le MODÈLE, chaque moteur indexe son classpath) | hors périmètre (par conception) |
+| Oracle K2 (banc de fidélité) | P1 | BenchFideliteK2 porté (faux positifs à ZÉRO asserté, faux négatifs baselinés signés — sous-processus kotlin-compiler-embeddable, test seul) | porté (L6) |
+| Classes synthétiques Android (R, BuildConfig, ViewBinding) | P0 | AndroidRealKotlinTest + fiches 039/040 portées (racines du modèle → scan dédié `build/generated`, namespace du build) | porté (L6) |
+| Renommage, actions de code, imports | P1 | P5/P7 (cycle quickfix, rename) + chantiers A–L (auto-import, organise imports, extractions, inline) portés côté session | porté (L6) |
+| Suites protocole (cas dorés, chantiers A/F/K/L, styles, utilisateur Compose) | P1 | protocol/ (10 fichiers) éprouvaient `ServerLanguageKotlin` en direct | reporté (à réécrire contre l'adaptateur — miroir du report L4) |
+| Distribution autonome `java -jar lspkotlin.jar` | P0 | launcher/ (3 fichiers : options, fumée, banc projet réel) | reporté à L8 (l'empaquetage) |
 
 ## XML (`engine-xml` ← `lsp-xml/moteur`)
 

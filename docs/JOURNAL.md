@@ -246,3 +246,55 @@
   **1041 tests verts sur le dépôt** (770 L4 + 262 XML + 9 assemblage),
   25 sauts honnêtes. Les tests `launcher/` de code-lsp (distribution
   autonome) renaîtront au lot L8.
+
+## Lot L6 — `engine-kotlin` (étage 1) (2026-12-08)
+
+- Branche `lot/L6-engine-kotlin` (rebasée sur main après la fusion L5,
+  PR #8 → `2095f9c`). Le moteur Kotlin porté de code-lsp
+  (`lsp-kotlin/moteur` @ `bb5d2c8`, Apache-2.0, même propriétaire — voie C
+  hybride : code neuf clean-room + grammaire JetBrains vendorée tag amont
+  `v2.3.0`) : 84 fichiers principaux + 91 de test renommés
+  `jo.forge.lsp.engine.kotlin`, la grammaire vendorée copiée OCTET POUR
+  OCTET (28 fichiers, source set `vendor` avec exemption explicitApi
+  LOCALE — le build racine n'est pas touché, ADR 0009).
+- **Étape 1 — le cœur** : **638 tests verts, 3 sauts honnêtes** (corpus
+  Android externe absent). Le descripteur de pack GÉNÉRÉ au build avec
+  l'identité neuve `jo.forge.lsp.engine.kotlin` (fiche 001 porte
+  l'assertion). Le digeste de parité (fiche 010) RE-SIGNÉ contre le
+  corpus forge-lsp (583 fichiers — le détecteur de changement du parseur
+  reste armé, la baseline est propre au dépôt). Les bancs P1–P9 adaptés
+  au layout (`engine-kotlin/…`) ; l'oracle K2 du banc de fidélité tourne
+  en sous-processus (ses sorties gitignorées).
+- **Étape 2 — l'adaptateur** : `ServiceDocumentsKotlin`, la chirurgie de
+  `ServerLanguageKotlin` (1 366 l. → 1 286) — cycle de vie et gardes de
+  fenêtre retirés (lsp-core), didChange applique les plages (écart assumé
+  ADR 0008/0009), LIVE-REPUBLISH par l'observateur d'indexation (accès
+  public AJOUTÉ au cœur porté, 4 lignes — miroir du contrat XML).
+  `EngineKotlin` traduit le modèle en `ClasspathKotlin` : racines des
+  modules (le scanneur exclut `build/`), jars + classes d'AAR explosés
+  en entrées JAR (l'entrée AAR du moteur attend une archive — le modèle
+  n'en porte pas), empreinte taille+mtime posée par l'hôte, dossier
+  d'index persistant XDG.
+- **La sémantique du guichet** (leçon du jour) : le moteur Kotlin exige
+  une PASSE avant de servir (sans nourrissage, complétion et diagnostics
+  rendent le silence honnête) ET le `definirClasspath` de la SESSION
+  n'est PAS un no-op même moteur-nourricier (il pose les racines du
+  scanner de la vue) — `onSnapshot` nourrit les DEUX (miroir XML).
+- **Amendement merger** (lsp-core) : les OPTIONS de sauvegarde du moteur
+  (save includeText, `willSaveWaitUntil` — organize imports) traversent
+  la fusion, le GENRE reste au serveur (ADR 0009). Dépôt
+  `cache-redirector.jetbrains.com` ajouté (syntax-api 0.3.340 vit dans
+  intellij-dependencies, pas sur Central), filtré au groupe.
+- **L'assemblage** (`server-kotlin`) : 6 tests au VRAI filage JSON-RPC —
+  matrice de capacités honnête (la plus riche des trois moteurs :
+  semanticTokens, inlayHint, callHierarchy, typeHierarchy, codeLens…),
+  options de sauvegarde fusionnées, when non exhaustif publié (poll
+  honnête sur la fenêtre de la passe), complétion membre intra-fichier
+  et INTER-FICHIERS (le type d'un AUTRE fichier du module résout par le
+  scan nourri par le modèle).
+- **Acceptation L6** : `./gradlew build checkArchitecture` vert de bout
+  en bout — **1685 tests verts sur le dépôt** (1041 L5 + 638 Kotlin +
+  6 assemblage), 28 sauts honnêtes, la garde d'architecture couvre les
+  15 modules (le cœur Kotlin est lsp4j-free, contrôle 3c). Les suites
+  `protocol/` (10 fichiers) et `launcher/` (3) restent reportées (L11
+  pour la réécriture contre l'adaptateur, L8 pour la distribution).
