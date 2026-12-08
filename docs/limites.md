@@ -7,7 +7,7 @@
 
 | Limite | Détail | Levée par |
 |---|---|---|
-| ~~Aucune fonctionnalité de langage (XML, Kotlin)~~ | Java servi (L4). XML servi (L5 : complétion, diagnostics, navigation, renommage borné, formatage, couleurs — au vrai protocole, ADR 0008). Kotlin reste vide jusqu'à L6 — les réponses null sont la réponse honnête du protocole. | L6 (Kotlin) |
+| ~~Aucune fonctionnalité de langage (XML, Kotlin)~~ | LEVÉE : Java servi (L4), XML servi (L5), Kotlin étage 1 servi (L6 : complétion membre/contextuelle, diagnostics sûrs, hover, navigation, renommage, formatage, jetons sémantiques, inlay hints, hiérarchies — au vrai protocole, ADR 0009). | — |
 | ~~Contribution de capacités des moteurs~~ | LEVÉE (L4) : ADR 0007 — `contributeCapabilities()` fusionne dans `initialize`, le routage va à l'engine du langage du document. | — |
 | ~~Index persistant~~ | LEVÉE pour Java (L4) : `IndexJarPersistant` (ADR 0007) — cache disque versionné, invalidation par empreinte de jar. Les autres langages suivront à leur lot. | L6 (l'index XML est en mémoire, incrémental mtime — suffisant à l'échelle res/) |
 | Ressources de bibliothèques XML : noms seuls | Le modèle forge-lsp ne porte pas d'archives `.aar` : les NOMS des ressources de bibliothèques viennent des `R.txt` explosés (aucun faux positif `@style/Theme.Material3`), mais les dossiers `res/` explosés des AAR ne sont PAS indexés comme bibliothèques (l'entrée `definirAar` du moteur attend des zips — saut de définition dans les res de bibliothèques indisponible). | L10 (émission du modèle : `resDir` en racine bibliothèque) |
@@ -17,7 +17,8 @@
 | Empaquetage | Pas encore de jar exécutable ni de pack ART dexé (l'entrée CLI de `workspace-model` est provisoire). | L8 |
 | Un seul espace de travail | `--workspace` unique par serveur (D5) ; `didChangeWorkspaceFolders` ignoré honnêtement. | — (décision) |
 | Notebook | `NotebookDocumentService` non implémenté (défaut lsp4j : null). | — (hors périmètre prompt) |
-| Étage 2 Kotlin | `--no-k2` est mémorisé, rien ne le consomme encore. | L9 |
+| Étage 2 Kotlin | `--no-k2` est mémorisé, rien ne le consomme encore (l'oracle K2 du banc de fidélité tourne déjà en sous-processus, test seul — L6). | L9 |
+| Suites protocole Kotlin | Les scénarios « cas dorés »/chantiers A–L/utilisateur Compose de code-lsp (protocol/, 10 fichiers) éprouvaient `ServerLanguageKotlin` en direct — à réécrire contre `ServiceDocumentsKotlin`. | L11 (portage des suites protocoles) |
 | Reprise après crash d'un moteur | Les moteurs sont isolés (une exception dans `onSnapshot` est journalisée, n'abat pas le serveur) mais sans redémarrage automatique. | L8 |
 
 ## Décisions de périmètre assumées
