@@ -1,3 +1,5 @@
+package jo.forge.lsp.engine.kotlin.k2
+
 /**
  * Rôle et périmètre du module : voir docs/INDEX.md et l'ADR 0001.
  */

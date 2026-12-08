@@ -5,16 +5,20 @@ import java.nio.file.Path
 /**
  * Les options communes des points d'entrée (§9) : `--workspace`,
  * `--stdio|--socket <port>`, `--max-heap`, `--low-memory`, `--cache-dir`,
- * `--log-level`, `--no-k2`. Analyse tolérante : une option inconnue est
- * une erreur d'usage (code 2), jamais une interprétation hasardeuse.
+ * `--log-level`, `--no-k2` — et le tuyau nommé `--pipe <chemin>` (lot L8 :
+ * socket de domaine Unix, Linux/macOS). Analyse tolérante : une option
+ * inconnue est une erreur d'usage (code 2), jamais une interprétation
+ * hasardeuse.
  */
 public data class ServerOptions(
     /** La racine de l'espace de travail (option --workspace). */
     public val workspace: Path? = null,
-    /** Le transport stdio (défaut) ou socket. */
+    /** Le transport stdio (défaut), socket ou tuyau nommé. */
     public val transport: Transport = Transport.STDIO,
     /** Le port socket (transport TCP). */
     public val socketPort: Int = 0,
+    /** Le chemin du tuyau nommé (transport PIPE, socket de domaine Unix). */
+    public val pipePath: Path? = null,
     /** Le plafond de tas visé en Mo (-1 : défaut de la JVM). */
     public val maxHeapMb: Int = -1,
     /** Le mode basse mémoire (appareil). */
@@ -27,7 +31,7 @@ public data class ServerOptions(
     public val noK2: Boolean = false,
 ) {
     /** Le transport choisi. */
-    public enum class Transport { STDIO, SOCKET }
+    public enum class Transport { STDIO, SOCKET, PIPE }
 
     public companion object {
         /** Analyse la ligne de commande ; rend les options OU l'erreur d'usage. */
@@ -35,6 +39,7 @@ public data class ServerOptions(
             var workspace: Path? = null
             var transport = Transport.STDIO
             var port = 0
+            var pipePath: Path? = null
             var maxHeap = -1
             var lowMemory = false
             var cacheDir: Path? = null
@@ -69,6 +74,13 @@ public data class ServerOptions(
                             ?: return Pair(null, "--max-heap : « $value » n'est pas une taille")
                         index += 2
                     }
+                    "--pipe" -> {
+                        val value = args.getOrNull(index + 1)
+                            ?: return Pair(null, "--pipe exige un chemin de tuyau (ex. --pipe /tmp/forge-lsp.sock)")
+                        pipePath = Path.of(value)
+                        transport = Transport.PIPE
+                        index += 2
+                    }
                     "--low-memory" -> {
                         lowMemory = true
                         index++
@@ -95,8 +107,14 @@ public data class ServerOptions(
                     else -> return Pair(null, "option inconnue « $arg »")
                 }
             }
+            if (transport == Transport.PIPE && pipePath == null) {
+                return Pair(null, "--pipe exige un chemin de tuyau")
+            }
+            if (pipePath != null && transport != Transport.PIPE) {
+                return Pair(null, "transports contradictoires : --pipe et ${if (transport == Transport.SOCKET) "--socket" else "--stdio"} — un seul transport par processus")
+            }
             return Pair(
-                ServerOptions(workspace, transport, port, maxHeap, lowMemory, cacheDir, logLevel, noK2),
+                ServerOptions(workspace, transport, port, pipePath, maxHeap, lowMemory, cacheDir, logLevel, noK2),
                 null,
             )
         }
