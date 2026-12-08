@@ -230,6 +230,13 @@ public open class ForgeLspServer(
         params.rootUri?.let { uri ->
             runCatching { racineAnnoncee = Path.of(java.net.URI(uri)).toAbsolutePath() }
         }
+        // Le modèle annoncé par le client (initializationOptions.workspaceModel
+        // — chemin ou contenu) : LA volonté explicite du client, rendue à la
+        // source AVANT le premier chargement (elle prime sur la découverte,
+        // comme --workspace prime sur rootUri — ADR 0012).
+        ModeleInitialClient.parse(params.initializationOptions)?.let { (chemin, contenu) ->
+            modelManager.announceClientModel(chemin, contenu)
+        }
         val capacites = ServerCapabilities()
         capacites.textDocumentSync = Either.forLeft(TextDocumentSyncKind.Incremental)
         capacites.workspace = WorkspaceServerCapabilities(

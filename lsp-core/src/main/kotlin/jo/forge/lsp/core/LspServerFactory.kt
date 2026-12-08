@@ -27,6 +27,9 @@ import jo.forge.lsp.core.scheduler.Scheduler
  */
 public object LspServerFactory {
 
+    /** La propriété système du répertoire de cache que lisent les moteurs. */
+    public const val PROP_CACHE_DIR: String = "forge.lsp.cache.dir"
+
     /** Construit le serveur vide autour d'une source de modèle (ADR 0005).
      * [serverFactory] : crochet d'assemblage (server-*, L8, et le harnais de
      * test) pour fournir une SOUS-CLASSE de ForgeLspServer — jamais un
@@ -38,6 +41,14 @@ public object LspServerFactory {
         engineFactories: Map<String, () -> LanguageEngine> = emptyMap(),
         serverFactory: ((ModelManager, Scheduler, EngineRegistry, ServerOptions) -> ForgeLspServer)? = null,
     ): BuiltServer {
+        // --cache-dir (ADR 0012) : la fabrique pose ELLE-MÊME la propriété
+        // système que lisent les moteurs (forge.lsp.cache.dir) — le CLI et
+        // l'hôte ART n'ont plus qu'à remplir l'option. Sans option : le
+        // défaut des moteurs (XDG sur JVM, la propriété posée par l'hôte
+        // sur ART si le serveur est assemblé autrement).
+        options.cacheDir?.let {
+            System.setProperty(PROP_CACHE_DIR, it.toAbsolutePath().toString())
+        }
         val scheduler = Scheduler("forge-lsp", if (options.lowMemory) 1 else 2)
         val budget = MemoryBudget(options.maxHeapMb, options.lowMemory)
         val journal = Logger("serveur")

@@ -41,7 +41,15 @@ disponible pour la chaîne fichier > statique > conventions.
 - `--max-heap <Mo>` : plafond de tas visé par le budget mémoire.
 - `--cache-dir <rép>` : les index persistants (Java) vivent sous le
   répertoire donné (défaut XDG), inutilisé pour le moment par les
-  moteurs XML/Kotlin (index en mémoire, ADR 0009).
+  moteurs XML/Kotlin (index en mémoire, ADR 0009). **La fabrique pose
+  elle-même la propriété système `forge.lsp.cache.dir`** (ADR 0012) —
+  l'hôte qui appelle `LspServerFactory.build` avec l'option n'a plus
+  rien à faire ; un hôte qui monte PLUSIEURS serveurs aux caches
+  différents pose la propriété entre deux assemblages.
+- **Le modèle peut passer EN LIGNE** (ADR 0012) : un hôte sans système
+  de fichiers réel (SAF) envoie le modèle dans
+  `initializationOptions.workspaceModel` — l'objet JSON lui-même, ou le
+  chemin d'un miroir. Cette annonce PRIME sur la découverte de fichiers.
 
 ## Limites honnêtes
 
