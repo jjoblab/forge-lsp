@@ -9,6 +9,7 @@
 | [`adr/0003-politique-validation.md`](adr/0003-politique-validation.md) | Erreurs bloquantes, avertissements tolérés, notes (champs inconnus) |
 | [`adr/0004-lsp4j.md`](adr/0004-lsp4j.md) | Protocole LSP : lsp4j 0.21.2 (mesure d'empreinte et dexage d8) |
 | [`adr/0005-model-source-ordonnanceur.md`](adr/0005-model-source-ordonnanceur.md) | Source de modèle neutre injectée ; ordonnanceur priorisé et annulation coopérative |
+| [`adr/0007-moteurs-adaptateurs-routage.md`](adr/0007-moteurs-adaptateurs-routage.md) | Les moteurs possèdent leur adaptateur ; lsp-core route par langage et fusionne les capacités (lot L4) |
 | [`workspace-model.md`](workspace-model.md) | Le contrat neutre : principes, table de tous les champs, golden, migrations (L1) |
 | [`../schemas/workspace-model.schema.json`](../schemas/workspace-model.schema.json) | Le schéma JSON 2020-12 — la référence structurelle (à vendorer par Forge) |
 | [`fournisseurs.md`](fournisseurs.md) | Écrire un fournisseur de modèle (SPI, surveillance, empreinte des fichiers de build) (L2) |

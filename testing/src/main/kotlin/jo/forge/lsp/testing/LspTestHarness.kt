@@ -22,6 +22,7 @@ import jo.forge.lsp.core.ForgeLspClient
 import jo.forge.lsp.core.ForgeLspRequests
 import jo.forge.lsp.core.EngineRegistry
 import jo.forge.lsp.core.ForgeLspServer
+import jo.forge.lsp.core.LanguageEngine
 import jo.forge.lsp.core.LspServerFactory
 import jo.forge.lsp.core.ServerOptions
 import jo.forge.lsp.core.WorkspaceChangedParams
@@ -41,6 +42,7 @@ import jo.forge.lsp.core.scheduler.Scheduler
 public class LspTestHarness(
     source: ModelSource,
     options: ServerOptions = ServerOptions(),
+    engines: List<LanguageEngine> = emptyList(),
 ) : AutoCloseable {
 
     /** Le proxy du serveur côté client : standard + forgeLsp/ + méthodes de test. */
@@ -115,9 +117,9 @@ public class LspTestHarness(
     public val built: LspServerFactory.BuiltServer = LspServerFactory.build(
         source,
         options,
-        emptyList(),
-    ) { manager, scheduler, engines, opts ->
-        HarnessServer(manager, scheduler, engines, opts)
+        engines,
+    ) { manager, scheduler, enginesAssembles, opts ->
+        HarnessServer(manager, scheduler, enginesAssembles, opts)
     }
     public val server: HarnessServer = built.server as HarnessServer
 
