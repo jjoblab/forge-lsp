@@ -298,3 +298,14 @@
   15 modules (le cœur Kotlin est lsp4j-free, contrôle 3c). Les suites
   `protocol/` (10 fichiers) et `launcher/` (3) restent reportées (L11
   pour la réécriture contre l'adaptateur, L8 pour la distribution).
+- **Re-signature baseline Fiche010** (la CI de la PR #9 l'a prise de
+  face) : le correctif de robustesse `852c160` (initialize au meilleur
+  de trois harnais) a modifié `testing/.../AcceptanceTest.kt` APRÈS la
+  signature de la baseline par `eca3b33` — le corpus fait partie du
+  dépôt, le digeste de CE fichier devait bouger. Exactement UNE ligne
+  déplacée (`ceee58d…` → `5c0565…`), aucune autre : c'est le corpus qui
+  a changé, PAS la grammaire (une re-sync amont aurait déplacé la
+  baseline entière). Re-signée par la procédure documentée
+  (`-Dparite.majBase=true --rerun-tasks`), diff vérifié ligne à ligne,
+  `:engine-kotlin:test` complet vert à la suite (2026-12-08, poussé sur
+  `lot/L6-engine-kotlin`).
