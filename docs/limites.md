@@ -12,14 +12,14 @@
 | ~~Index persistant~~ | LEVÉE pour Java (L4) : `IndexJarPersistant` (ADR 0007) — cache disque versionné, invalidation par empreinte de jar. Les autres langages suivront à leur lot. | L6 (l'index XML est en mémoire, incrémental mtime — suffisant à l'échelle res/) |
 | Ressources de bibliothèques XML : noms seuls | Le modèle forge-lsp ne porte pas d'archives `.aar` : les NOMS des ressources de bibliothèques viennent des `R.txt` explosés (aucun faux positif `@style/Theme.Material3`), mais les dossiers `res/` explosés des AAR ne sont PAS indexés comme bibliothèques (l'entrée `definirAar` du moteur attend des zips — saut de définition dans les res de bibliothèques indisponible). | L10 (émission du modèle : `resDir` en racine bibliothèque) |
 | Corpus LayoutLib | `CorpusLayoutLibTest` s'auto-skippe : le dépôt frère de fixtures n'existe pas dans le bac forge-lsp (`-Dcorpus.racine=…` le sert). | — (porte de sortie conservée) |
-| Assemblage fournisseurs → serveur | Les fournisseurs (file, static) sont livrés et testés SEULEMENT en unitaire ; le choix discovery (file > static > conventions) vit dans `server-*`. | L8 |
-| Transport | stdio et socket TCP local sont fournis ; tuyau nommé pas encore. | L8 |
-| Empaquetage | Pas encore de jar exécutable ni de pack ART dexé (l'entrée CLI de `workspace-model` est provisoire). | L8 |
+| ~~Assemblage fournisseurs → serveur~~ | LEVÉE (L8, ADR 0010) : `server-common` porte la découverte file > static > conventions et l'adaptateur `ModelSource` — prouvée par les fumées sous-processus (le modèle `.forge/workspace.json` du `--workspace` nourrit les moteurs). | — |
+| ~~Transport~~ | LEVÉE (L8, ADR 0010) : stdio, socket TCP local et TUYAU NOMMÉ (`--pipe`, socket de domaine Unix — Linux/macOS ; refus honnête sous Windows où la JVM n'ouvre pas d'AF_UNIX). | — |
+| ~~Empaquetage~~ | LEVÉE (L8, ADR 0010) : jar lanceur + distribution `bin/`+`lib/` par serveur (`distribuer`), fumées sous-processus, et packs ART dexés (`packsArt`, d8 de Central-Google épinglé, min-api 26). | — |
 | Un seul espace de travail | `--workspace` unique par serveur (D5) ; `didChangeWorkspaceFolders` ignoré honnêtement. | — (décision) |
 | Notebook | `NotebookDocumentService` non implémenté (défaut lsp4j : null). | — (hors périmètre prompt) |
 | Étage 2 Kotlin | `--no-k2` est mémorisé, rien ne le consomme encore (l'oracle K2 du banc de fidélité tourne déjà en sous-processus, test seul — L6). | L9 |
 | Suites protocole Kotlin | Les scénarios « cas dorés »/chantiers A–L/utilisateur Compose de code-lsp (protocol/, 10 fichiers) éprouvaient `ServerLanguageKotlin` en direct — à réécrire contre `ServiceDocumentsKotlin`. | L11 (portage des suites protocoles) |
-| Reprise après crash d'un moteur | Les moteurs sont isolés (une exception dans `onSnapshot` est journalisée, n'abat pas le serveur) mais sans redémarrage automatique. | L8 |
+| Reprise après crash d'un moteur | LEVÉE pour `onSnapshot` (L8, ADR 0010) : le moteur fautif est arrêté, RECRÉÉ par sa fabrique, rebranché au client, renourri par l'instantané, et le serveur y REJOUE les documents ouverts du langage. RESTE : un moteur qui échoue en REQUÊTE (complétion, etc.) n'est pas redémarré — lsp4j répond -32603, le serveur survit. | L9/L11 (banc de panne en requête) |
 
 ## Décisions de périmètre assumées
 

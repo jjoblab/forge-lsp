@@ -30,6 +30,12 @@ dependencyResolutionManagement {
         maven(url = "https://cache-redirector.jetbrains.com/intellij-dependencies") {
             content { includeGroup("org.jetbrains") }
         }
+        // d8/r8 (lot L8, ADR 0010) : l'OUTIL de dexage du pack ART vit
+        // chez Google (pas sur Central) — version épinglée 8.6.27, la
+        // famille 8.6 mesurée par l'ADR 0004 (d8 du build-tools 35).
+        maven(url = "https://dl.google.com/android/maven2") {
+            content { includeGroup("com.android.tools") }
+        }
     }
 }
 
@@ -66,6 +72,10 @@ include(":engine-xml")
 project(":engine-xml").projectDir = file("engine-xml")
 
 // Les points d'entrée : assemblage uniquement, aucune logique métier.
+// server-common (L8) : le socle PARTAGÉ des lanceurs — découverte des
+// fournisseurs, adaptateur ModelSource, ligne de commande et transports.
+include(":server-common")
+project(":server-common").projectDir = file("server-common")
 include(":server-java")
 project(":server-java").projectDir = file("server-java")
 include(":server-kotlin")

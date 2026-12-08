@@ -90,6 +90,13 @@ public class DocumentStore public constructor() {
     public val openUris: List<String>
         get() = opened.keys.toList()
 
+    /**
+     * Les documents OUVERTS, triés par URI (ordre stable) — le rejeu de la
+     * reprise après crash d'un moteur (lot L8) y puise les didOpen.
+     */
+    public fun openDocuments(): List<OpenDocument> =
+        opened.values.sortedBy { it.uri }
+
     public fun clear(): Unit = opened.clear()
 
     /** Applique un changement LSP : incrémental si plage, complet sinon. */

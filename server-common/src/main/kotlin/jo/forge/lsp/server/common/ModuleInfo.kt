@@ -1,0 +1,9 @@
+package jo.forge.lsp.server.common
+
+/**
+ * Rôle et périmètre du module : voir docs/INDEX.md et l'ADR 0010.
+ */
+public object ModuleInfo {
+    /** Le nom du module, pour les journaux et les tests d'architecture. */
+    public const val NAME: String = "server-common"
+}
