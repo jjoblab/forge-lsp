@@ -7,9 +7,9 @@
 
 | Limite | Détail | Levée par |
 |---|---|---|
-| Aucune fonctionnalité de langage | Le serveur L2 est VIDE : pas de complétion, diagnostics, navigation — `initialize` déclare uniquement la synchronisation incrémentale des documents. Les réponses null sont la réponse honnête du protocole. | L4 (Java), L5 (XML), L6 (Kotlin) |
-| Contribution de capacités des moteurs | Le SPI `LanguageEngine` existe (assemblage, instantanés, arrêt) mais la déclaration de capacités par moteur n'est pas encore définie — ADR dédiée avec le premier moteur. | L4 |
-| Index persistant | `SymbolIndex`/`CrossLanguageSymbolIndex` sont des CONTRATS ; la persistance (format versionné, invalidation par empreinte) vient avec le premier moteur qui l'implémente. | L4/L5 |
+| Aucune fonctionnalité de langage (XML, Kotlin) | Java est servi (L4 : complétion, diagnostics, navigation… au vrai protocole) ; XML et Kotlin restent vides jusqu'à L5/L6 — les réponses null sont la réponse honnête du protocole. | L5 (XML), L6 (Kotlin) |
+| ~~Contribution de capacités des moteurs~~ | LEVÉE (L4) : ADR 0007 — `contributeCapabilities()` fusionne dans `initialize`, le routage va à l'engine du langage du document. | — |
+| ~~Index persistant~~ | LEVÉE pour Java (L4) : `IndexJarPersistant` (ADR 0007) — cache disque versionné, invalidation par empreinte de jar. Les autres langages suivront à leur lot. | L5/L6 |
 | Assemblage fournisseurs → serveur | Les fournisseurs (file, static) sont livrés et testés SEULEMENT en unitaire ; le choix discovery (file > static > conventions) vit dans `server-*`. | L8 |
 | Transport | stdio et socket TCP local sont fournis ; tuyau nommé pas encore. | L8 |
 | Empaquetage | Pas encore de jar exécutable ni de pack ART dexé (l'entrée CLI de `workspace-model` est provisoire). | L8 |

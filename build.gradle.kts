@@ -26,18 +26,25 @@ val autorisations: Map<String, Set<String>> = mapOf(
     "engine-kotlin" to setOf("lsp-core", "workspace-model"),
     "engine-kotlin-k2" to setOf("lsp-core", "workspace-model"),
     "engine-xml" to setOf("lsp-core", "workspace-model"),
-    "server-java" to setOf("engine-java", "provider-api", "lsp-core", "workspace-model"),
-    "server-kotlin" to setOf("engine-kotlin", "provider-api", "lsp-core", "workspace-model"),
-    "server-xml" to setOf("engine-xml", "provider-api", "lsp-core", "workspace-model"),
+    // ADR 0007 (lot L4) : les server-* assemblent moteurs et harnais —
+    // « testing » est leur dépendance de TEST (tests d'assemblage : le
+    // vrai filage JSON-RPC du harnais autour du serveur assemblé).
+    "server-java" to setOf("engine-java", "provider-api", "lsp-core", "workspace-model", "testing"),
+    "server-kotlin" to setOf("engine-kotlin", "provider-api", "lsp-core", "workspace-model", "testing"),
+    "server-xml" to setOf("engine-xml", "provider-api", "lsp-core", "workspace-model", "testing"),
     "server-all" to setOf(
         "engine-java", "engine-kotlin", "engine-xml",
-        "provider-api", "lsp-core", "workspace-model"),
+        "provider-api", "lsp-core", "workspace-model", "testing"),
     "testing" to setOf("lsp-core", "workspace-model"),
 )
 
 // Les coordonnées INTERDITES partout (D1, D3) : code-lsp en coordonnées
 // Maven, le moteur Forge en coordonnées. ecj-art (com.github.jjoblab.forge)
-// est la SEULE exception — réservée à engine-java (D2, partie I-A).
+// est la SEULE exception — réservée à engine-java en CODE (D2, partie I-A)
+// et aux assemblages server-* en BINAIRE d'exécution (ADR 0007, lot L4 :
+// le serveur embarque le compagnon ECJ dans sa distribution, miroir du
+// jarLanceur de code-lsp — le code des server-* ne référence JAMAIS les
+// classes ECJ, seul le moteur les charge).
 val groupesInterdits = listOf(
     "com.github.jjoblab.code-lsp",
     "com.github.jjoblab:code-lsp",
@@ -134,9 +141,12 @@ tasks.register("checkArchitecture") {
                                 fautes.add("$nom : coordonnée interdite $gav (moteur Forge — D3)")
                             }
                             // ecj-art (D2) : la seule dépendance Forge entrante, en
-                            // BINAIRE, réservée à engine-java (partie I-A).
-                            if (groupe == "com.github.jjoblab.forge" && nom != "engine-java") {
-                                fautes.add("$nom : coordonnée Forge $gav réservée à engine-java (D2 — ecj-art en binaire)")
+                            // BINAIRE. engine-java en CODE (partie I-A) ; les
+                            // assemblages server-* l'embarquent à l'exécution
+                            // (ADR 0007) ; personne d'autre.
+                            if (groupe == "com.github.jjoblab.forge" &&
+                                nom != "engine-java" && !nom.startsWith("server-")) {
+                                fautes.add("$nom : coordonnée Forge $gav réservée à engine-java (code) et aux server-* (binaire d'exécution — D2/ADR 0007)")
                             }
                         }
                     }
@@ -177,6 +187,39 @@ tasks.register("checkArchitecture") {
                                     "${projet.name} : le jar contient $entree " +
                                         "(paquet interdit $prefixe — D1/D3)")
                             }
+                        }
+                    }
+            }
+        }
+
+        // Contrôle 3c (ADR 0004/0007, lot L4) : le CŒUR d'un moteur ne
+        // référence JAMAIS lsp4j — seule sa couche adaptateur le peut (la
+        // conversion vers le protocole est le travail de l'adaptateur, le
+        // cœur consomme des types neutres). Le scan lit les octets du
+        // .class : les références de pool de constantes y sont en clair.
+        // Un module moteur est « à cœur » si son jar contient des classes
+        // sous un paquet engine/<langage>/ : tout ce qui n'est pas son
+        // paquet adapter/ est le cœur.
+        for (projet in subprojects) {
+            if (!projet.name.startsWith("engine-")) continue
+            val jar = projet.tasks.withType(Jar::class).firstOrNull() ?: continue
+            val fichier = jar.archiveFile.get().asFile
+            if (!fichier.isFile) continue
+            java.util.zip.ZipFile(fichier).use { zip ->
+                zip.entries().asSequence()
+                    .filter { it.name.endsWith(".class") }
+                    .filter { entree -> entree.name.contains("/engine/") }
+                    .filter { entree -> !entree.name.contains("/adapter/") }
+                    .forEach { entree ->
+                        // Les références du pool de constantes sont en
+                        // UTF-8 modifié : les noms de paquets ASCII y sont
+                        // en clair (décode 8 bits préservant les octets).
+                        val octets = String(zip.getInputStream(entree).readBytes(), Charsets.ISO_8859_1)
+                        if ("org/eclipse/lsp4j" in octets) {
+                            fautes.add(
+                                "${projet.name} : $entree référence lsp4j — " +
+                                    "le CŒUR d'un moteur ne voit jamais le protocole " +
+                                    "(ADR 0004) ; la conversion vit dans adapter/ (ADR 0007)")
                         }
                     }
             }
