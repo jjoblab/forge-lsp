@@ -1,0 +1,8 @@
+# JitPack : le build par défaut de JitPack peut échouer (il essaie les
+# racines Maven puis Gradle sans JDK épinglé) — donner la commande complète.
+jdk:
+  - openjdk17
+before_install:
+  - sdk install java 17.0.9-tem || true
+install:
+  - ./gradlew --no-daemon -x check publishToMavenLocal
