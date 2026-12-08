@@ -10,6 +10,39 @@ plugins {
     kotlin("jvm") version "2.2.10" apply false
 }
 
+// ---------------------------------------------------------------------------
+// LA PUBLICATION MAVEN (lot L13, ADR 0013) : les artefacts de L'HÔTE UNIQUE.
+// ---------------------------------------------------------------------------
+// joide (l'IDE Android, seul consommateur) n'embarque pas les distributions
+// assemblées : il appelle la fabrique dans son processus — il lui faut les
+// BIBLIOTHÈQUES. Neuf modules publiés (groupe jo.forge.lsp) :
+//
+//   workspace-model, provider-api, provider-static, provider-file,
+//   lsp-core, server-common, engine-java, engine-kotlin, engine-xml
+//
+// EXCLUS (ADR 0013) : les server-* (assemblages de DISTRIBUTIONS, pas des
+// bibliothèques), engine-kotlin-k2 (55 Mo de compilateur — l'hôte qui veut
+// l'étage 2 le provisionne), provider-gradle (script d'init, bureau
+// uniquement), testing (harnais de test).
+//
+// Sortie : build/maven-staging — tools/publier-maven.sh la reprend pour la
+// branche maven (dépôt servi en lecture anonyme, le précédent du dépôt
+// frère forge). ecj-art reste compileOnly dans engine-java : l'hôte
+// l'ajoute LUI-MÊME (le miroir du compagnon de code-lsp). La configuration
+// vit DANS le bloc subprojects ci-dessous — après l'application de Kotlin,
+// le composant java existe.
+val modulesPublies = setOf(
+    "workspace-model",
+    "provider-api",
+    "provider-static",
+    "provider-file",
+    "lsp-core",
+    "server-common",
+    "engine-java",
+    "engine-kotlin",
+    "engine-xml",
+)
+
 // Les règles de dépendance (ADR 0001, §4.2) — la SEULE source de vérité.
 // Chaque module → les dépendances de PROJET autorisées. Les moteurs ne se
 // connaissent pas entre eux ; workspace-model ne dépend de rien ; les
@@ -136,6 +169,28 @@ subprojects {
                 "Implementation-Title" to project.name,
                 "Implementation-Version" to project.version.toString(),
             )
+        }
+    }
+
+    // LA PUBLICATION (lot L13, ADR 0013) — APRÈS l'application de Kotlin :
+    // le composant java existe. Réservée aux neuf modules de l'hôte unique.
+    if (name in modulesPublies) {
+        apply(plugin = "maven-publish")
+        group = "jo.forge.lsp"
+        extensions.configure<PublishingExtension>("publishing") {
+            publications {
+                create<MavenPublication>("hote") {
+                    from(components["java"])
+                    // Le même nom que le module (build/maven-staging/jo/forge/lsp/<module>/…).
+                    artifactId = project.name
+                }
+            }
+            repositories {
+                maven {
+                    name = "staging"
+                    url = uri(rootProject.layout.buildDirectory.dir("maven-staging"))
+                }
+            }
         }
     }
 }
