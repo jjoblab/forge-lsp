@@ -10,6 +10,7 @@
 | [`adr/0004-lsp4j.md`](adr/0004-lsp4j.md) | Protocole LSP : lsp4j 0.21.2 (mesure d'empreinte et dexage d8) |
 | [`adr/0005-model-source-ordonnanceur.md`](adr/0005-model-source-ordonnanceur.md) | Source de modèle neutre injectée ; ordonnanceur priorisé et annulation coopérative |
 | [`adr/0007-moteurs-adaptateurs-routage.md`](adr/0007-moteurs-adaptateurs-routage.md) | Les moteurs possèdent leur adaptateur ; lsp-core route par langage et fusionne les capacités (lot L4) |
+| [`adr/0008-portage-moteur-xml.md`](adr/0008-portage-moteur-xml.md) | Le portage du moteur XML (lot L5) : suite JUnit 4 sur engine vintage, sync incrémentale assumée, nourrissage par le modèle |
 | [`workspace-model.md`](workspace-model.md) | Le contrat neutre : principes, table de tous les champs, golden, migrations (L1) |
 | [`../schemas/workspace-model.schema.json`](../schemas/workspace-model.schema.json) | Le schéma JSON 2020-12 — la référence structurelle (à vendorer par Forge) |
 | [`fournisseurs.md`](fournisseurs.md) | Écrire un fournisseur de modèle (SPI, surveillance, empreinte des fichiers de build) (L2) |
@@ -22,7 +23,7 @@
 ## Documents à venir (le plan du prompt, lots L1–L11)
 
 - `architecture.md` (L4+) — le détail des flux internes.
-- `moteurs/java.md`, `moteurs/kotlin.md`, `moteurs/xml.md` (L4–L6).
+- `moteurs/java.md`, `moteurs/kotlin.md` (L6) — `moteurs/xml.md` couvert par l'ADR 0008 (L5 livrée).
 - `editeurs/*.md` (L8) — VS Code, Neovim, Helix, Emacs, CodeIDE.
 - `performances.md` (L4+), `migration-depuis-code-lsp.md` (L11).
 
@@ -33,12 +34,12 @@
 | L0 | Fondations : squelette, ADR 0001, CI + garde, inventaire, parité (vide), provenance | **terminé, poussé** (2026-12-07, `33415e2`) |
 | L1 | `workspace-model` : schéma 1.0.0, bibliothèque, 6 échantillons golden, `model validate` | **terminé, fusionné** (2026-12-08, PR #1, `8f048a0`) |
 | L2 | `lsp-core` + `testing` + `provider-api` + `provider-static` + `provider-file` | **terminé, fusionné** (2026-12-08, PR #2, `6daa13f`) |
-| L3 | Partie I-A dans Forge (`ecj-art` propre, publié) | à faire (parallèle) |
-| L4 | `engine-java` (parité puis P0/P1) | à faire |
-| L5 | `engine-xml` (générique puis Android) | à faire |
-| L6 | `engine-kotlin` étage 1 | à faire |
-| L7 | `provider-gradle` | à faire |
-| L8 | `server-*`, empaquetage JVM et ART, docs éditeurs | à faire |
+| L3 | Partie I-A dans Forge (`ecj-art` propre, publié) | **terminé, fusionné** (2026-12-08, PR forge #4, tag `3.40.0-1` servi par JitPack) |
+| L4 | `engine-java` (parité puis P0/P1) | **terminé, fusionné** (2026-12-08, PR #6, ADR 0007) |
+| L5 | `engine-xml` (générique puis Android) | **terminé** (2026-12-08, ADR 0008) |
+| L6 | `engine-kotlin` étage 1 | en cours |
+| L7 | `provider-gradle` | **terminé, fusionné** (2026-12-08, PR #5, ADR 0006) |
+| L8 | `server-*`, empaquetage JVM et ART, docs éditeurs | en cours (les assemblages L4/L5 testés ; lanceurs + empaquetage restants) |
 | L9 | `engine-kotlin-k2` (optionnel) | à faire |
 | L10 | Partie I-B dans Forge (émission du modèle) | à faire |
 | L11 | Documentation finale, guide de migration, bilan | à faire |
