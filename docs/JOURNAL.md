@@ -199,3 +199,50 @@
 - `engine-java` (lot L4) consomme désormais l'artefact en binaire :
   `compileOnly` côté code moteur, `runtimeOnly` dans l'assemblage
   `server-java` (ADR 0007) — la CI forge-lsp le résout depuis JitPack.
+
+## Lot L5 — `engine-xml` (2026-12-08)
+
+- Branche `lot/L5-engine-xml`. Le moteur XML porté de code-lsp
+  (`lsp-xml/moteur` @ `bb5d2c8`, Apache-2.0, même propriétaire) :
+  47 fichiers principaux + 26 de test renommés `jo.forge.lsp.engine.xml`
+  (parseur tolérant écrit main, DOM neutre, règles pures, complétion par
+  contributeurs — zéro dépendance, comportement identique JVM/ART).
+- **Étape 1 — le cœur** : portage mécanique (launcher/ et server/ exclus) ;
+  **262 tests verts, 3 sauts honnêtes** (plateforme SDK-gated ×1, corpus
+  LayoutLib absent ×2). La suite est JUnit 4 À L'IDENTIQUE sur l'engine
+  vintage de la plateforme JUnit 5 (ADR 0008 : la conversion mécanique
+  vers Jupiter risque une dérive SILENCIEUSE des assertions à message
+  premier argument — la fidélité prime). Deux retours de type explicites
+  ajoutés pour `explicitApi()` (seule bavure du code source).
+- **Étape 2 — l'adaptateur** : `ServiceDocumentsXml`, la chirurgie de
+  `XmlLanguageServer` (cycle de vie et régime figé retirés, installés par
+  `EngineXml`) ; écart ASSUMÉ (ADR 0008) : l'annonce serveur passe
+  `Full` → `Incremental` (lsp-core maître de textDocumentSync) —
+  l'adaptateur APPLIQUE les changements à plage au miroir UTF-16.
+  `EngineXml` traduit le modèle en `ClasspathXml` (plateforme = parent du
+  `platformJar`, racines res des source sets + fait Android, R.txt des
+  AAR explosés, `VueNomsJars` — FQCN des jars, garde X4) et observe le
+  passeur d'indexation pour le LIVE-REPUBLISH (l'ordre forge-lsp n'est pas
+  l'ordre du pont code-lsp : le modèle peut arriver APRÈS des didOpen).
+- **Amendements croisés** : `CapabilitiesMerger` (lsp-core) gagne
+  `colorProvider` (premier contributeur : XML) ; identifiant de pack
+  `jo.codeide.lsp.xml` → `jo.forge.lsp.engine.xml` (descripteur réécrit,
+  `LoaderEngineXmlTest` porte l'assertion).
+- **L'assemblage** (`server-xml`) : 9 tests au VRAI filage JSON-RPC —
+  matrice de capacités honnête (annoncées = servies, non-servies
+  silencieuses), diagnostics aux plages converties, vidage à la fermeture,
+  et les scénarios PROPRES à forge-lsp : le modèle nourrit l'index
+  (référence déclarée silencieuse, inconnue signalée, complétion
+  `@string/`, survol déclarant, renommage borné par le protocole).
+- Correctif de robustesse au passage (préexistant) : `ChargeConcurrenteTest`
+  (engine-java) échouait SOUS CHARGE du build parallèle (la phase
+  concurrente à 2 fils perd deux fois plus de CPU que la séquentielle
+  quand les suites des autres modules tournent — mesuré 32 ms vs 13 ms,
+  disparaît isolé) : meilleur-des-3-tentatives, le convoi STRUCTUREL de
+  l'ancien moniteur survivant à chaque tentative (même patron que la
+  médiane des tours).
+- **Acceptation L5** : `./gradlew clean build` vert de bout en bout
+  (74 tâches), checkArchitecture vert (le cœur XML est lsp4j-free, 3c),
+  **1041 tests verts sur le dépôt** (770 L4 + 262 XML + 9 assemblage),
+  25 sauts honnêtes. Les tests `launcher/` de code-lsp (distribution
+  autonome) renaîtront au lot L8.

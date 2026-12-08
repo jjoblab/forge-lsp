@@ -49,6 +49,9 @@ internal object CapabilitiesMerger {
             cible.executeCommandProvider!!.commands = existantes
         }
         if (cible.selectionRangeProvider == null) cible.selectionRangeProvider = contribution.selectionRangeProvider
+        // colorProvider : ajouté au lot L5 — le moteur XML est le premier à
+        // contribuer les couleurs de document (documentColor/colorPresentation).
+        if (cible.colorProvider == null) cible.colorProvider = contribution.colorProvider
         if (cible.callHierarchyProvider == null) cible.callHierarchyProvider = contribution.callHierarchyProvider
         if (cible.linkedEditingRangeProvider == null) cible.linkedEditingRangeProvider = contribution.linkedEditingRangeProvider
         if (cible.semanticTokensProvider == null) cible.semanticTokensProvider = contribution.semanticTokensProvider

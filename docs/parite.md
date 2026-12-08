@@ -39,13 +39,17 @@
 
 | Fonctionnalité | Priorité | Spéc. code-lsp | État |
 |---|---|---|---|
-| XML générique : analyse tolérante, complétion, formatage | P0 | à recenser | à porter |
-| Schémas XSD/DTD, validation | P1 | à recenser | à porter |
-| Android : layouts, values (styles/couleurs/chaînes) | P0 | à recenser | à porter |
-| Android : manifeste, navigation, drawable, menu | P1 | à recenser | à porter |
-| Références `@id/`, `@string/`, `@style/`, `?attr/` | P0 | à recenser | à porter |
-| Renommage d'une ressource sur tous les fichiers | P2 | à recenser | à porter |
-| Liens vers les classes de vues personnalisées | P1 | à recenser | à porter |
+| XML générique : analyse tolérante (parseur écrit main) | P0 | ParseurXmlTest, DomXml, corpus LayoutLib (auto-skip sans dépôt frère) portés | porté (L5 : ADR 0008, 262 tests) |
+| Complétion (balises, attributs, valeurs `@type/`, entrées values) | P0 | CompletionXmlTest + 5 suites contributeurs portées ; servie au vrai protocole (AssemblageXmlTest) | porté (L5) |
+| Formatage (ré-indentation bornée, plages) | P0 | FormatXmlTest, StyleFormattingXmlTest, FormattingRangeSelectionXmlTest portés | porté (L5) |
+| Schémas XSD/DTD, validation | P1 | — (code-lsp :xml n'en a PAS — parseur tolérant maison, PAS de Lemminx/XSD, décision X1) | hors périmètre (décision d'origine conservée) |
+| Android : layouts, values (styles/couleurs/chaînes) | P0 | ReglesLayout/ReglesValues + IndexResources (racines res du modèle) portés | porté (L5) |
+| Android : manifeste, navigation, drawable, menu | P1 | ReglesManifest + CompletionMenus/Navigation/Drawables/Animations/Animateurs/Transitions portés | porté (L5) |
+| Références `@id/`, `@string/`, `@style/`, `?attr/` | P0 | ReglesReferences, ReferencesXmlTest (×2), SessionP3Test portés ; résolution/inconnue testée à l'assemblage | porté (L5) |
+| Renommage borné d'une ressource (`values` + documents ouverts) | P2 | RenameXmlTest, rangeRenamable/rename portés ; prepareRename + rename testés à l'assemblage | porté (L5) |
+| Liens vers les classes de vues personnalisées | P1 | garde X4 par `VueNomsJars` (FQCN des jars du modèle — code neuf, le pont forge-bridge ne se porte pas) | porté (L5, adapté) |
+| Couleurs, sélection, édition liée, pliage, symboles, surlignage, survol, définitions, correctifs | P1 | suites session/ rules/ resolution/ symbols/ folds/ portées ; capacités annoncées = servies (matrice honnête testée à l'assemblage) | porté (L5) |
+| Distribution autonome `java -jar lspxml.jar` | P0 | LauncherOptionsTest, LauncherSmokeTest, ProjetReelSessionTest (banc projet réel en sous-processus) | reporté à L8 (l'empaquetage) |
 
 ## Socle (`lsp-core`)
 
