@@ -183,3 +183,19 @@
   (R, BuildConfig, ViewBinding, plateforme — les 2 derniers SDK-gated,
   exécutés pour de vrai ici) ; index persistant. 770 tests verts sur le
   dépôt, checkArchitecture vert.
+
+## Hors lot — L3 terminé de bout en bout (2026-12-08)
+
+- Le lot L3 (partie I-A : `ecj-art` propre à Forge) est CLOS : PR forge
+  #4 fusionnée (main `74cbfe9`), tag **`3.40.0-1`** posé sur le dépôt
+  forge, JitPack le sert (`com.github.jjoblab.forge:ecj-art:3.40.0-1`,
+  build « ok » — 929 classes ECJ + shims `jo.forge.ecjart.compat`,
+  POM à jour). La CI forge est verte sur main après fusion (#181).
+- La branche portait AUSSI la correction de l'issue forge #2 (shims
+  `jo.forge.kotlart.compat` : ManagementFactory et la famille
+  java.lang.management pour kotlin-compiler-embeddable sur ART) — le
+  « parallèle » évoqué par l'entrée du 2026-12-08 a été livré avec le
+  lot, pas après.
+- `engine-java` (lot L4) consomme désormais l'artefact en binaire :
+  `compileOnly` côté code moteur, `runtimeOnly` dans l'assemblage
+  `server-java` (ADR 0007) — la CI forge-lsp le résout depuis JitPack.
