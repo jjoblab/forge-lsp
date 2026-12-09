@@ -315,6 +315,152 @@ class AssemblageJavaTest {
         )
     }
 
+    // ------------------------------------------------------------------ //
+    // Lot L15 — le pont des éditeurs embarqués : goto et popup d'import
+    // par le VRAI protocole (le chemin exact de l'ampoule Pigma)
+    // ------------------------------------------------------------------ //
+
+    /**
+     * Le GOTO traverse le protocole : la définition du symbole d'un
+     * document OUVERT mène au FICHIER QUI DÉCLARE — deux sources du
+     * module, le modèle nourrit les racines du scan (le même montage
+     * que la complétion inter-fichiers du moteur Kotlin).
+     */
+    @Test
+    fun `le goto traverse le protocole - la definition mene au fichier qui declare`() {
+        val racine = Files.createTempDirectory("assemblage-java-goto")
+        val sources = Files.createDirectories(racine.resolve("src"))
+        Files.writeString(
+            sources.resolve("Boite.java"),
+            "package demo;\n\npublic class Boite {\n    public int contenu = 1;\n}\n",
+        )
+        val consommateur = sources.resolve("Consommateur.java")
+        Files.writeString(consommateur, "package demo;\n\npublic class Consommateur {\n    Boite b = new Boite();\n}\n")
+        val modele = WorkspaceModel(
+            schemaVersion = "1.0.0",
+            workspaceRoot = racine.toString(),
+            modules = listOf(
+                WorkspaceModule(
+                    id = ":app",
+                    dir = racine.toString(),
+                    kind = ModuleKind.JAVA_LIBRARY,
+                    sourceSets = listOf(SourceSetEntry(name = "main", javaRoots = listOf(sources.toString()))),
+                )
+            ),
+        )
+        val harnais = assembler(modele)
+        val uri = consommateur.toUri().toString()
+        ouvrir(uri, Files.readString(consommateur))
+        // Le premier « Boite » de la déclaration (ligne 3, colonne 4).
+        val ancre = Files.readString(consommateur).indexOf("Boite")
+        val texte = Files.readString(consommateur)
+        val ligne = texte.substring(0, ancre).count { it == '\n' }
+        val colonne = ancre - texte.lastIndexOf('\n', ancre - 1) - 1
+        // Le scan inter-fichiers est ASYNCHRONE : poll honnête jusqu'à ce
+        // que la définition réponde (le serveur déclare definitionProvider).
+        val echeance = System.currentTimeMillis() + 60_000
+        var cible: org.eclipse.lsp4j.Location? = null
+        while (System.currentTimeMillis() < echeance) {
+            val reponse = harnais.proxy.textDocumentService.definition(
+                org.eclipse.lsp4j.DefinitionParams(TextDocumentIdentifier(uri), Position(ligne, colonne))
+            ).get(15, TimeUnit.SECONDS)
+            cible = reponse?.left?.firstOrNull()
+            if (cible != null) break
+            Thread.sleep(200)
+        }
+        assertNotNull(cible, "la définition répond par le protocole")
+        assertEquals(
+            sources.resolve("Boite.java").toUri().toString(),
+            cible.uri,
+            "le goto mène au FICHIER qui déclare (Boite.java)",
+        )
+    }
+
+    /**
+     * Le POPUP D'IMPORT traverse le protocole : le diagnostic non résolu
+     * (publié par le serveur — le canal câblé par LanguageClientAware)
+     * revient en CONTEXTE de codeAction, et le candidat de l'index du
+     * modèle porte son édition « import … ; » — le chemin exact de
+     * l'ampoule de Pigma (elle passe les diagnostics de la ligne).
+     */
+    @Test
+    fun `le popup d import traverse le protocole - le candidat porte son edition`() {
+        // Le jar ecj-art DU CLASSPATH de test sert de dépendance RÉELLE du
+        // modèle (même montage que « le classpath du module du modele
+        // resout les symboles ») : son type est importable, le NON-import
+        // fait naître le diagnostic, l'index propose le candidat.
+        val jar = Path.of(
+            org.eclipse.jdt.internal.compiler.env.INameEnvironment::class.java
+                .protectionDomain.codeSource.location.toURI()
+        )
+        assertTrue(Files.isRegularFile(jar), "le jar ecj-art doit être sur le classpath ($jar)")
+        val racine = Files.createTempDirectory("assemblage-java-import")
+        val sources = Files.createDirectories(racine.resolve("src"))
+        val fichier = sources.resolve("Main.java")
+        // VersionJava référencé SANS import : UndefinedType à la première
+        // passe, candidat « Importer VersionJava (jo.forge.ecjart.compat.VersionJava) ».
+        Files.writeString(
+            fichier,
+            "public class Main {\n    jo.forge.ecjart.compat.VersionJava absent() { return null; }\n    VersionJava v;\n}\n",
+        )
+        val modele = WorkspaceModel(
+            schemaVersion = "1.0.0",
+            workspaceRoot = racine.toString(),
+            modules = listOf(
+                WorkspaceModule(
+                    id = ":app",
+                    dir = racine.toString(),
+                    kind = ModuleKind.JAVA_LIBRARY,
+                    sourceSets = listOf(SourceSetEntry(name = "main", javaRoots = listOf(sources.toString()))),
+                    dependencies = ModuleDependencies(
+                        compile = listOf(DependencyEntry(path = jar.toString(), kind = DependencyKind.JAR))
+                    ),
+                )
+            ),
+        )
+        val harnais = assembler(modele)
+        val uri = fichier.toUri().toString()
+        ouvrir(uri, Files.readString(fichier))
+        val diags = attendreDiagnostics(uri)
+        val nonResolu = diags.firstOrNull { it.message.contains("VersionJava") }
+        assertNotNull(nonResolu, "le symbole non importé est signalé : ${diags.map { it.message }}")
+        // L'ampoule demande à la ligne du diagnostic, contexte = les
+        // diagnostics publiés (le montage de LspEditor.serverQuickActionsAt).
+        val ligne = nonResolu.range.start.line
+        val params = org.eclipse.lsp4j.CodeActionParams(
+            TextDocumentIdentifier(uri),
+            org.eclipse.lsp4j.Range(Position(ligne, 0), Position(ligne, 0)),
+            org.eclipse.lsp4j.CodeActionContext(diags),
+        )
+        val echeance = System.currentTimeMillis() + 60_000
+        var import: org.eclipse.lsp4j.CodeAction? = null
+        var vus: List<String> = emptyList()
+        while (System.currentTimeMillis() < echeance) {
+            val actions = harnais.proxy.textDocumentService.codeAction(params)
+                .get(15, TimeUnit.SECONDS) ?: emptyList()
+            vus = actions.mapNotNull { it.right?.title }
+            import = actions.mapNotNull { it.right }
+                .firstOrNull { it.title.startsWith("Importer VersionJava") }
+            if (import != null) break
+            Thread.sleep(200)
+        }
+        assertNotNull(
+            import,
+            "le candidat d'import se propose — titres vus : $vus, " +
+                "diagnostic code=${nonResolu.code} data=${nonResolu.data} message=${nonResolu.message}",
+        )
+        assertEquals(
+            "quickfix.import.fqn",
+            import.kind,
+            "le kind honnête du correctif d'import",
+        )
+        val edits = import.edit?.changes?.get(uri).orEmpty()
+        assertTrue(
+            edits.isNotEmpty() && edits.any { it.newText.contains("import jo.forge.ecjart.compat.VersionJava;") },
+            "l'édition porte la directive d'import : $edits",
+        )
+    }
+
     private companion object {
         /** La plateforme du bac à sable (même convention que les fixtures L7). */
         private val PLATFORME_34: Path =

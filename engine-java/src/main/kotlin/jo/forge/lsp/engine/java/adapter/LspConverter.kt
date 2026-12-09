@@ -191,10 +191,20 @@ public object LspConverter {
         lsp.code = diagnostic.code?.let { Either.forLeft(PREFIX_CODE_ECJ + it) }
         lsp.tags = tagsOf(diagnostic)
         // V-G (ADR 0031 (e)) : la provenance TYPÉE, machine-readable.
-        lsp.data = mapOf(
+        // Les ARGUMENTS STRUCTURÉS y voyagent aussi (lot L15) : le correctif
+        // d'import d'un UndefinedType a besoin du NOM SIMPLE à l'aller-retour
+        // — le client (Pigma) rend le diagnostic D'ORIGINE en contexte de
+        // codeAction (`diagnosticsOfContext` : même plage, même message),
+        // le serveur y relit ses arguments SANS relire le message (le
+        // dispatch ID-FIRST ne lit JAMAIS le message, fiche 063).
+        val data = mutableMapOf<String, Any?>(
             "provenance" to (diagnostic.source ?: PROVENANCE_ECJ),
             "code" to diagnostic.code,
         )
+        if (diagnostic.arguments.isNotEmpty()) {
+            data["arguments"] = diagnostic.arguments
+        }
+        lsp.data = data
         // Complément de catalogue (ADR 0032 — G-023, reste « href ») :
         // le LIEN DE DOCUMENTATION d'un contrôle LINT — la page officielle
         // « Improve your code with lint checks » de developer.android.com
