@@ -565,3 +565,35 @@
 - **Consommation (le README de la branche)** :
   `maven(url = "https://raw.githubusercontent.com/jjoblab/forge-lsp/maven/")`
   avec `content { includeGroup("jo.forge.lsp") }`.
+
+## Lot L14 — les faits Android du modèle au classpath du moteur Kotlin (2026-12-09)
+
+> Le rapport appareil du terrain (joide, moto g06, Android 15) : la
+> complétion d'import « import android. » rendait une liste VIDE honnête.
+> L'enquête a remonté DEUX causes — l'une vivait chez l'hôte (la source
+> de suggestions ne demandait JAMAIS après un point, corrigée là-bas),
+> l'autre ICI : le moteur Kotlin ne lisait pas les faits Android du
+> modèle.
+
+- **Le coupable** : le modèle ÉMIS par Forge (chantier 8, forge 0.4.11+)
+  porte la plateforme Android en FAIT du module (`android.platformJar`,
+  `android.rClassJar`) — pas en dépendance de compilation — et
+  `EngineKotlin.classpathDuModele` n'itérait que `dependencies.compile`.
+  Le moteur Java, lui, consomme les faits depuis toujours
+  (`EngineJava.jarsDuModule`). La complétion d'import aurait rendu la
+  liste vide APRÈS le premier build (le mode conventions, lui, passait :
+  l'hôte synthétique met la plateforme en tête des dépendances).
+- **Le correctif (PR #15)** : miroir exact — `platformJar` puis
+  `rClassJar` deviennent des entrées JAR EN TÊTE du classpath du moteur
+  (le régime pré-plateforme : la plateforme avant les bibliothèques).
+  `classpathDuModele` devient `internal` (éprouvable sans la vue).
+- **Les preuves** : `EngineKotlinModeleTest` — la plateforme en tête
+  devant les dépendances, sans fait android le classpath ne change pas ;
+  le corpus de parité re-signé (EngineKotlin.kt modifié + le fichier
+  neuf). La complétion d'import voit `os`/`widget`/`app`…, la référence
+  « R » respire le `rClassJar` du build.
+- **La publication 0.1.1** : le bump du dépôt (la version vit au build
+  racine) puis `tools/publier-maven.sh` — la branche `maven` sert la
+  0.1.1 en lecture anonyme (HTTP 200 vérifié). La poussée de la
+  branche orphaine demande `--force` dès la deuxième publication (le
+  script L13 poussait sans : première publication seulement).
