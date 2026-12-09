@@ -150,7 +150,10 @@ public class LspTestHarness(
     public val proxy: ServerProxy = lanceurClient.remoteProxy
 
     init {
-        server.client = lanceurServeur.remoteProxy
+        // Le client passe par LE CHEMIN STANDARD (`LanguageClientAware.connect`,
+        // le même que le pont in-process des éditeurs embarqués — Pigma) :
+        // tout test d'assemblage prouve AUSSI ce câblage-là.
+        server.connect(lanceurServeur.remoteProxy)
         lanceurServeur.startListening()
         lanceurClient.startListening()
     }
