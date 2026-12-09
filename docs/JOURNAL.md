@@ -597,3 +597,56 @@
   0.1.1 en lecture anonyme (HTTP 200 vérifié). La poussée de la
   branche orphaine demande `--force` dès la deuxième publication (le
   script L13 poussait sans : première publication seulement).
+
+## Lot L15 — le pont in-process Pigma : goto et popups d'import branchés (2026-12-09)
+
+> La demande du terrain (joide, l'hôte Pigma) : brancher les go-to et
+> popups d'import que Pigma expose (`setCodeNavigator`,
+> `setServerQuickActionProvider`) sur forge-lsp. L'enquête a remonté
+> TROIS trous — deux dans le pont, un dans l'aller-retour des
+> correctifs.
+
+- **Le trou n°1 : `LanguageClientAware`**. Le pont in-process de Pigma
+  (`LspWorkspace.inProcess` → `LspSession.beside`) ne câble le client au
+  serveur QUE si celui-ci expose l'interface — et lsp4j ne le câble
+  JAMAIS à la place du lanceur (vérifié dans ses sources : l'interface
+  n'est référencée nulle part hors de sa définition). Le serveur ne
+  l'exposait PAS : un hôte in-process n'aurait reçu NI diagnostics
+  publiés, NI messages, NI `applyEdit` — la gouttière muette, l'ampoule
+  d'import vide (elle se nourrit des diagnostics de la ligne).
+  `ForgeLspServer` l'implémente désormais : un `ForgeLspClient` passe
+  direct, un client standard est ENVELOPPÉ (`ClientSansChanged` — tout
+  le protocole part au client, seule `forgeLsp/workspace/changed` se
+  tait : l'interface standard ne la connaît pas, dégradation honnête
+  documentée dans la fiche). La fabrique (`connectStreams`) et le
+  harnais (`LspTestHarness`) ne posent plus le client que par CE
+  chemin : tout test d'assemblage prouve aussi le câblage du pont.
+- **Le trou n°2 : le code du diagnostic se perdait à l'aller-retour**.
+  `diagnosticToEngine` lisait `(diagnostic.code as? String)` — mais le
+  code LSP voyage dans un `Either` (chaîne « ecj:16777218 »), jamais une
+  chaîne nue : le code moteur était TOUJOURS null dans le contexte de
+  codeAction, AUCUN quickfix ne pouvait naître du protocole (seuls
+  l'organisation des imports et les intentions — qui ne lisent pas le
+  diagnostic — répondaient). Les deux formes de l'Either se lisent
+  maintenant, et le document COURANT convertit les plages (le `source`
+  d'un diagnostic LSP est un nom d'origine, pas une URI — l'ancien
+  `documentOf(source)` tombait toujours dans le vide).
+- **Le trou n°3 : les arguments structurés ne voyageaient pas**. Le
+  candidat « Importer X (fqn) » exige le NOM SIMPLE (`arguments`) que le
+  protocole LSP ne transporte pas. Ils vivent désormais dans le `data`
+  du diagnostic (posés à l'émission, relus au retour — JsonObject après
+  le fil GSON, Map en in-process) ; le client Pigma rend le diagnostic
+  D'ORIGINE en contexte (`diagnosticsOfContext`), le contrat tient
+  bout en bout.
+- **Les preuves** : `BranchementClientPigmaTest` (lsp-core, 5 tests —
+  le montage EXACT de `beside()` sur tubes croisés : le contrat, le
+  client direct, le message de dégradation reçu au client, la
+  publication par le canal câblé, l'enveloppe honnête) ;
+  `AssemblageJavaTest` +2 (le goto mène au FICHIER qui déclare ;
+  le popup d'import propose « Importer VersionJava (…fqn) » avec son
+  édition — jar réel du modèle en dépendance) ; `AssemblageKotlinTest`
+  +1 (le goto inter-fichiers par le protocole). Le corpus de parité
+  re-signé (7 digests déplacés + 1 fichier neuf), 9/9 vert.
+- **Docs** : `editeurs/pigma.md` — la fiche de l'hôte Pigma (les trois
+  gestes, le contrat du pont, le modèle en ligne, les particularités
+  appareil, les limites honnêtes).
