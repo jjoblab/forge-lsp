@@ -650,3 +650,12 @@
 - **Docs** : `editeurs/pigma.md` — la fiche de l'hôte Pigma (les trois
   gestes, le contrat du pont, le modèle en ligne, les particularités
   appareil, les limites honnêtes).
+
+**La publication 0.1.2** (2026-12-09) : les neuf bibliothèques de
+l'hôte repartent sur la branche `maven` avec le pont in-process —
+`LanguageClientAware` sur le serveur, l'aller-retour des correctifs
+(code Either, arguments structurés dans `data`, plages du document
+courant), la fiche `editeurs/pigma.md`. Le script L13 pousse
+désormais avec `--force-with-lease` (la branche orpheline se recrée à
+chaque publication — le bail garde la garantie, le cas était consigné
+en L13 sans être corrigé).

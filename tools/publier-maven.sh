@@ -103,7 +103,19 @@ git -C "$TRAVAIL/depot" -c user.name="$(git -C "$RACINE" config user.name)" \
 
 if [ "$POUSSER" = "vrai" ]; then
   echo "→ poussée de la branche maven"
-  git -C "$TRAVAIL/depot" push origin HEAD:maven
+  # La branche est ORPHELINE : chaque publication la RECRÉE — dès la
+  # deuxième, le push simple refuse (le journal L13 l'avait consigné :
+  # « la poussée de la branche orpheline demande --force »). Le bail
+  # est EXPLICITE : le clonage LOCAL ne transfère PAS les refs/remotes
+  # du dépôt source (un bail sans valeur attendue ne trouve rien à
+  # comparer — « stale info ») ; la sha attendue vient du dépôt de
+  # travail, et si le distant a bougé depuis, la publication s'arrête.
+  ATTENDU=$(git -C "$RACINE" rev-parse --verify -q refs/remotes/origin/maven || true)
+  if [ -n "$ATTENDU" ]; then
+    git -C "$TRAVAIL/depot" push --force-with-lease="maven:$ATTENDU" origin HEAD:maven
+  else
+    git -C "$TRAVAIL/depot" push origin HEAD:maven
+  fi
   echo "✓ https://raw.githubusercontent.com/jjoblab/forge-lsp/maven/ servi à la $VERSION"
 else
   echo "✓ publication assemblée dans $TRAVAIL/depot (non poussée — --sans-pousser)"

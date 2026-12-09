@@ -114,8 +114,11 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.1.2 — le pont in-process Pigma (L15) : LanguageClientAware sur le
+// serveur, l'aller-retour des correctifs (code Either, arguments dans
+// data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.1.1"
+    version = "0.1.2"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
