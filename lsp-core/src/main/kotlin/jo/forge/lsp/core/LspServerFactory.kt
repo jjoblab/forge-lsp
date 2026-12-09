@@ -192,7 +192,10 @@ public object LspServerFactory {
             .setInput(input)
             .setOutput(output)
             .create()
-        built.server.client = launcher.remoteProxy
+        // Le client passe par LE CHEMIN STANDARD (`LanguageClientAware.connect`,
+        // le même que le pont in-process des éditeurs embarqués — Pigma) :
+        // le proxy distant EST un ForgeLspClient, l'enveloppe n'y joue pas.
+        built.server.connect(launcher.remoteProxy)
         val listening = launcher.startListening()
         return ServerHandle(built.server, launcher, listening, socket, built.scheduler, tuyau)
     }

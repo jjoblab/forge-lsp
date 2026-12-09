@@ -3,6 +3,8 @@ package jo.forge.lsp.core
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import org.eclipse.lsp4j.ApplyWorkspaceEditParams
+import org.eclipse.lsp4j.ApplyWorkspaceEditResponse
 import org.eclipse.lsp4j.CallHierarchyIncomingCallsParams
 import org.eclipse.lsp4j.CallHierarchyItem
 import org.eclipse.lsp4j.CallHierarchyOutgoingCallsParams
@@ -16,6 +18,7 @@ import org.eclipse.lsp4j.Command
 import org.eclipse.lsp4j.CompletionItem
 import org.eclipse.lsp4j.CompletionList
 import org.eclipse.lsp4j.CompletionParams
+import org.eclipse.lsp4j.ConfigurationParams
 import org.eclipse.lsp4j.DeclarationParams
 import org.eclipse.lsp4j.DefinitionParams
 import org.eclipse.lsp4j.DidChangeConfigurationParams
@@ -50,6 +53,8 @@ import org.eclipse.lsp4j.LinkedEditingRangeParams
 import org.eclipse.lsp4j.LinkedEditingRanges
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.LocationLink
+import org.eclipse.lsp4j.LogTraceParams
+import org.eclipse.lsp4j.MessageActionItem
 import org.eclipse.lsp4j.MessageParams
 import org.eclipse.lsp4j.MessageType
 import org.eclipse.lsp4j.Moniker
@@ -58,8 +63,11 @@ import org.eclipse.lsp4j.ParameterInformation
 import org.eclipse.lsp4j.PrepareRenameDefaultBehavior
 import org.eclipse.lsp4j.PrepareRenameParams
 import org.eclipse.lsp4j.PrepareRenameResult
+import org.eclipse.lsp4j.ProgressParams
+import org.eclipse.lsp4j.PublishDiagnosticsParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.ReferenceParams
+import org.eclipse.lsp4j.RegistrationParams
 import org.eclipse.lsp4j.RenameFilesParams
 import org.eclipse.lsp4j.RenameParams
 import org.eclipse.lsp4j.SelectionRange
@@ -67,6 +75,9 @@ import org.eclipse.lsp4j.SelectionRangeParams
 import org.eclipse.lsp4j.SemanticTokens
 import org.eclipse.lsp4j.SemanticTokensParams
 import org.eclipse.lsp4j.ServerCapabilities
+import org.eclipse.lsp4j.ShowDocumentParams
+import org.eclipse.lsp4j.ShowDocumentResult
+import org.eclipse.lsp4j.ShowMessageRequestParams
 import org.eclipse.lsp4j.SignatureHelp
 import org.eclipse.lsp4j.SignatureHelpParams
 import org.eclipse.lsp4j.SymbolInformation
@@ -77,8 +88,11 @@ import org.eclipse.lsp4j.TypeHierarchyItem
 import org.eclipse.lsp4j.TypeHierarchyPrepareParams
 import org.eclipse.lsp4j.TypeHierarchySubtypesParams
 import org.eclipse.lsp4j.TypeHierarchySupertypesParams
+import org.eclipse.lsp4j.UnregistrationParams
 import org.eclipse.lsp4j.WillSaveTextDocumentParams
+import org.eclipse.lsp4j.WorkDoneProgressCreateParams
 import org.eclipse.lsp4j.WorkspaceEdit
+import org.eclipse.lsp4j.WorkspaceFolder
 import org.eclipse.lsp4j.WorkspaceFoldersOptions
 import org.eclipse.lsp4j.WorkspaceServerCapabilities
 import org.eclipse.lsp4j.WorkspaceSymbol
@@ -89,6 +103,7 @@ import org.eclipse.lsp4j.jsonrpc.services.JsonNotification
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
 import org.eclipse.lsp4j.jsonrpc.services.JsonSegment
 import org.eclipse.lsp4j.services.LanguageClient
+import org.eclipse.lsp4j.services.LanguageClientAware
 import org.eclipse.lsp4j.services.LanguageServer
 import org.eclipse.lsp4j.services.TextDocumentService
 import org.eclipse.lsp4j.services.WorkspaceService
@@ -164,7 +179,8 @@ public open class ForgeLspServer(
     private val scheduler: Scheduler,
     private val engines: EngineRegistry,
     public val options: ServerOptions,
-) : LanguageServer, TextDocumentService, WorkspaceService, ForgeLspRequests {
+) : LanguageServer, TextDocumentService, WorkspaceService, ForgeLspRequests,
+    LanguageClientAware {
 
     /** Le client branché par le lanceur (ForgeLspClient : notification changed). */
     public var client: ForgeLspClient?
@@ -178,6 +194,93 @@ public open class ForgeLspServer(
         }
 
     private var clientInterne: ForgeLspClient? = null
+
+    /**
+     * LE CHEMIN STANDARD du client (lsp4j, `LanguageClientAware`) — le
+     * pont in-process des éditeurs embarqués l'appelle APRÈS le lancement
+     * du serveur (le `beside()` de Pigma ne branche le client QUE si le
+     * serveur expose cette interface ; lsp4j lui-même ne le câble JAMAIS
+     * à la place du lanceur). Sans lui, un hôte in-process ne recevrait
+     * NI diagnostics publiés, NI messages, NI `workspace/applyEdit` : les
+     * popups d'import nourries par les diagnostics du serveur seraient
+     * vides, la gouttière muette.
+     *
+     * Un client `ForgeLspClient` passe DIRECT (le canal forgeLsp/changed
+     * vit) ; un client standard est ENVELOPPÉ : tout le protocole y va,
+     * seule la notification `forgeLsp/workspace/changed` ne peut pas —
+     * l'interface standard ne la connaît pas (dégradation honnête,
+     * documentée dans `docs/editeurs/pigma.md`).
+     */
+    override fun connect(client: LanguageClient) {
+        this.client = client as? ForgeLspClient ?: ClientSansChanged(client)
+    }
+
+    /**
+     * L'enveloppe d'un client STANDARD en `ForgeLspClient` : chaque
+     * requête et notification du protocole part au client enveloppé —
+     * sauf `forgeLsp/workspace/changed`, propre au canal forge, qui ne
+     * peut pas voyager sur une interface qui ne la déclare pas.
+     */
+    private class ClientSansChanged(private val delegate: LanguageClient) : ForgeLspClient {
+
+        override fun telemetryEvent(object_: Any?): Unit = delegate.telemetryEvent(object_)
+
+        override fun publishDiagnostics(diagnostics: PublishDiagnosticsParams): Unit =
+            delegate.publishDiagnostics(diagnostics)
+
+        override fun showMessage(messageParams: MessageParams): Unit =
+            delegate.showMessage(messageParams)
+
+        override fun showMessageRequest(requestParams: ShowMessageRequestParams):
+            CompletableFuture<MessageActionItem> = delegate.showMessageRequest(requestParams)
+
+        override fun logMessage(messageParams: MessageParams): Unit =
+            delegate.logMessage(messageParams)
+
+        override fun applyEdit(params: ApplyWorkspaceEditParams):
+            CompletableFuture<ApplyWorkspaceEditResponse> = delegate.applyEdit(params)
+
+        override fun registerCapability(params: RegistrationParams): CompletableFuture<Void> =
+            delegate.registerCapability(params)
+
+        override fun unregisterCapability(params: UnregistrationParams): CompletableFuture<Void> =
+            delegate.unregisterCapability(params)
+
+        override fun showDocument(params: ShowDocumentParams):
+            CompletableFuture<ShowDocumentResult> = delegate.showDocument(params)
+
+        override fun workspaceFolders(): CompletableFuture<List<WorkspaceFolder>> =
+            delegate.workspaceFolders()
+
+        override fun configuration(configurationParams: ConfigurationParams) =
+            delegate.configuration(configurationParams)
+
+        override fun createProgress(params: WorkDoneProgressCreateParams): CompletableFuture<Void> =
+            delegate.createProgress(params)
+
+        override fun notifyProgress(params: ProgressParams): Unit =
+            delegate.notifyProgress(params)
+
+        override fun logTrace(params: LogTraceParams): Unit = delegate.logTrace(params)
+
+        override fun refreshSemanticTokens(): CompletableFuture<Void> =
+            delegate.refreshSemanticTokens()
+
+        override fun refreshCodeLenses(): CompletableFuture<Void> =
+            delegate.refreshCodeLenses()
+
+        override fun refreshInlayHints(): CompletableFuture<Void> =
+            delegate.refreshInlayHints()
+
+        override fun refreshInlineValues(): CompletableFuture<Void> =
+            delegate.refreshInlineValues()
+
+        override fun refreshDiagnostics(): CompletableFuture<Void> =
+            delegate.refreshDiagnostics()
+
+        /** Le canal forge ne vit pas sur une interface standard : silence. */
+        override fun workspaceChanged(params: WorkspaceChangedParams): Unit = Unit
+    }
 
     /** Le magasin des documents ouverts (incrémental UTF-16, repli disque). */
     public val documents: DocumentStore = DocumentStore()

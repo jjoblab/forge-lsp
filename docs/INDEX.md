@@ -27,7 +27,7 @@
 
 - `architecture.md` (L4+) — le détail des flux internes.
 - `moteurs/java.md` (L4+, ADR 0007 en attendant) — kotlin/xml couverts par les ADR 0008/0009.
-- ~~`editeurs/*.md` (L8)~~ LIVRÉS : [`editeurs/vscode.md`](editeurs/vscode.md), [`editeurs/neovim.md`](editeurs/neovim.md), [`editeurs/helix.md`](editeurs/helix.md), [`editeurs/emacs.md`](editeurs/emacs.md), [`editeurs/codeide.md`](editeurs/codeide.md).
+- ~~`editeurs/*.md` (L8)~~ LIVRÉS : [`editeurs/vscode.md`](editeurs/vscode.md), [`editeurs/neovim.md`](editeurs/neovim.md), [`editeurs/helix.md`](editeurs/helix.md), [`editeurs/emacs.md`](editeurs/emacs.md), [`editeurs/codeide.md`](editeurs/codeide.md), [`editeurs/pigma.md`](editeurs/pigma.md) (L15 — le pont in-process et l'aller-retour des correctifs).
 - ~~`performances.md` (L4+)~~ LIVRÉ (L11) : [`performances.md`](performances.md) — les mesures de référence.
 - ~~`migration-depuis-code-lsp.md` (L11)~~ LIVRÉ : [`migration-depuis-code-lsp.md`](migration-depuis-code-lsp.md).
 - `moteurs/kotlin-k2.md` : couvert par l'ADR 0011 (le décorateur, l'oracle, le budget).
