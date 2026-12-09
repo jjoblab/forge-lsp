@@ -119,8 +119,19 @@ public class EngineKotlin public constructor() : LanguageEngine {
     // Le modèle → le classpath du moteur Kotlin
     // ------------------------------------------------------------------ //
 
-    /** Traduit le modèle complet en classpath Kotlin (entrées + racines + index). */
-    private fun classpathDuModele(modele: jo.forge.lsp.model.WorkspaceModel): ClasspathKotlin {
+    /**
+     * Traduit le modèle complet en classpath Kotlin (entrées + racines + index).
+     *
+     * Les FAITS ANDROID du module (miroir de `EngineJava.jarsDuModule`) :
+     * le `platformJar` (android.jar : LA plateforme d'un module Android) et
+     * le `rClassJar` (le R.jar du build) voyagent en FAITS du module — pas
+     * en dépendances de compilation. Le moteur Kotlin ne les lisait JAMAIS
+     * (le correctif du rapport appareil du 2026-12-09 : le modèle ÉMIS
+     * chantier 8 porte la plateforme en fait android, la complétion
+     * d'import « android. » rendait une liste VIDE honnête — le moteur
+     * Java, lui, les consommait depuis toujours).
+     */
+    internal fun classpathDuModele(modele: jo.forge.lsp.model.WorkspaceModel): ClasspathKotlin {
         val entrees = mutableListOf<EntryClasspathKotlin>()
         val racines = mutableListOf<String>()
 
@@ -130,6 +141,23 @@ public class EngineKotlin public constructor() : LanguageEngine {
             // la fiche 035 ; les classes synthétiques y lisent `res/`).
             val dossier = Path.of(module.dir).toAbsolutePath().normalize()
             if (Files.isDirectory(dossier)) racines += dossier.toString()
+
+            // LES FAITS ANDROID D'ABORD (la plateforme en tête du classpath —
+            // le régime pré-plateforme éprouvé : android.jar avant les
+            // bibliothèques, la résolution des références le voit en premier).
+            val android = module.android
+            if (android != null) {
+                for (fait in listOfNotNull(android.platformJar, android.rClassJar)) {
+                    val jar = Path.of(fait)
+                    if (Files.isRegularFile(jar)) {
+                        entrees += EntryClasspathKotlin(
+                            kind = KindEntryKotlin.JAR,
+                            path = jar.toString(),
+                            fingerprint = empreinteDe(jar),
+                        )
+                    }
+                }
+            }
 
             module.dependencies?.compile?.forEach { entree ->
                 when (entree.kind) {
