@@ -115,7 +115,7 @@ val paquetsInterdits = listOf(
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
 allprojects {
-    version = "0.1.0"
+    version = "0.1.1"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
