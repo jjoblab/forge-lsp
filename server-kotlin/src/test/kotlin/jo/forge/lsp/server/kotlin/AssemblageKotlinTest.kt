@@ -292,4 +292,53 @@ class AssemblageKotlinTest {
             "le membre de la classe d'un AUTRE fichier du module se propose : $labels",
         )
     }
+
+    // ------------------------------------------------------------------ //
+    // Lot L15 — le pont des éditeurs embarqués : le goto par le protocole
+    // (le chemin exact de l'aller-à de Pigma)
+    // ------------------------------------------------------------------ //
+
+    /**
+     * Le GOTO traverse le protocole : la définition du type d'un AUTRE
+     * fichier du module (le scan nourri par le modèle) mène au FICHIER
+     * QUI DÉCLARE — le chemin exact de `setCodeNavigator` / l'ampoule
+     * « Aller à la définition » de Pigma.
+     */
+    @Test
+    fun `le goto traverse le protocole - la definition mene au fichier qui declare`() {
+        val fixture = FixtureProjet()
+        val harnais = assembler(fixture.modele())
+        val source = (
+            "package demo\n" +
+                "\n" +
+                "fun demo(b: Boite): Int {\n" +
+                "    return b.contenu\n" +
+                "}\n"
+            )
+        val uri = fixture.consommateur.toUri().toString()
+        Files.writeString(fixture.consommateur, source)
+        ouvrir(uri, source)
+        // L'ancre : le « Boite » du paramètre (ligne 2, colonne 11).
+        val ancre = source.indexOf("Boite")
+        val ligne = source.substring(0, ancre).count { it == '\n' }
+        val colonne = ancre - source.lastIndexOf('\n', ancre - 1) - 1
+        // Le scan inter-fichiers est ASYNCHRONE (fil dédié) : poll honnête
+        // jusqu'à ce que la définition réponde.
+        val echeance = System.currentTimeMillis() + 60_000
+        var cible: org.eclipse.lsp4j.Location? = null
+        while (System.currentTimeMillis() < echeance) {
+            val reponse = harnais.proxy.textDocumentService.definition(
+                org.eclipse.lsp4j.DefinitionParams(TextDocumentIdentifier(uri), Position(ligne, colonne))
+            ).get(15, TimeUnit.SECONDS)
+            cible = reponse?.left?.firstOrNull()
+            if (cible != null) break
+            Thread.sleep(200)
+        }
+        assertNotNull(cible, "la définition répond par le protocole")
+        assertEquals(
+            fixture.module.resolve("src/main/kotlin/Boite.kt").toUri().toString(),
+            cible.uri,
+            "le goto mène au FICHIER qui déclare (Boite.kt)",
+        )
+    }
 }
