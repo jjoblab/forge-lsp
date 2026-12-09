@@ -1769,8 +1769,12 @@ public class ServiceDocumentsJava(
             // service N6 consomme les diagnostics moteur). P5 : la liste
             // peut être ABSENTE du fil (un client qui omet diagnostics —
             // lsp4j la rend null) — vide honnête, jamais de NPE.
+            // Lot L15 : le document COURANT sert l'aller-retour (le texte
+            // sous le protocole d'époque convertit les plages du contexte —
+            // le `source` d'un diagnostic LSP est un nom d'origine, pas une
+            // URI de document).
             val diagnosticsEngine = (params.context.diagnostics ?: emptyList()).mapNotNull { diagnostic ->
-                diagnosticToEngine(diagnostic)
+                diagnosticToEngine(diagnostic, path, text)
             }
             // V-F1 : les actions vivent sous le protocole d'époque du document
             // (rejeu au swap, jamais de correcteurs périmés).
@@ -1878,25 +1882,66 @@ public class ServiceDocumentsJava(
     private fun matchesKind(kind: String, only: List<String>): Boolean =
         only.any { value -> kind == value || kind.startsWith("$value.") }
 
-    /** Le diagnostic moteur d'un diagnostic LSP (aller-retour codeAction). */
-    private fun diagnosticToEngine(diagnostic: Diagnostic): jo.forge.lsp.engine.java.diagnostics.Diagnostic? {
+    /** Le diagnostic moteur d'un diagnostic LSP (aller-retour codeAction).
+     *
+     * Lot L15 : le document COURANT (texte sous le protocole d'époque)
+     * convertit les plages — le `source` d'un diagnostic LSP est un nom
+     * d'origine ("ecj"), jamais une URI de document. */
+    private fun diagnosticToEngine(
+        diagnostic: Diagnostic,
+        path: String,
+        text: String,
+    ): jo.forge.lsp.engine.java.diagnostics.Diagnostic? {
         val severity = when (diagnostic.severity) {
             org.eclipse.lsp4j.DiagnosticSeverity.Error -> jo.forge.lsp.engine.java.diagnostics.Severity.ERROR
             org.eclipse.lsp4j.DiagnosticSeverity.Warning -> jo.forge.lsp.engine.java.diagnostics.Severity.WARNING
             else -> jo.forge.lsp.engine.java.diagnostics.Severity.INFO
         }
-        val document = documentOf(diagnostic.source ?: "")?.second ?: ""
-        val map = LspConverter.map(document)
-        val code = (diagnostic.code as? String)?.removePrefix(LspConverter.PREFIX_CODE_ECJ)
+        val map = LspConverter.map(text)
+        // Le code LSP vit dans un Either (chaîne côté serveur, entier
+        // possible côté client) : les DEUX formes se lisent — lot L15,
+        // avant lui `(code as? String)` ne lisait QUE la chaîne nue,
+        // jamais l'Either du fil : le code moteur se PERDAIT à l'aller-
+        // retour, aucun quickfix ne pouvait naître du contexte LSP.
+        val codeBrut = diagnostic.code?.let { code ->
+            if (code.isLeft) code.left else code.right?.toString()
+        }
+        val code = (codeBrut as? String)?.removePrefix(LspConverter.PREFIX_CODE_ECJ)
+            ?: codeBrut?.removePrefix(LspConverter.PREFIX_CODE_ECJ)
         // La plage LSP → offsets absolus.
         val start = map.offset(diagnostic.range.start)
         val end = map.offset(diagnostic.range.end)
+        // Lot L15 : les ARGUMENTS STRUCTURÉS du diagnostic reviennent du
+        // `data` (posés à l'émission, cf. LspConverter.diagnostic) — le
+        // client rend le diagnostic D'ORIGINE en contexte. Le GSON du fil
+        // rend un JsonObject ; l'in-process direct garde la Map. Le
+        // correctif d'import d'un UndefinedType y retrouve son NOM SIMPLE.
         return jo.forge.lsp.engine.java.diagnostics.Diagnostic(
             severity = severity,
             message = diagnostic.message,
             range = jo.forge.lsp.engine.java.diagnostics.TextRange(start, end),
             code = code,
+            arguments = argumentsOfContext(diagnostic.data),
         )
+    }
+
+    /**
+     * Les arguments structurés portés par le `data` du diagnostic LSP.
+     *
+     * @param data le `data` du protocole (JsonObject après le fil GSON,
+     *   Map en in-process, autre forme : vide honnête)
+     * @return les arguments (vide : le client n'en a pas rendu)
+     */
+    private fun argumentsOfContext(data: Any?): List<String> {
+        return when (data) {
+            is com.google.gson.JsonObject -> data.getAsJsonArray("arguments")
+                ?.mapNotNull { element ->
+                    (element as? com.google.gson.JsonPrimitive)?.takeIf { it.isString }?.asString
+                }.orEmpty()
+            is Map<*, *> -> (data["arguments"] as? List<*>)
+                ?.mapNotNull { it as? String }.orEmpty()
+            else -> emptyList()
+        }
     }
 
     override fun codeLens(params: CodeLensParams): CompletableFuture<List<CodeLens>> {
