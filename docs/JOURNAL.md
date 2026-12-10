@@ -710,3 +710,16 @@ canal.
 **La publication 0.1.3** (2026-12-10) : les neuf bibliothèques de
 l'hôte repartent sur la branche `maven` avec le colis manquant et la
 progression.
+
+**La publication 0.1.4** (2026-12-11) : LA GARDE DU REGISTRE VIDE — le
+rapport du terrain de l'hôte disait « l'éditeur n'affiche aucun signe
+qu'il reçoit les émissions des serveurs » : l'hôte montait ses serveurs
+avec `engineFactories` SEULES, or `LspServerFactory.build` ne crée les
+slots de son registre QUE depuis la liste `engines` (les fabriques ne
+servent qu'à la reprise après crash) — le serveur naissait VIVANT mais
+VIDE (la poignée de main répondait, didOpen n'allait nulle part, toute
+requête rendait null). La fabrique instancie désormais ELLE-MÊME les
+moteurs des fabriques quand la liste est vide : le piège ne se
+referme plus, pour AUCUN hôte. `checkArchitecture` vert, les tests de
+lsp-core et server-common verts ; les neuf bibliothèques repartent sur
+la branche `maven`.

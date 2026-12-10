@@ -114,6 +114,13 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.1.4 — la garde du registre vide (rapport du terrain du
+// 2026-12-11) : LspServerFactory instancie ELLE-MÊME les moteurs
+// des fabriques quand la liste `engines` est vide — un hôte qui ne
+// passait que `engineFactories` montait un serveur VIVANT mais VIDE
+// (poignée de main répondue, didOpen sans moteur, toute requête
+// null : « l'éditeur n'affiche aucun signe qu'il reçoit les
+// émissions des serveurs »).
 // 0.1.3 — le colis manquant et la progression (L16) : le kind
 // quickfix.dependency (Java : ModCommande.Dependance au data « fqcn » ;
 // Kotlin : le plan DEPENDENCY de l'import introuvable), la passe
@@ -123,7 +130,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.1.3"
+    version = "0.1.4"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
