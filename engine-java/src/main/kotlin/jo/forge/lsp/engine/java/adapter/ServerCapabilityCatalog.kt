@@ -305,6 +305,10 @@ public object ServerCapabilityCatalog {
         val optionsActions = CodeActionOptions()
         optionsActions.codeActionKinds = listOf(
             CodeActionKind.QuickFix,
+            // LE COLIS MANQUANT (lot L16) : l'import introuvable propose
+            // l'ARTEFACT manquant — le genre propre du correcteur de
+            // dépendance, l'hôte l'exécute (le moteur reste lecture seule)
+            "quickfix.dependency",
             CodeActionKind.Source,
             CodeActionKind.SourceOrganizeImports,
             "source.generate",

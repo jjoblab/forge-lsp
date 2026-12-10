@@ -69,7 +69,9 @@ public class EngineKotlin public constructor() : LanguageEngine {
             adaptateur.installer()
             // LIVE-REPUBLISH (miroir Java/XML) : une passe d'indexation
             // ABOUTIE republie les documents ouverts — le modèle peut
-            // remplacer l'état APRÈS des didOpen.
+            // remplacer l'état APRÈS des didOpen ; la PROGRESSION (lot
+            // L16) y vit AUSSI : chaque événement se signale au client
+            // ($/progress — silencieux sans capacité annoncée).
             if (engine is KotlinLanguageEngineCore) {
                 poigneeIndexation = engine.recordObserverIndexation { evenement ->
                     if (evenement.phase == PhaseIndexationKotlin.PRET ||
@@ -77,6 +79,7 @@ public class EngineKotlin public constructor() : LanguageEngine {
                     ) {
                         adaptateur.republierDocumentsOuverts()
                     }
+                    adaptateur.signalerProgressionIndexation(evenement)
                 }
             }
             installe = true
@@ -84,9 +87,11 @@ public class EngineKotlin public constructor() : LanguageEngine {
     }
 
     override fun onClientCapabilities(capabilities: ClientCapabilities) {
-        // Le moteur Kotlin étage 1 ne négocie rien à ce jour (honnêteté) —
-        // la traversée lsp-core est acceptée, réservée aux négociations
-        // futures (forme du WorkspaceEdit, resolveSupport…).
+        // Lot L16 : la PROGRESSION se négocie enfin — la capacité client
+        // `window.workDoneProgress` ou la voie au `$/progress` de la passe
+        // d'indexation (sans elle, silence honnête : le client n'a rien
+        // demandé). Le reste de la négociation demeure réservé.
+        adaptateur.capaciteProgression = capabilities.window?.workDoneProgress ?: false
     }
 
     override fun contributeCapabilities(): ServerCapabilities =

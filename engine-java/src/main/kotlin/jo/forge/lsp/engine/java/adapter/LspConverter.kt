@@ -429,6 +429,16 @@ public object LspConverter {
             data.addProperty("uri", uri)
             lsp.data = data
         }
+        // LE COLIS MANQUANT (lot L16) : la dépendance voyage au `data`
+        // (la clef « fqcn ») — l'éditeur Pigma la route à son hôte (le
+        // genre `quickfix.dependency` y a son écouteur propre), le
+        // `codeAction/resolve` la rend TELLE QUELLE (aucune clef
+        // différée : la réponse passe droite)
+        (action.commande as? ModCommande.Dependance)?.let { dependance ->
+            val data = com.google.gson.JsonObject()
+            data.addProperty("fqcn", dependance.fqcn)
+            lsp.data = data
+        }
         return lsp
     }
 }

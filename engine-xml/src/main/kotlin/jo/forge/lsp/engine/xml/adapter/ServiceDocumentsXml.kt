@@ -22,6 +22,7 @@ import jo.forge.lsp.engine.xml.api.LocationXml
 import jo.forge.lsp.engine.xml.api.KindCompletionXml
 import jo.forge.lsp.engine.xml.api.KindHighlightingXml
 import jo.forge.lsp.engine.xml.api.KindSymbolXml
+import jo.forge.lsp.engine.xml.api.PhaseIndexationXml
 import jo.forge.lsp.engine.xml.api.XmlLanguageEngine
 import jo.forge.lsp.engine.xml.api.XmlLanguageSession
 import jo.forge.lsp.engine.xml.api.SeverityXml
@@ -139,6 +140,22 @@ public class ServiceDocumentsXml(
         Thread(runnable, "forge-lsp-xml-diagnostics").apply { isDaemon = true }
     }
 
+    /**
+     * La capacité client de PROGRESSION (lot L16) : posée à
+     * l'initialize (window.workDoneProgress) — sans elle, le passage
+     * d'indexation reste silencieux (le client n'a rien demandé).
+     */
+    @Volatile
+    internal var capaciteProgression: Boolean = false
+
+    /** Le jeton du travail d'indexation en cours (null : aucun). */
+    @Volatile
+    private var jetonProgression: String? = null
+
+    /** Le dernier pourcentage signalé (le throttle naturel des comptes rendus). */
+    @Volatile
+    private var dernierPourcentage: Int = -1
+
     /** Les publications en attente (une par URI, remplacée à chaque frappe). */
     private val pendingPublications = ConcurrentHashMap<String, ScheduledFuture<*>>()
 
@@ -186,6 +203,83 @@ public class ServiceDocumentsXml(
     public fun republierDocumentsOuverts() {
         if (!installe) return
         documents.keys.forEach(::scheduleDiagnostics)
+    }
+
+    /**
+     * SIGNALE UNE PHASE D'INDEXATION au client (`$/progress` — lot L16,
+     * miroir du préchauffage Java et de la passe Kotlin) : la naissance
+     * à la première CONSTRUCTION, un compte rendu par CHANGEMENT de
+     * pourcentage, la fin à PRET/PARTIAL. SILENCIEUX sans capacité et
+     * sous runCatching : la progression est un GAIN, jamais un devoir.
+     *
+     * @param evenement l'événement du passage d'indexation du moteur.
+     */
+    internal fun signalerProgressionIndexation(evenement: jo.forge.lsp.engine.xml.api.EventIndexationXml) {
+        if (!capaciteProgression) return
+        val clientLSP = client ?: return
+        try {
+            when (evenement.phase) {
+                PhaseIndexationXml.CONSTRUCTION -> {
+                    if (jetonProgression == null) {
+                        val token = "forge-lsp-xml-indexation-${System.nanoTime()}"
+                        runCatching {
+                            clientLSP.createProgress(
+                                org.eclipse.lsp4j.WorkDoneProgressCreateParams(
+                                    org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(token),
+                                ),
+                            ).get(2, java.util.concurrent.TimeUnit.SECONDS)
+                        }.onFailure { return }
+                        jetonProgression = token
+                        dernierPourcentage = -1
+                        val naissance = org.eclipse.lsp4j.WorkDoneProgressBegin()
+                        naissance.title = "Indexation XML"
+                        naissance.cancellable = false
+                        clientLSP.notifyProgress(
+                            org.eclipse.lsp4j.ProgressParams(
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(token),
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(naissance),
+                            ),
+                        )
+                    }
+                    val total = evenement.total
+                    if (total > 0) {
+                        val pourcentage = evenement.faits * 100 / total
+                        if (pourcentage != dernierPourcentage) {
+                            dernierPourcentage = pourcentage
+                            val compteRendu = org.eclipse.lsp4j.WorkDoneProgressReport()
+                            compteRendu.percentage = pourcentage
+                            compteRendu.message = "Ressources ${evenement.faits}/$total"
+                            clientLSP.notifyProgress(
+                                org.eclipse.lsp4j.ProgressParams(
+                                    org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(jetonProgression),
+                                    org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(compteRendu),
+                                ),
+                            )
+                        }
+                    }
+                }
+                PhaseIndexationXml.PRET, PhaseIndexationXml.PARTIAL -> {
+                    jetonProgression?.let { token ->
+                        clientLSP.notifyProgress(
+                            org.eclipse.lsp4j.ProgressParams(
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(token),
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(
+                                    org.eclipse.lsp4j.WorkDoneProgressEnd(),
+                                ),
+                            ),
+                        )
+                    }
+                    jetonProgression = null
+                    dernierPourcentage = -1
+                }
+                PhaseIndexationXml.INITIAL, PhaseIndexationXml.ERROR -> Unit
+            }
+        } catch (_: Exception) {
+            // la progression est un GAIN, jamais un devoir : le jeton se
+            // range, le passage continue sans elle
+            jetonProgression = null
+            dernierPourcentage = -1
+        }
     }
 
     // ----------------------------------------------------------------- //

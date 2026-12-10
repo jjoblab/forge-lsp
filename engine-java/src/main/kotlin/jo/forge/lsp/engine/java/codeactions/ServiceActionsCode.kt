@@ -58,7 +58,10 @@ public class ServiceActionsCode(
      * @param diagnostics les diagnostics du contexte (seuls ceux dont la
      *   famille est corrigible produisent des actions).
      * @return les actions, chacune porte des édits NON VIDES (fiche 063 :
-     *   « aucune action sans édits ») — liste jamais nulle.
+     *   « aucune action sans édits ») — L'EXCEPTION DU COLIS (lot L16) :
+     *   le correcteur de DÉPENDANCE (`quickfix.dependency`) ne porte
+     *   AUCUN édit, c'est un artefact que le CLIENT ajoute au build —
+     *   liste jamais nulle.
      */
     public fun actions(path: String, source: String, diagnostics: List<Diagnostic>): List<ActionCode> =
         diagnostics.flatMap { actions(path, source, it) }
@@ -102,6 +105,33 @@ public class ServiceActionsCode(
                 // la création de locale typée par le contexte — le banc P5 a
                 // mesuré l'absence d'action sur ce profil.
                 FixerCreationVariable.creationVariable(source, diagnostic)?.let { result.add(it) }
+                // LE COLIS MANQUANT (lot L16) : l'import ÉCRIT qui ne résout
+                // dans AUCUN candidat — c'est l'ARTEFACT qui manque, pas
+                // l'import. Le moteur ne télécharge pas (D5) : l'action
+                // porte le nom qualifié, l'HÔTE ajoute la dépendance au
+                // build, la résout, réindexe — le diagnostic meurt au
+                // re-nourrissage du modèle.
+                val codeNu = diagnostic.code?.removePrefix(FamilleProbleme.PREFIX_ECJ)
+                if (fqns.isEmpty() && codeNu == FamilleProbleme.ID_IMPORT_INTRUVABLE.toString()) {
+                    // l'argument d'un import introuvable porte le FQCN ÉCRIT
+                    // (avec ses points) — l'index se consulte par nom SIMPLE,
+                    // l'égalité EXACTE du FQCN dit l'artefact PRÉSENT (le
+                    // colis ne se propose que pour l'inconnu).
+                    val fqcn = diagnostic.arguments.firstOrNull()?.takeIf { it.contains('.') }
+                    val simple = fqcn?.substringAfterLast('.')
+                    val artefactConnu = fqcn != null && simple != null &&
+                        (engine?.fqnsForSimpleName(simple)?.any { it == fqcn } ?: false)
+                    if (fqcn != null && !artefactConnu) {
+                        result.add(
+                            ActionCode(
+                                "quickfix.dependency",
+                                "Ajouter la dépendance qui fournit « $fqcn »",
+                                ModCommande.Dependance(fqcn),
+                                diagnostic,
+                            ),
+                        )
+                    }
+                }
             }
             FamilleProbleme.UNDEFINED_METHOD -> {
                 FixerCreationMethod.creationMethod(source, diagnostic)?.let { result.add(it) }
