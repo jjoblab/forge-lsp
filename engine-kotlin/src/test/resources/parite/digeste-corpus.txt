@@ -293,7 +293,6 @@
 7b9485b1fd348580884243db8e207e2592ae887db4b9e9747c6a407b2e96e6d8  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/androidproject/ReaderXmlTolerant.kt
 7c24bea1690552631119050e1e5505d43ec4896c612eeced81f2e5ff6fd92b43  engine-kotlin/src/test/resources/fidelite/monde-stdlib.kt
 7c26b6e21d62c91f44e5f83cfc7d85ec01546a49c5419d173bc823396bb4ed0d  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/LatencyComplementCatalogTest.kt
-7c6cbb53cbcfb1b2947500d277a63f3e5a876bd0308e1cb12a9fbdbd2d0d0d5f  lsp-core/src/main/kotlin/jo/forge/lsp/core/LspServerFactory.kt
 7cce7c288858296f2a65fba02f4e5010a1770b02f4fce175e010fffcdace17d2  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/coloring/ColoringSemantic.kt
 7df1bf7623b0d80d1e3e567580b49497122e46ffc4d4605e330d7b8483e4f3cc  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/parse/kt/KtFile.kt
 7e07b30b53f2c4009440f7717e42640eda375eb4bcf0dcda2939d500eba110cb  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/session/CouleursDocumentXmlTest.kt
@@ -587,6 +586,7 @@ ef72abeda6b626a4a6c89dcb3b961296b28a0d2c893c4772d267473c1c335f54  engine-kotlin/
 f04ebc53f8289ad960a408536dbbbc058196cb71d36d793b46ebf6f0bda93ebf  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche026ReproductionExtensionsReceiverNulTest.kt
 f050c4341eb2f728832902522cb35cacf1871f086f2fbb8618c8bdcf7d7ee632  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/resources/IndexResourcesTest.kt
 f059d1bdbe6c563752510222e53ad9325de224647cc8e00f9b0c39dc4c1fea28  provider-static/src/main/kotlin/jo/forge/lsp/provider/static/Conventions.kt
+f06c043bd6672323576ca91d4d89eca0b666094b1ba2eb71358d958992110b1c  lsp-core/src/main/kotlin/jo/forge/lsp/core/LspServerFactory.kt
 f07369da31eb746392a9bbbcde929da7a8d2a26ad9ee36699d52dd9af8d7e7ee  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/resolution/ReferencesXml.kt
 f07fc4bbb0ffe93203d2d844e98c302a1b051ae50c07e98817d3b9340bd93e3b  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/FamillesExtendedTest.kt
 f153d092bcf96f7d22b2ffb1047523f1013a05704c11f84830e125423f8b4189  engine-kotlin/src/main/vendor/org/jetbrains/kotlin/kmp/parser/KDocLinkParser.kt
