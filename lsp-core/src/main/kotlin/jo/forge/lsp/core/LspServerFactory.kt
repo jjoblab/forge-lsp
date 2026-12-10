@@ -53,7 +53,18 @@ public object LspServerFactory {
         val budget = MemoryBudget(options.maxHeapMb, options.lowMemory)
         val journal = Logger("serveur")
         val manager = ModelManager(source, budget, scheduler, journal)
-        val registre = EngineRegistry(engines, engineFactories)
+        // LA GARDE DU REGISTRE VIDE (rapport du terrain du 2026-12-11 :
+        // « l'éditeur n'affiche aucun signe qu'il reçoit les émissions des
+        // serveurs ») : EngineRegistry ne crée ses slots QUE depuis la
+        // liste `engines` — `engineFactories` n'y sert qu'à la REPRISE
+        // après crash. Un hôte qui ne passait QUE les fabriques (le
+        // miroir involontaire de `LanceurServeur`) montait un serveur
+        // VIVANT mais VIDE : la poignée de main répondait, didOpen
+        // n'allait nulle part, toute requête rendait null. La fabrique
+        // instancie donc ELLE-MÊME les moteurs quand la liste est vide
+        // — le silence d'un serveur sans moteur ne se reproduit plus.
+        val moteurs = engines.ifEmpty { engineFactories.values.map { fabrique -> fabrique() } }
+        val registre = EngineRegistry(moteurs, engineFactories)
         val serveur = serverFactory?.invoke(manager, scheduler, registre, options)
             ?: ForgeLspServer(manager, scheduler, registre, options)
         return BuiltServer(serveur, manager, scheduler, budget)
