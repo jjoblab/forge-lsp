@@ -17,6 +17,15 @@ public enum class KindActionKotlin {
     /** Un correctif rapide proposé SUR un diagnostic (quick-fix). */
     FAST,
 
+    /**
+     * LE COLIS MANQUANT (lot L16) : la DÉPENDANCE qui manque — un
+     * import ÉCRIT dont l'artefact n'est pas au classpath. Le plan ne
+     * porte AUCUNE édition : le nom qualifié voyage au `data` du
+     * `CodeAction` (la clef « fqcn »), l'HÔTE ajoute l'artefact au
+     * build, le résout, réindexe (le moteur reste lecture seule — D5).
+     */
+    DEPENDENCY,
+
     /** Une action de source proposée sur le document (organiser, générer). */
     SOURCE,
 
@@ -75,10 +84,16 @@ public class EditFileKotlin(
  * @property titre le titre lisible (`« Importer android.widget.TextView »`) ;
  * @property genre le genre neutre de l'action ;
  * @property editions les éditions PAR FICHIER (une par fichier touché —
- * le plus souvent une seule : le document courant).
+ * le plus souvent une seule : le document courant) ; l'EXCEPTION DU
+ * COLIS (lot L16) : le plan de dépendance n'en porte AUCUNE — le
+ * correctif n'est pas un texte ;
+ * @property data les DONNÉES LIBRES du plan (lot L16) : le nom
+ * qualifié du plan de dépendance (la clef « fqcn ») — vide pour les
+ * plans textuels.
  */
 public class PlanActionKotlin(
     public val title: String,
     public val kind: KindActionKotlin,
     public val edits: List<EditFileKotlin>,
+    public val data: Map<String, String> = emptyMap(),
 )

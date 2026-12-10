@@ -322,6 +322,51 @@ internal class SessionLanguageKotlinDocuments(
     }
 
     /**
+     * LE COLIS MANQUANT (lot L16) : le nom qualifié de la directive
+     * d'import sous le point quand l'ARTEFACT manque au classpath — la
+     * directive est ÉCRITE, c'est le CLASSPATH qui ne connaît pas sa
+     * cible. RE-PROUVÉ à la requête (jamais un plan périmé, D3) :
+     * l'index doit être PRÊT (un index en construction ne prouve pas
+     * l'absence) et ne pas porter le FQCN exact — un index qui le
+     * connaît dit l'import VALIDE (le plan n'existe pas).
+     *
+     * @param uri l'identifiant du document ;
+     * @param deplacement l'offset du caret ;
+     * @return le nom qualifié importé (« retrofit2.Response »), null
+     * quand le point n'est pas dans un import, que l'index n'est pas
+     * prêt ou que la cible est connue.
+     */
+    private fun dependanceManquante(uri: String, move: Int): String? {
+        val document =
+            lock.read {
+                if (closed) return@read null
+                documents[uri]
+            } ?: return null
+        // la directive d'import couvrant le point (l'arbre est immuable :
+        // la lecture hors verrou est le pattern du contrat)
+        val directive = document.tree.imports().firstOrNull {
+            move >= it.node.start && move <= it.node.end
+        } ?: return null
+        if (directive.isJoker()) return null
+        val fqcn = directive.nameQualifie() ?: return null
+        val simple = fqcn.substringAfterLast('.', "")
+        if (simple.isEmpty() || !fqcn.contains('.')) return null
+        // les paquets de la PLATE-FORME ne sont JAMAIS un artefact à
+        // ajouter : java.*, javax.* (le JDK) et kotlin.* (la stdlib —
+        // ses builtin et alias de type sont INVISIBLES de l'index des
+        // jars, le colis s'y ferait un faux positif bruyant)
+        val paquetRacine = fqcn.substringBefore('.', "")
+        if (paquetRacine == "java" || paquetRacine == "javax" || paquetRacine == "kotlin") {
+            return null
+        }
+        val guichet = indexSiPret() ?: return null
+        if (guichet.viewJvm.fqcnPerNameSimple(simple).any { it == fqcn }) {
+            return null
+        }
+        return fqcn
+    }
+
+    /**
      * Rend les FQCN candidats à l'IMPORT pour le nom sous le point (fiche
      * 046 — vague 2b) : les classes des ENTRÉES du classpath portant
      * EXACTEMENT ce nom simple, MOINS celles déjà résolues (import exact de
@@ -1228,6 +1273,7 @@ internal class SessionLanguageKotlinDocuments(
             uri = uri,
             move = move,
             importsCandidates = importsCandidates(uri, move),
+            dependanceManquante = dependanceManquante(uri, move),
             membersManquants = membersManquants(uri, move),
             quickfixes = quickfixesText(uri),
             insertionImport = insertion,

@@ -23,6 +23,9 @@ import jo.forge.lsp.engine.kotlin.parse.kt.RangeText
  *   est NON RÉSOLU et le classpath porte des classes homonymes → un
  *   plan PAR FQCN candidate, l'édition INSÉRANT la directive après la
  *   dernière existante (ou après le package, ou en tête) ;
+ * - **DÉPENDANCE MANQUANTE** (lot L16) : l'import ÉCRIT sous le point
+ *   ne résout dans AUCUN artefact du classpath → le plan SANS édition
+ *   qui dit l'artefact manquant (le `data` porte le nom qualifié) ;
  * - **MEMBRES MANQUANTS** (fiche 020 — P1-C ADR 0229) : le point vit
  *   dans le nom d'une déclaration de type à supertypes abstraits → le
  *   plan d'insertion des stubs ;
@@ -43,6 +46,9 @@ internal object ActionsDeclarees {
      * @param deplacement l'offset du caret ;
      * @param importsCandidats les FQCN candidates du nom sous le point
      * (le moteur les a RE-PROUVÉES — liste vide si le nom résout déjà) ;
+     * @param dependanceManquante le nom qualifié de l'import sous le
+     * point quand l'ARTEFACT manque au classpath (lot L16 — null sinon :
+     * la session a RE-PROUVÉ que l'index ne connaît pas la cible) ;
      * @param membresManquants les correctifs d'implémentation au point ;
      * @param correctifs les correctifs de texte du document (en ordre du
      * document — seuls ceux dont la plage COUVRE le point deviennent des
@@ -50,12 +56,14 @@ internal object ActionsDeclarees {
      * @param insertionImport la plage d'insertion d'une nouvelle
      * directive d'import du document (après la dernière directive, ou
      * après le package, ou en tête — calculée par la session) ;
-     * @return les plans, en ordre stable (imports, membres, correctifs).
+     * @return les plans, en ordre stable (imports, dépendance, membres,
+     * correctifs).
      */
     internal fun compute(
         uri: String,
         move: Int,
         importsCandidates: List<String>,
+        dependanceManquante: String?,
         membersManquants: List<jo.forge.lsp.engine.kotlin.api.QuickfixTextKotlin>,
         quickfixes: List<jo.forge.lsp.engine.kotlin.api.QuickfixTextKotlin>,
         insertionImport: RangeText,
@@ -81,6 +89,21 @@ internal object ActionsDeclarees {
                             ),
                         ),
                     ),
+                ),
+            )
+        }
+
+        // 1bis. LE COLIS MANQUANT (lot L16) — l'import ÉCRIT dont
+        // l'artefact manque au classpath : le plan ne porte AUCUNE
+        // édition, le nom qualifié voyage au `data` — l'HÔTE ajoute la
+        // dépendance au build, la résout, réindexe.
+        if (dependanceManquante != null) {
+            plans.add(
+                PlanActionKotlin(
+                    title = "Ajouter la dépendance qui fournit « $dependanceManquante »",
+                    kind = KindActionKotlin.DEPENDENCY,
+                    edits = emptyList(),
+                    data = mapOf("fqcn" to dependanceManquante),
                 ),
             )
         }

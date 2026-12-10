@@ -659,3 +659,54 @@ courant), la fiche `editeurs/pigma.md`. Le script L13 pousse
 désormais avec `--force-with-lease` (la branche orpheline se recrée à
 chaque publication — le bail garde la garantie, le cas était consigné
 en L13 sans être corrigé).
+
+## Lot L16 — le colis manquant et la progression (2026-12-10)
+
+**Le fil** : le retour du terrain JoIDE sur l'intégration 0.1.2 — deux
+demandes de l'atelier. D'abord « l'indexation des serveurs ne se voit
+NULLE PART » : le préchauffage Java émettait déjà son `$/progress`,
+mais les passes Kotlin et XML se taisaient, et l'éditeur Pigma avait
+RETIRÉ la capacité `window.workDoneProgress` (rien ne s'affiche, rien
+ne se déclare — la version 1.4.0 de l'éditeur la déclare désormais dès
+que l'hôte pose son écouteur). Ensuite « l'import écrit dont l'artefact
+manque devrait proposer de l'AJOUTER » : le moteur ne télécharge pas
+(D5), mais il sait DIRE ce qui manque — il lui fallait un genre et un
+canal.
+
+- **LE COLIS MANQUANT** — le genre `quickfix.dependency` :
+  - Java : `ModCommande.Dependance(fqcn)` rejoint la hiérarchie
+    déclarative (le plan dit l'ARTEFACT, pas un texte) ;
+    `ServiceActionsCode` le propose sur l'IMPORT INTRUVABLE
+    (`ImportNotFound`, les deux formes du code) quand AUCUN candidat
+    ne sort de l'index et que l'égalité EXACTE du FQCN est inconnue —
+    l'argument du problème porte le nom qualifié écrit. Le `data` du
+    `CodeAction` LSP voyage (`{"fqcn": "retrofit2.Response"}`), le
+    `codeAction/resolve` le rend tel quel (aucune clef différée).
+  - Kotlin : le plan `KindActionKotlin.DEPENDENCY` (sans édition, le
+    nom au `data`) naît de la directive d'import sous le caret quand
+    l'index ne connaît pas sa cible — les paquets de la PLATE-FORME
+    (`java.*`, `javax.*`, `kotlin.*` : JDK, stdlib, builtin et alias
+    invisibles de l'index des jars) n'en proposent JAMAIS (faux
+    positifs bruyants, le retour du banc CasDores l'a prouvé).
+  - Le genre s'annonce dans les capacités des deux serveurs ;
+    l'éditeur Pigma 1.4.0 le route à son hôte (l'écouteur du colis),
+    le popup de diagnostic et l'ampoule le portent au glyphe du colis.
+- **LA PROGRESSION des passes Kotlin et XML** (`$/progress`, miroir du
+  préchauffage Java) : `onClientCapabilities` négocie enfin
+  `window.workDoneProgress` (silence honnête sans elle) ; la naissance
+  à la première CONSTRUCTION, un compte rendu par CHANGEMENT de
+  pourcentage (le throttle naturel), la fin à PRET/PARTIAL — tout sous
+  `runCatching` (la progression est un GAIN, jamais un devoir).
+- **Les preuves** : `Lot16ColisManquantTest` (engine-java, 4 — le
+  colis naît, se tait avec candidat, se tait sur un nom nu, lit la
+  forme préfixée) ; `Lot16ColisManquantKotlinTest` (engine-kotlin, 3 —
+  le colis naît dans la directive, se tait pour la classe connue, se
+  tait hors directive) ; `Lot16ProgressionKotlinTest` et
+  `Lot16ProgressionXmlTest` (la naissance, les comptes rendus, le
+  throttle, la fin, le silence sans capacité). Le corpus de parité
+  re-signé (4 fichiers de test nouveaux). `checkArchitecture` vert,
+  `packsArt` vert (les quatre packs 0.1.3).
+
+**La publication 0.1.3** (2026-12-10) : les neuf bibliothèques de
+l'hôte repartent sur la branche `maven` avec le colis manquant et la
+progression.

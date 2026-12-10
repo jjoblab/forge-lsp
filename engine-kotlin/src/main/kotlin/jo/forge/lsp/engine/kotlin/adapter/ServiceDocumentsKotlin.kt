@@ -21,6 +21,8 @@ import jo.forge.lsp.engine.kotlin.api.KindRangePliable
 import jo.forge.lsp.engine.kotlin.api.KindHighlightingKotlin
 import jo.forge.lsp.engine.kotlin.api.KotlinLanguageEngineService
 import jo.forge.lsp.engine.kotlin.api.KotlinLanguageSession
+import jo.forge.lsp.engine.kotlin.api.PhaseIndexationKotlin
+import jo.forge.lsp.engine.kotlin.api.PhaseDetailleeIndexationKotlin
 import org.eclipse.lsp4j.CodeAction
 import org.eclipse.lsp4j.CodeActionKind
 import org.eclipse.lsp4j.CodeActionParams
@@ -145,6 +147,22 @@ public class ServiceDocumentsKotlin(
     /** Le publicateur asynchrone des diagnostics. */
     private var publisher: PublisherDiagnostics? = null
 
+    /**
+     * La capacité client de PROGRESSION (lot L16) : posée à
+     * l'initialize (window.workDoneProgress) — sans elle, le passage
+     * d'indexation reste silencieux (le client n'a rien demandé).
+     */
+    @Volatile
+    internal var capaciteProgression: Boolean = false
+
+    /** Le jeton du travail d'indexation en cours (null : aucun). */
+    @Volatile
+    private var jetonProgression: String? = null
+
+    /** Le dernier pourcentage signalé (le throttle naturel des comptes rendus). */
+    @Volatile
+    private var dernierPourcentage: Int = -1
+
     /** Le fil dédié des rafraîchissements du scan (fichiers surveillés). */
     private val filRafraichissement = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "lspkotlin-rafraichissement").apply { isDaemon = true }
@@ -198,6 +216,92 @@ public class ServiceDocumentsKotlin(
     public fun republierDocumentsOuverts() {
         if (!installe) return
         states.urisOpened.forEach { publisher?.request(it) }
+    }
+
+    /**
+     * SIGNALE UNE PHASE D'INDEXATION au client (`$/progress` — lot L16,
+     * miroir du préchauffage Java) : la naissance du travail à la
+     * première CONSTRUCTION, un compte rendu par CHANGEMENT de
+     * pourcentage (le throttle naturel : au plus cent), la fin à
+     * PRET/PARTIAL — garantie au finally du moteur, la suite des
+     * événements la porte. SILENCIEUX sans capacité (le client n'a pas
+     * annoncé `window.workDoneProgress` : il n'a rien demandé) et sous
+     * runCatching : la progression est un GAIN, jamais un devoir (une
+     * panne ici n'affecte aucune requête).
+     *
+     * @param evenement l'événement du passage d'indexation du moteur.
+     */
+    internal fun signalerProgressionIndexation(evenement: jo.forge.lsp.engine.kotlin.api.EventIndexationKotlin) {
+        if (!capaciteProgression) return
+        val clientLSP = client ?: return
+        try {
+            when (evenement.phase) {
+                PhaseIndexationKotlin.CONSTRUCTION -> {
+                    if (jetonProgression == null) {
+                        val token = "forge-lsp-kotlin-indexation-${System.nanoTime()}"
+                        runCatching {
+                            clientLSP.createProgress(
+                                org.eclipse.lsp4j.WorkDoneProgressCreateParams(
+                                    org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(token),
+                                ),
+                            ).get(2, java.util.concurrent.TimeUnit.SECONDS)
+                        }.onFailure { return }
+                        jetonProgression = token
+                        dernierPourcentage = -1
+                        val naissance = org.eclipse.lsp4j.WorkDoneProgressBegin()
+                        naissance.title = "Indexation Kotlin"
+                        naissance.cancellable = false
+                        clientLSP.notifyProgress(
+                            org.eclipse.lsp4j.ProgressParams(
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(token),
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(naissance),
+                            ),
+                        )
+                    }
+                    val total = evenement.total
+                    if (total > 0) {
+                        val pourcentage = evenement.faits * 100 / total
+                        if (pourcentage != dernierPourcentage) {
+                            dernierPourcentage = pourcentage
+                            val compteRendu = org.eclipse.lsp4j.WorkDoneProgressReport()
+                            compteRendu.percentage = pourcentage
+                            compteRendu.message = when (evenement.phaseDetaillee) {
+                                PhaseDetailleeIndexationKotlin.LIBRARIES ->
+                                    "Bibliothèques ${evenement.faits}/$total"
+                                PhaseDetailleeIndexationKotlin.SOURCES ->
+                                    "Sources ${evenement.faits}/$total"
+                                PhaseDetailleeIndexationKotlin.NONE -> null
+                            }
+                            clientLSP.notifyProgress(
+                                org.eclipse.lsp4j.ProgressParams(
+                                    org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(jetonProgression),
+                                    org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(compteRendu),
+                                ),
+                            )
+                        }
+                    }
+                }
+                PhaseIndexationKotlin.PRET, PhaseIndexationKotlin.PARTIAL -> {
+                    jetonProgression?.let { token ->
+                        clientLSP.notifyProgress(
+                            org.eclipse.lsp4j.ProgressParams(
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(token),
+                                org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(
+                                    org.eclipse.lsp4j.WorkDoneProgressEnd(),
+                                ),
+                            ),
+                        )
+                    }
+                    jetonProgression = null
+                    dernierPourcentage = -1
+                }
+            }
+        } catch (_: Exception) {
+            // la progression est un GAIN, jamais un devoir : le jeton se
+            // range, le passage continue sans elle
+            jetonProgression = null
+            dernierPourcentage = -1
+        }
     }
 
     /** Un futur IMMÉDIATEMENT en erreur typée (rejet synchrone — I2). */
@@ -1226,6 +1330,10 @@ public class ServiceDocumentsKotlin(
             // organisation → source.organizeImports).
             action.kind = when (plan.kind) {
                 KindActionKotlin.FAST -> CodeActionKind.QuickFix
+                // LE COLIS MANQUANT (lot L16) : le genre propre du
+                // correcteur de dépendance — l'éditeur Pigma le route à
+                // son hôte (l'écouteur du colis)
+                KindActionKotlin.DEPENDENCY -> "quickfix.dependency"
                 KindActionKotlin.SOURCE -> CodeActionKind.Source
                 KindActionKotlin.ORGANIZE_IMPORTS -> CodeActionKind.SourceOrganizeImports
                 KindActionKotlin.EXTRACT_VARIABLE -> CodeActionKind.RefactorExtract
@@ -1233,17 +1341,27 @@ public class ServiceDocumentsKotlin(
                 KindActionKotlin.REECRIRE -> CodeActionKind.RefactorRewrite
                 KindActionKotlin.INLINER_VARIABLE -> CodeActionKind.RefactorInline
             }
-            val edit = WorkspaceEdit()
-            val perUri = HashMap<String, MutableList<TextEdit>>()
-            for (file in plan.edits) {
-                val snapshot = states.snapshot(file.uri)
-                val map = snapshot?.let { LspConverter.map(it.text) } ?: continue
-                perUri.getOrPut(file.uri) { mutableListOf() }
-                    .addAll(LspConverter.edits(file.edits, map))
+            // LE COLIS MANQUANT : le plan de dépendance ne porte AUCUNE
+            // édition — le `data` dit l'artefact (la clef « fqcn »),
+            // l'HÔTE ajoute la dépendance au build, la résout, réindexe
+            if (plan.kind == KindActionKotlin.DEPENDENCY) {
+                val data = com.google.gson.JsonObject()
+                plan.data.forEach { (cle, valeur) -> data.addProperty(cle, valeur) }
+                action.data = data
+                Either.forRight<Command, CodeAction>(action)
+            } else {
+                val edit = WorkspaceEdit()
+                val perUri = HashMap<String, MutableList<TextEdit>>()
+                for (file in plan.edits) {
+                    val snapshot = states.snapshot(file.uri)
+                    val map = snapshot?.let { LspConverter.map(it.text) } ?: continue
+                    perUri.getOrPut(file.uri) { mutableListOf() }
+                        .addAll(LspConverter.edits(file.edits, map))
+                }
+                edit.changes = perUri
+                action.edit = edit
+                Either.forRight<Command, CodeAction>(action)
             }
-            edit.changes = perUri
-            action.edit = edit
-            Either.forRight<Command, CodeAction>(action)
         }
         return CompletableFuture.completedFuture(rendered)
     }

@@ -101,6 +101,14 @@ public enum class FamilleProbleme {
         public const val PREFIX_ECJ: String = "ecj:"
 
         /**
+         * L'ID ecj d'un IMPORT INTRUVABLE (lot L16) : la famille dit
+         * UNRESOLVED_REFERENCE, mais ce problème-là signale l'ARTEFACT
+         * manquant — l'import est ÉCRIT, c'est le CLASSPATH qui ne le
+         * connaît pas. Le correcteur de DÉPENDANCE s'y reconnait.
+         */
+        public const val ID_IMPORT_INTRUVABLE: Long = 268435846L
+
+        /**
          * Table ID → famille (étage N6). Les IDs numériques sont les
          * CONSTANTES d'`org.eclipse.jdt.core.compiler.IProblem` du jar ecj
          * 3.40.0, extraites par lecture du format de classe (fichier

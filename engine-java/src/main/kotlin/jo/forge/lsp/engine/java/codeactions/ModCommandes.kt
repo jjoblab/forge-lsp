@@ -57,6 +57,21 @@ public sealed interface ModCommande {
      *   source — p. ex. le début de la déclaration visée).
      */
     public data class Differee(public val key: String, public val arguments: List<String>) : ModCommande
+
+    /**
+     * DÉPENDANCE MANQUANTE (lot L16) : l'import écrit par l'utilisateur
+     * ne résout dans AUCUN artefact du classpath — le correctif n'est pas
+     * un TEXTE, c'est un ARTEFACT à ajouter au build. Le plan reste
+     * déclaratif et le moteur reste LECTURE SEULE (D5 : il ne télécharge
+     * jamais, il n'écrit jamais) : le CLIENT (l'hôte qui tient le build)
+     * ajoute la dépendance, relance la résolution, réindexe — le
+     * diagnostic meurt de lui-même au re-nourrissage du modèle. La
+     * donnée voyage au `data` du `CodeAction` LSP (la clef « fqcn »).
+     *
+     * @property fqcn le nom qualifié de la référence manquante —
+     *   l'import écrit : « retrofit2.Response ».
+     */
+    public data class Dependance(public val fqcn: String) : ModCommande
 }
 
 /**
