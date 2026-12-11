@@ -938,3 +938,59 @@ reporté garde les diagnostics des AUTRES déclarations, la fenêtre
 l'oscillation undo/redo ressert la mémoire, le texte intact ne fait
 rien, le script `.kts` suit) ; la suite du module verte (aucun golden
 déplacé).
+
+## Lot L22 — le chantier G du plan de parité : les diagnostics PAR DÉCLARATION (2026-12-11)
+
+**Le fil** : le plan §5-G — la passe SÉMANTIQUE re-parcourait TOUTES
+les déclarations à CHAQUE requête de diagnostics (le catalogue du
+chantier B avait grandi : chaque frappe payait la passe complète).
+La mémoïsation PAR DÉCLARATION est livrée : une frappe dans UN corps
+ne re-parcourt que CE corps — les autres se REPORTENT avec leurs
+plages ré-ancrées.
+
+- **LA PREUVE DU PLAN** (le compteur de visites) : un document de
+  trois déclarations, une frappe dans le corps de la deuxième —
+  `visits == 1` (la touche seule re-visitée), les autres REPORTÉES
+  avec leurs faits EXACTS, et la passe reportée ÉGALE la passe
+  complète fraîche (preuve d'équivalence par empreintes : code,
+  plage, message).
+- **LA CLÉ DE FORME** : le genre, la structure RELATIVE À L'ANCRE DE
+  CONTENU (le premier jeton propre — PAS le début de plage : le
+  liant de la grammaire COLLE les trivia de tête à la production,
+  un commentaire au-dessus étend la plage SANS changer le contenu),
+  les textes canoniques et les messages d'erreur. Un DÉPLACEMENT
+  (l'édition au-dessus) ne re-visite RIEN : les plages se ré-ancrent
+  aux offsets neufs (preuve par empreintes).
+- **LES TROIS GARDES** (l'honnêteté d'abord) : la SIGNATURE DU
+  DOCUMENT (les noms déclarés, le paquet, la santé des imports — un
+  nom qui naît n'importe où ré-ouvre TOUTE la passe : il peut taire
+  un `kt.unresolved` d'une autre déclaration, la garde de la fiche
+  017), la VERSION DE L'UNIVERS (le classpath, la publication du
+  scan, les documents ouverts/fermés/mutés la font avancer — le
+  RAPPORT au terrain du test de fraîcheur inter-fichiers a corrigé
+  deux fois le rafraîchissement : une publication du scanneur est
+  un monde NEUF, et le rafraîchissement « de soi » d'un memo déjà
+  périmé par un autre événement serait servir des faits d'un
+  univers révolu) et l'IDENTITÉ DU SNAPSHOT du scan (le scanneur
+  publie des instantanés immuables — l'identité seule suffit).
+- **LE MÊME PARI QUE LA RÉFÉRENCE (assumé)** : une édition qui
+  change les MEMBRES d'une déclaration peut nourrir les sélecteurs
+  d'une AUTRE — le memo ne le voit pas tant que les gardes ne
+  bougent pas : la preuve s'y guérit à la prochaine ré-ouverture
+  (version, signature). C'est l'échange du rapport §2.3, le même
+  que la référence.
+- **LA REPRISÉE À L'INTERSECTION DES CHANTIERS** : la mémoïsation
+  s'appuie sur le PARTAGE STRUCTUREL du chantier E (les arbres
+  immuables re-reportés) et prépare les H (chaque nouveau code du
+  catalogue ne paie plus la passe complète). Le filtre `@Suppress`
+  ne lit QUE l'arbre (l'entrée `removedAt` y sert le report sans
+  rebâtir l'univers) ; la passe complète demeure (l'objet pur
+  `DiagnosticsSemantic.compute` — la preuve d'équivalence s'y
+  appuie).
+
+Preuves : ChantierGParDeclarationTest (5 — le compteur de visites
+du plan, le ré-ancrage exact par empreintes, la garde des noms, les
+gardes d'univers à l'ouverture et à la fermeture d'un autre
+document) ; la suite du module VERTE (738 tests — le verrou
+parallèle de la fiche 042 reprisé : le memo se capture UNE fois, la
+fermeture d'un document pendant un consult ne lève plus).

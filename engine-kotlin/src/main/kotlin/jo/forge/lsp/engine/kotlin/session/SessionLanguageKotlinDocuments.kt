@@ -199,6 +199,28 @@ internal class SessionLanguageKotlinDocuments(
      */
     private val scanneur = ScanProjectParesseux(bornFilesScan)
 
+    /**
+     * La VERSION DE L'UNIVERS de la session (chantier G — plan de parité
+     * §5-G) : le classpath, l'état du scan, les documents ouverts et leurs
+     * textes la font avancer. Un memo de diagnostics PAR DÉCLARATION ne
+     * sert que contre la version qu'il a OBSERVÉE — un monde bougé ne se
+     * raconte jamais avec les faits d'avant. La mutation du document
+     * LUI-MÊME avance le monde (les AUTRES le voient) mais RAFRAÎCHIT son
+     * propre memo : ses changements y vivent par les CLÉS de forme de ses
+     * déclarations, pas par la version.
+     */
+    private var versionUnivers: Long = 0L
+
+    /** Les memos de diagnostics par déclaration (un par document ouvert). */
+    private val memosDiagnostics = HashMap<String, DiagnosticsByDeclaration.MemoDocument>()
+
+    /**
+     * La passe sémantique mémoïsée PAR DÉCLARATION (chantier G — §5-G) : son
+     * COMPTEUR DE VISITES sert la preuve du plan (« une frappe dans un
+     * corps ne re-parcourt pas les autres déclarations »).
+     */
+    internal val passeParDeclaration = DiagnosticsByDeclaration()
+
     // ------------------------------------------------------------------
     // Cycle de vie des documents (écritures).
     // ------------------------------------------------------------------
@@ -211,6 +233,8 @@ internal class SessionLanguageKotlinDocuments(
         lock.write {
             if (closed) return@write
             documents[uri] = analyze(uri, text)
+            versionUnivers++
+            memosDiagnostics[uri] = DiagnosticsByDeclaration.MemoDocument()
         }
     }
 
@@ -235,6 +259,19 @@ internal class SessionLanguageKotlinDocuments(
                 } else {
                     reanalyze(uri, current, text)
                 }
+            // Le monde bouge pour les AUTRES documents (les contributions
+            // de CELUI-CI ont changé) ; son PROPRE memo — s'il était
+            // COURANT avant l'édition — la traverse : ses changements y
+            // vivent par les clés de forme de ses déclarations, pas par la
+            // version (un memo déjà PÉRIMÉ par un autre événement du
+            // monde — une publication du scan — le RESTE : le
+            // rafraîchissement aveugle y ferait servir des faits d'un
+            // univers révolu).
+            versionUnivers++
+            val memo = memosDiagnostics.getOrPut(uri) { DiagnosticsByDeclaration.MemoDocument() }
+            if (memo.signature != null && memo.versionUnivers == versionUnivers - 1L) {
+                memo.versionUnivers = versionUnivers
+            }
         }
     }
 
@@ -246,6 +283,8 @@ internal class SessionLanguageKotlinDocuments(
         lock.write {
             if (closed) return@write
             documents.remove(uri)
+            memosDiagnostics.remove(uri)
+            versionUnivers++
         }
     }
 
@@ -287,14 +326,24 @@ internal class SessionLanguageKotlinDocuments(
         // syntaxe, elle survit au régime dégradé (comme les imports).
         val unused = lock.read { DiagnosticsUnused.compute(document) }
         val guichet = indexSiPret()
-        val semantic = DiagnosticsSemantic.compute(
-            document = document,
-            uri = uri,
-            contributionsScan = contributionsAuConsult(uri),
-            stateScan = stateScanAuConsult(),
-            index = guichet?.view,
-            viewJvm = guichet?.viewJvm,
-        )
+        // Chantier G (§5-G) : la passe PAR DÉCLARATION — les
+        // déclarations intactes se REPORTENT (plages ré-ancrées), seules
+        // les TOUCHÉES se re-visiten. Le memo vit SOUS le verrou du
+        // document (les requêtes parallèles y sérialisent).
+        val memo = memosDiagnostics.getOrPut(uri) { DiagnosticsByDeclaration.MemoDocument() }
+        val semantic = synchronized(memo) {
+            passeParDeclaration.compute(
+                document = document,
+                uri = uri,
+                contributionsScan = contributionsAuConsult(uri),
+                stateScan = stateScanAuConsult(),
+                index = guichet?.view,
+                viewJvm = guichet?.viewJvm,
+                memo = memo,
+                versionUnivers = versionUnivers,
+                scanVu = scanneur.snapshotAuConsult(),
+            )
+        }
         // V-G (ADR 0130 G6) : les diagnostics BORNÉS du catalogue de
         // versions (clé `libs.…` inconnue — preuve par parse du disque) —
         // seulement pour un document `.kts` (le catalogue est l'affaire
@@ -891,6 +940,9 @@ internal class SessionLanguageKotlinDocuments(
                 classpathPose = classpath
                 viewLocale = null
                 scanPublished = null
+                // Chantier G : le classpath bouge — l'univers des preuves
+                // bouge avec lui, les memos ne servent plus.
+                versionUnivers++
                 scanneur.definirRoots(classpath.rootsSources)
                 if (engine == null || !engine.feedingPerEngine) true else null
             }
@@ -933,6 +985,11 @@ internal class SessionLanguageKotlinDocuments(
             if (!closed && classpathPose?.rootsSources == roots) {
                 scanPublished = fresh
                 generatedPubliees = generated
+                // Chantier G : le scan publie — l'univers s'enrichit,
+                // les memos ne servent plus (les preuves d'absence y
+                // gagnent des noms : leur silence d'avant était un
+                // mensonge de la passe incomplète).
+                versionUnivers++
             }
         }
     }
