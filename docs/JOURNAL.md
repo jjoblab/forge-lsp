@@ -1381,3 +1381,47 @@ ChantierBQuickfixAttributTest (3 — le correctif supprime nom + valeur +
 blanc sans toucher au voisin, le silence honnête sans classpath, la
 règle hors layout muette) ; `checkArchitecture` vert (16 modules) ; la
 suite du module ET des serveurs VERTE.
+
+## Lot L34 — le chantier C du plan de parité XML : le formatage Android Studio (2026-12-12)
+
+**Le fil** : le plan XML §5-C — le plus grand écart VISIBLE : notre
+formateur ré-IDENTAIT, la référence ré-ORGANISE. [ReorganisationXml]
+naît en TROIS passes d'éditions neutres (décalages du texte original,
+jamais superposées, jamais hors plage — DISJOINTES du blanc de tête
+que la ré-indentation possède) :
+
+- **L'ORDRE CANONIQUE des attributs** (tous genres) : `xmlns:android`
+  > autres xmlns > `android:id` > `android:name` > `name` > `style` >
+  non-préfixés > `layout_width` > `layout_height` > `layout_*` >
+  `width`/`height` > `android:*` > reste — un ÉCHANGE des PAIRES
+  `nom="valeur"` (le texte de la paire voyage ENTIER : le contenu des
+  valeurs n'est JAMAIS retouché), tri STABLE (les ex-æquo gardent
+  l'ordre du document) ;
+- **LE RE-LIGNE** : un attribut par ligne (dès DEUX) en LAYOUT et
+  MANIFEST, la première ligne comprise — la convention visuelle Android
+  Studio ; VALUES en IF_LONG (l'ouvrante > 100 caractères, la
+  convention de largeur d'Android Studio — l'entrée courte reste en
+  ligne) ; les autres genres ne re-lignent pas (l'ordre seul s'applique
+  — interprétation conservatrice, le plan ne détaille que ces trois
+  genres) ;
+- **LES BLOCS du MANIFEST** : une ligne VIDE entre enfants directs de
+  `<manifest>`/`<application>` de genres DIFFÉRENTS (les homonymes
+  restent collés — deux `<activity>` voisines ne se séparent pas).
+
+Les zones INTOUCHABLES tiennent : `xml:space="preserve"` (l'élément
+ou un ancêtre) n'est ni ré-ordonné ni re-ligné (les espaces y sont
+signifiants), un séparateur qui porte du TEXTE ne reçoit jamais
+d'édition (contenu mixte), le refus honnête sur document cassé est
+conservé. Le GENRE entre dans le formateur (la session le déduit de
+l'URI — les trois signatures de [FormatXml.editer] le portent, repli
+AUTRE = ordre seul).
+
+Preuves : ChantierCFormatageStudioTest (11 — le golden LAYOUT complet
+(ordre + un-par-ligne + retrait), le golden MANIFEST (blocs séparés,
+homonymes collés, un-par-ligne), VALUES court en ligne / long
+re-ligné, l'ordre seul en drawable, preserve intouché, le contenu des
+valeurs intact, le refus sur document cassé, L'IDEMPOTENCE (le second
+passage ne produit RIEN — layout, manifest et values), la PLAGE
+sacrée (les éditions dedans, l'élément à cheval épargné)) ;
+`checkArchitecture` vert (16 modules) ; la suite du module ET des
+serveurs VERTE.

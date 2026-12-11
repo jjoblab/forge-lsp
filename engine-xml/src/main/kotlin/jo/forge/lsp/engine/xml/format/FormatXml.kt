@@ -3,10 +3,12 @@ package jo.forge.lsp.engine.xml.format
 import jo.forge.lsp.engine.xml.api.EditXml
 import jo.forge.lsp.engine.xml.parse.DocumentXml
 import jo.forge.lsp.engine.xml.parse.XmlElement
+import jo.forge.lsp.engine.xml.rules.KindDocument
 
 /**
  * FORMATEUR XML borné (S3 — plan de stabilisation LSP §3.3 « formateur
- * XML (restant) ») : RÉ-INDENTATION canonique seule.
+ * XML (restant) ») : RÉ-INDENTATION canonique + RÉ-ORGANISATION Android
+ * Studio (chantier C du plan de parité XML).
  *
  * ## Le choix borné
  * Le DOM ne modélise PAS les commentaires ni les PI (le parseur les
@@ -24,6 +26,14 @@ import jo.forge.lsp.engine.xml.parse.XmlElement
  *  - ligne de TEXTE/commentaire/CDATA : profondeur de contenu — le
  *    nombre d'éléments FERMÉS englobant strictement la position (le
  *    texte d'une entrée `values` vit un niveau SOUS ses balises).
+ *
+ * ## La ré-organisation (chantier C)
+ * [ReorganisationXml] ré-ORGANISE en éditions disjointes du blanc de
+ * tête : l'ordre CANONIQUE des attributs (échange des paires
+ * `nom="valeur"`), un attribut PAR LIGNE (layouts/manifest, IF_LONG
+ * pour values), les BLOCS du manifest (ligne vide entre genres
+ * différents). Le contenu des valeurs, le contenu mixte et
+ * `xml:space="preserve"` restent INTOUCHÉS.
  *
  * Les lignes VIDES gardent leur état (jamais d'édition) ; les lignes
  * déjà justes ne produisent pas d'édition.
@@ -50,10 +60,11 @@ internal fun editer(
         document: DocumentXml,
         text: CharSequence,
         tailleIndentation: Int,
-    ): List<EditXml> = editer(document, text, tailleIndentation, 0, text.length)
+        genre: KindDocument = KindDocument.OTHER,
+    ): List<EditXml> = editer(document, text, tailleIndentation, 0, text.length, genre)
 
     /**
-     * Éditions de ré-indentation BORNÉES à la PLAGE [debutPlage, finPlage)
+     * Éditions de formatage BORNÉES à la PLAGE [debutPlage, finPlage)
      * (lot L3 — `textDocument/rangeFormatting`) : mêmes règles que le
      * document entier (refus sur arbre cassé, contenu jamais touché,
      * idempotence), seules les lignes qui INTERSECTENT la plage sont
@@ -67,6 +78,7 @@ internal fun editer(
         tailleIndentation: Int,
         startRange: Int,
         endRange: Int,
+        genre: KindDocument = KindDocument.OTHER,
     ): List<EditXml> {
         // Refus honnête : arbre incomplet ou réparé — profondeur non
         // prouvable. Plage vide : rien à servir.
@@ -74,8 +86,16 @@ internal fun editer(
         val elements = elementsOf(document)
         if (elements.any { !it.isClosed }) return emptyList()
 
+        // Chantier C : la ré-organisation AVANT la ré-indentation (les
+        // éditions vivent dans le CORPS des lignes — jamais superposées
+        // au blanc de tête que la ré-indentation possède).
+        val edits =
+            mutableListOf<EditXml>()
+        edits.addAll(
+            ReorganisationXml.editer(document, text, genre, tailleIndentation, startRange, endRange),
+        )
+
         val analysis = Analysis(elements)
-        val edits = mutableListOf<EditXml>()
         var startLine = 0
         val length = text.length
         while (startLine < length) {
@@ -92,7 +112,7 @@ internal fun editer(
             }
             startLine = endLine + 1
         }
-        return edits
+        return edits.sortedBy { it.start }
     }
 
     /** Édition du SEUL blanc de tête, si la ligne est décalée. */

@@ -817,7 +817,14 @@ override fun rename(uri: String, offset: Int): List<LocationXml> {
 override fun formatter(uri: String, tailleIndentation: Int): List<EditXml> {
         if (closed) return emptyList()
         val document = documents[uri] ?: return emptyList()
-        return FormatXml.editer(document.document, document.text, tailleIndentation)
+        // Chantier C : le GENRE décide du régime (un attribut par ligne
+        // en layout/manifest, IF_LONG en values, blocs du manifest).
+        return FormatXml.editer(
+            document.document,
+            document.text,
+            tailleIndentation,
+            KindDocument.sinceUri(uri),
+        )
     }
 
     /**
@@ -835,7 +842,14 @@ override fun formatter(uri: String, tailleIndentation: Int): List<EditXml> {
     ): List<EditXml> {
         if (closed) return emptyList()
         val document = documents[uri] ?: return emptyList()
-        return FormatXml.editer(document.document, document.text, tailleIndentation, startRange, endRange)
+        return FormatXml.editer(
+            document.document,
+            document.text,
+            tailleIndentation,
+            startRange,
+            endRange,
+            KindDocument.sinceUri(uri),
+        )
     }
 
     /**
