@@ -242,6 +242,9 @@ internal class SessionLanguageKotlinDocuments(
         // guichet d'index lit l'état publié du moteur — aucune de ces
         // lectures ne mutile le document, le verrou n'a rien à garder.
         val syntaxAndImports = lock.read { DiagnosticsImports.compute(document) }
+        // Chantier B2 (plan de parité) : la famille INUTILISÉ — pure
+        // syntaxe, elle survit au régime dégradé (comme les imports).
+        val unused = lock.read { DiagnosticsUnused.compute(document) }
         val guichet = indexSiPret()
         val semantic = DiagnosticsSemantic.compute(
             document = document,
@@ -262,7 +265,7 @@ internal class SessionLanguageKotlinDocuments(
         } else {
             emptyList()
         }
-        return syntaxAndImports + semantic + catalog
+        return syntaxAndImports + semantic + unused + catalog
     }
 
     /** Le répertoire du document (URI file:) — `null` sinon (document virtuel). */
@@ -908,9 +911,17 @@ internal class SessionLanguageKotlinDocuments(
             if (closed) return@read null
             documents[uri]
         } ?: return emptyList()
+        // Chantier B2 (plan de parité) : la famille INUTILISÉ est par
+        // syntaxe seule — servie AVANT le guichet, elle survit au régime
+        // dégradé (comme les diagnostics d'imports).
+        val unused = lock.read {
+            if (closed) return@read emptyList()
+            QuickfixesText.computeUnused(document)
+        }
         val guichet = indexSiPret()
-        val univers = buildUnivers(document, uri, guichet?.view, guichet?.viewJvm) ?: return emptyList()
-        return lock.read {
+        val univers = buildUnivers(document, uri, guichet?.view, guichet?.viewJvm)
+            ?: return unused
+        return unused + lock.read {
             if (closed) return@read emptyList()
             QuickfixesText.compute(document, uri, univers)
         }

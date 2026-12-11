@@ -140,6 +140,40 @@ public enum class CodeDiagnosticKotlin(public val code: String) {
      * jamais servir. Les mêmes bornes (D3).
      */
     ELVIS_INUTILE("kt.uselessElvis"),
+
+    /**
+     * Variable LOCALE inutilisée (famille inutilisé — plan de parité
+     * Kotlin, chantier B2) : un `val`/`var` LOCAUX (déclarés dans un
+     * bloc) dont le nom n'est JAMAIS référencé dans leur bloc de
+     * déclaration (les références imbriquées — gabarits de chaîne,
+     * lambdas capturantes, sélecteurs — comptent ; les noms `_` et les
+     * déclarations par déstructuration restent muets ; un bloc porteur
+     * d'erreur suspend sa famille — D3).
+     */
+    UNUSED_LOCAL("kt.unusedLocal"),
+
+    /**
+     * Paramètre inutilisé (famille inutilisé — plan de parité Kotlin,
+     * chantier B2) : un paramètre EXPLICITE (fonction nommée ou lambda)
+     * que son corps ne référence jamais — les fonctions à signature
+     * CONTRACTUELLE sont exemptées (`override`, `open`, `abstract`,
+     * `operator`, `external`, `expect`, `actual`, les membres
+     * d'interface), `main` est épargné, les paramètres annotés (cadres de
+     * traitement) et `_` restent muets (D3).
+     */
+    UNUSED_PARAMETER("kt.unusedParameter"),
+
+    /**
+     * Déclaration PRIVÉE inutilisée (famille inutilisé — plan de parité
+     * Kotlin, chantier B2) : une fonction ou propriété `private` de
+     * premier niveau ou de corps de classe dont le nom n'apparaît comme
+     * référence NULLE PART du fichier (un `private` vit au fichier ou à
+     * la classe — le balayage fichier entier est sain) ; `operator`
+     * (conventions d'appel invisibles) et les classes/objets (usages
+     * qualifiés) restent muets ; un fichier porteur d'erreur suspend la
+     * famille (D3).
+     */
+    UNUSED_PRIVATE("kt.unusedPrivate"),
 }
 
 /**

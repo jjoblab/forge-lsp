@@ -9,6 +9,7 @@ package jo.forge.lsp.engine.kotlin.session
 
 import jo.forge.lsp.engine.kotlin.api.QuickfixTextKotlin
 import jo.forge.lsp.engine.kotlin.parse.NodeTree
+import jo.forge.lsp.engine.kotlin.parse.TokenRaw
 import jo.forge.lsp.engine.kotlin.parse.kt.KtFile
 import jo.forge.lsp.engine.kotlin.parse.kt.RangeText
 import jo.forge.lsp.engine.kotlin.resolve.MarcheTypee
@@ -79,6 +80,159 @@ internal object QuickfixesText {
         val linkDocument = MarcheTypee.Link(tree = univers.tree, univers = univers, region = null)
         walk(document.tree.node, univers, linkDocument, document.text, document.tree.node, null, quickfixes)
         return quickfixes
+    }
+
+    /**
+     * Les correctifs de la famille INUTILISÉ (chantier B2 du plan de
+     * parité) — par SYNTAXE SEULE : la famille est servie même au régime
+     * dégradé (sans guichet d'index, comme les imports), chaque candidat
+     * de [DiagnosticsUnused.candidates] reçoit SON édition (un correctif
+     * existe si et seulement si le diagnostic existe : la même liste, les
+     * mêmes gardes — fiche 016).
+     *
+     * - **Local** : la déclaration se retire ENTIÈREMENT (granularité
+     *   ligne — la ligne ne reste pas vide) ; si l'initialiseur PORTE UN
+     *   APPEL (effet de bord possible), il DEMEURE en instruction : la
+     *   déclaration se remplace par son initialiseur seul ; une propriété
+     *   PAR DÉLÉGATION se retire entièrement (l'initialiseur d'un
+     *   délégué n'est pas une instruction).
+     * - **Paramètre** : le nom se renomme `_` (la convention d'intention
+     *   de Kotlin — le paramètre demeure, la signature aussi).
+     * - **Privé** : la déclaration se retire (granularité ligne) ET son
+     *   KDoc ÉVENTUEL part avec elle (un commentaire de documentation
+     *   orphelin n'a pas de raison d'être).
+     */
+    internal fun computeUnused(document: DocumentOpened): List<QuickfixTextKotlin> {
+        val quickfixes = mutableListOf<QuickfixTextKotlin>()
+        for (candidate in DiagnosticsUnused.candidates(document)) {
+            when (candidate) {
+                is DiagnosticsUnused.UnusedCandidate.Local -> {
+                    val name = candidate.nameToken.text
+                    if (initializerSideEffectFree(candidate.declaration)) {
+                        quickfixes.add(
+                            QuickfixTextKotlin(
+                                title = "Retirer la variable « $name »",
+                                range = removalRange(document.text, candidate.declaration, kdoc = null),
+                                text = "",
+                            ),
+                        )
+                    } else {
+                        val initializer = initializerOf(candidate.declaration) ?: continue
+                        quickfixes.add(
+                            QuickfixTextKotlin(
+                                title = "Retirer la variable « $name » (garder son initialiseur)",
+                                range = RangeText(candidate.declaration.start, candidate.declaration.end),
+                                text = document.text.substring(initializer.start, initializer.end),
+                            ),
+                        )
+                    }
+                }
+                is DiagnosticsUnused.UnusedCandidate.Parameter -> {
+                    // Le renommage en `_` n'est proposé que pour les
+                    // paramètres de LAMBDA : un paramètre de fonction
+                    // nommée peut être visé par un argument nommé à
+                    // l'appel (« f(x = 1) ») — le renommer casserait
+                    // l'appel (le diagnostic demeure seul).
+                    if (!candidate.lambda) continue
+                    val name = candidate.nameToken.text
+                    quickfixes.add(
+                        QuickfixTextKotlin(
+                            title = "Renommer le paramètre « $name » en _",
+                            range = RangeText(candidate.nameToken.start, candidate.nameToken.end),
+                            text = "_",
+                        ),
+                    )
+                }
+                is DiagnosticsUnused.UnusedCandidate.Private -> {
+                    val name = candidate.nameToken.text
+                    val kind = if (candidate.isFunction) "fonction" else "propriété"
+                    quickfixes.add(
+                        QuickfixTextKotlin(
+                            title = "Retirer la $kind privée « $name »",
+                            range = removalRange(
+                                document.text,
+                                candidate.declaration,
+                                kdoc = kdocAbove(document, candidate.declaration),
+                            ),
+                            text = "",
+                        ),
+                    )
+                }
+            }
+        }
+        return quickfixes
+    }
+
+    /**
+     * L'INITIALISEUR d'une propriété : le dernier enfant significatif —
+     * NI type écrit, NI liste de modificateurs, NI délégué, NI accesseur
+     * (le miroir de [quickfixesConversion], fiche 016).
+     */
+    private fun initializerOf(declaration: NodeTree): NodeTree? {
+        return declaration.children.lastOrNull {
+            it.kind != KtNodeTypes.TYPE_REFERENCE &&
+                it.kind != KtNodeTypes.MODIFIER_LIST &&
+                it.kind != KtNodeTypes.PROPERTY_DELEGATE &&
+                it.kind != KtNodeTypes.PROPERTY_ACCESSOR
+        }
+    }
+
+    /**
+     * L'initialiseur est-il SANS EFFET DE BORD VISIBLE : aucun APPEL dans
+     * son sous-arbre (un appel peut muter, journaliser, lever — le
+     * retrait d'une lecture pure est sûr, celui d'un appel ne l'est
+     * pas). Une propriété PAR DÉLÉGATION se retire entière (l'initialiseur
+     * d'un délégué n'est pas une instruction autonome).
+     */
+    private fun initializerSideEffectFree(declaration: NodeTree): Boolean {
+        if (declaration.children.any { it.kind == KtNodeTypes.PROPERTY_DELEGATE }) return true
+        val initializer = initializerOf(declaration) ?: return true
+        return !containsKind(initializer, KtNodeTypes.CALL_EXPRESSION)
+    }
+
+    /** Le sous-arbre contient-il une production du genre donné ? */
+    private fun containsKind(node: NodeTree, kind: com.intellij.platform.syntax.SyntaxElementType): Boolean {
+        if (node.kind == kind) return true
+        return node.children.any { containsKind(it, kind) }
+    }
+
+    /**
+     * La plage de RETRAIT d'une déclaration (granularité LIGNE) : la
+     * ligne entière part quand la déclaration y est SEULE (le retour à
+     * la ligne avalé), la déclaration seule sinon ; le KDoc ÉVENTUEL
+     * [kdoc] précède (parti avec elle).
+     */
+    private fun removalRange(text: CharSequence, declaration: NodeTree, kdoc: TokenRaw?): RangeText {
+        var start = declaration.start
+        var end = declaration.end
+        if (kdoc != null) start = kdoc.start
+        var lineStart = start
+        while (lineStart > 0 && text[lineStart - 1] != '\n') lineStart--
+        if (text.subSequence(lineStart, start).all { it.isWhitespace() }) start = lineStart
+        var lineEnd = end
+        while (lineEnd < text.length && text[lineEnd] != '\n') lineEnd++
+        if (text.subSequence(end, lineEnd).all { it.isWhitespace() } && lineEnd < text.length) {
+            end = lineEnd + 1
+        }
+        return RangeText(start, end)
+    }
+
+    /**
+     * Le KDoc QUI PRÉCÈDE directement une déclaration : le dernier
+     * commentaire de documentation (ouverture « slash-star-star ») du
+     * document tel que SEUL du blanc sépare sa fin du début de la
+     * déclaration (un commentaire ordinaire, une autre déclaration entre
+     * les deux le détache — il ne part pas).
+     */
+    private fun kdocAbove(document: DocumentOpened, declaration: NodeTree): TokenRaw? {
+        var found: TokenRaw? = null
+        for (comment in document.tree.node.comments) {
+            if (!comment.text.startsWith("/**")) continue
+            if (comment.end > declaration.start) continue
+            if (!document.text.subSequence(comment.end, declaration.start).all { it.isWhitespace() }) continue
+            if (found == null || comment.end > found!!.end) found = comment
+        }
+        return found
     }
 
     /**
