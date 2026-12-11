@@ -94,6 +94,10 @@ public class ServiceActionsCode(
             }
             FamilleProbleme.TYPE_MISMATCH -> {
                 FixersText.insertionCast(source, diagnostic)?.let { result.add(it) }
+                // CHANTIER G (plan de parité Java — §5-G) : le remplacement
+                // du type DÉCLARÉ par le type de l'expression — jamais sur
+                // `var` (le type déduit).
+                FixersText.changementTypeVariable(source, diagnostic)?.let { result.add(it) }
             }
             // CHANTIER F (plan de parité Java — §5-F2/F3) : les correctifs
             // du lint NewApi sur l'ARGUMENT STRUCTURÉ (le chiffre N vit de

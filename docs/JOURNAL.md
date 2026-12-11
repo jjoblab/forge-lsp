@@ -1534,3 +1534,31 @@ manifeste ; l'argument structuré « 17 » du NewApi ; le correctif
 @RequiresApi(17) avec son édition d'annotation ; l'enveloppe
 if (SDK_INT >= 17) PORTANT l'instruction originale) ; la suite du
 module ET du serveur VERTES ; `checkArchitecture` vert (16 modules).
+
+## Lot L38 — le chantier G du plan de parité Java : le correctif « changer le type de la variable » (2026-12-12)
+
+**Le fil** : le chantier G (§5-G) — TYPE_MISMATCH ne proposait que le
+cast ; la référence propose AUSSI le remplacement du type DÉCLARÉ par
+le type de l'expression. La famille `quickfix.changeType` naît :
+
+- **LE TYPE DE L'EXPRESSION** : l'argument 0 du diagnostic ecj (« cannot
+  convert from {0} to {1} » — {0} est le type de l'expression), posé en
+  nom SIMPLE SANS paramètres génériques (`java.util.List<java.lang.String>`
+  → `List`) — le type déclaré d'une locale ne se pose jamais en FQN ;
+- **LA DÉCLARATION FAUTIVE** : la plage du diagnostic vit dans
+  l'INITIALISEUR (l'expression fautive) — le `=` la PRÉCÈDE, le remonte
+  s'y arrête (les `==`/`<=`/`>=` ne sont pas des affectations), le
+  frontière `;`/accolade AVANT le `=` dit « affectation ordinaire, pas
+  une déclaration » — le correctif se tait honnêtement ;
+- **LA GARDE `var`** : le type déduit ne se remplace JAMAIS — le
+  correctif se tait sur `var` (prouvé par diagnostic synthétique de la
+  même plage).
+
+Le cast RESTE proposé à côté : les deux gestes vivent ensemble, le
+choix est à l'utilisateur.
+
+Preuves : ChantierGChangeTypeTest (4 — le type déclaré `String`
+remplacé par `int` avec l'édition sur SA plage exacte, le cast à
+côté, le silence sur `var`, le nom simple du type générique) ; la
+suite du module ET du serveur VERTES ; `checkArchitecture` vert
+(16 modules).

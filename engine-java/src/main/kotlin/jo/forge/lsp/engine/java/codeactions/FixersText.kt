@@ -416,6 +416,121 @@ internal object FixersText {
     }
 
     // ------------------------------------------------------------------ //
+    // Chantier G (plan de parité Java) — le correctif « changer le type de
+    // la variable » : le type DÉCLARÉ remplacé par le type de
+    // l'EXPRESSION (l'argument 0 du mismatch), JAMAIS sur `var`.
+    // ------------------------------------------------------------------ //
+
+    /**
+     * G — le correctif `quickfix.changeType` : remplace le type DÉCLARÉ
+     * de la variable fautive par le type de SON INITIALISEUR (l'argument
+     * 0 du diagnostic TypeMismatch — le message ecj « cannot convert
+     * from {0} to {1} » : {0} est le type de l'expression).
+     *
+     * Garde : JAMAIS sur `var` (le type y est DÉDUIT — le remplacement
+     * n'a pas de sens) ; JAMAIS hors d'une déclaration locale (champs et
+     * paramètres se corrigent autrement — le geste du plan vise
+     * `Type x = expression;`).
+     *
+     * @param source le texte Java complet.
+     * @param diagnostic le diagnostic TypeMismatch.
+     * @return l'action, ou null (arguments absents, var, hors locale).
+     */
+    internal fun changementTypeVariable(source: String, diagnostic: Diagnostic): ActionCode? {
+        if (diagnostic.arguments.size < 2) return null
+        val typeExpression = diagnostic.arguments[0]
+        // Le nom simple SANS paramètres génériques (`java.util.List<java.lang.String>`
+        // → `List`) : le type déclaré d'une locale ne se pose JAMAIS en
+        // FQN (le geste `List s = …`, pas `java.util.List s = …`).
+        val nomType = simpleOf(typeExpression.substringBefore('<'))
+        // La déclaration locale fautive : la plage du diagnostic vit dans
+        // l'INITIALISEUR — remonter au nom déclaré, puis au type qui le
+        // précède (la TÊTE de la déclaration, en remontant au délimiteur).
+        val position = diagnostic.range.startOffset.coerceIn(0, source.length)
+        val declaration = declarationLocaleAround(source, position) ?: return null
+        // La garde `var` : le type déduit ne se remplace jamais.
+        if (declaration.typeExpr.trim() == "var") return null
+        if (declaration.typeExpr.isBlank()) return null
+        val edits = listOf(
+            EditText(
+                offset = declaration.typeStart,
+                length = declaration.typeExpr.length,
+                text = nomType,
+            ),
+        )
+        return action(
+            kind = "quickfix.changeType",
+            title = "Changer le type de « ${declaration.name} » en $nomType",
+            edits = edits,
+            diagnostic = diagnostic,
+        )
+    }
+
+    /** Une déclaration locale : la plage de son TYPE et son NOM. */
+    private class DeclarationLocale(
+        val typeStart: Int,
+        val typeExpr: String,
+        val name: String,
+    )
+
+    /** La déclaration locale qui ENGLEOBE l'offset (null sinon). */
+    private fun declarationLocaleAround(source: String, offset: Int): DeclarationLocale? {
+        // Le MOT déclaré : l'identifiant qui précède le `=` le plus proche
+        // AVANT l'offset — la plage du diagnostic vit dans l'INITIALISEUR
+        // (l'expression fautive), le `=` la PRÉCÈDE.
+        var i = minOf(offset, source.length - 1)
+        var finNom = -1
+        var debutNom = -1
+        while (i >= 0) {
+            if (source[i] == '=') {
+                // `==`, `<=`, `>=` : pas une affectation de déclaration.
+                if (i > 0 && (source[i - 1] == '=' || source[i - 1] == '!' ||
+                    source[i - 1] == '<' || source[i - 1] == '>')
+                ) {
+                    i--
+                    continue
+                }
+                finNom = i - 1
+                while (finNom >= 0 && source[finNom].isWhitespace()) finNom--
+                debutNom = finNom
+                while (debutNom >= 0 && (source[debutNom].isLetterOrDigit() || source[debutNom] == '_' || source[debutNom] == '$')) {
+                    debutNom--
+                }
+                debutNom++
+                break
+            }
+            // La frontière de l'INSTRUCTION : un `;` ou une accolade avant
+            // le `=` dit que l'offset vit dans une AFFECTATION ordinaire,
+            // pas une déclaration — le remonte s'arrête honnêtement.
+            if (source[i] == ';' || source[i] == '{' || source[i] == '}') return null
+            i--
+        }
+        if (finNom < 0 || debutNom > finNom) return null
+        val nom = source.substring(debutNom, finNom + 1)
+        // Le TYPE : l'identifiant (éventuellement qualifié/générique) qui
+        // précède le nom — de la fin du mot précédent au nom.
+        var j = debutNom - 1
+        while (j >= 0 && source[j].isWhitespace()) j--
+        val finType = j
+        while (j >= 0 && (source[j].isLetterOrDigit() || source[j] == '_' || source[j] == '$' || source[j] == '.' || source[j] == '<' || source[j] == '>' || source[j] == ',' || source[j] == ' ')) {
+            j--
+        }
+        val debutType = j + 1
+        if (debutType > finType) return null
+        // Le type SANS l'indentation de ligne : le remonte des blancs
+        // initiaux ne doit jamais capturer l'alinéa.
+        var vraiDebut = debutType
+        while (vraiDebut <= finType && source[vraiDebut].isWhitespace()) vraiDebut++
+        if (vraiDebut > finType) return null
+        val texteType = source.substring(vraiDebut, finType + 1)
+        if (texteType.isBlank()) return null
+        // Un mot-clé de structure devant (for, return…) : pas une locale.
+        val premier = texteType.trim().split(Regex("\\s+")).firstOrNull() ?: return null
+        if (premier in setOf("for", "return", "if", "while", "switch", "catch", "new", "do")) return null
+        return DeclarationLocale(vraiDebut, texteType, nom)
+    }
+
+    // ------------------------------------------------------------------ //
     // Chantier F (plan de parité Java) — les correctifs NewApi sur
     // l'ARGUMENT STRUCTURÉ (le chiffre N vit de l'argument, jamais du
     // message localisé — fiche 065).
