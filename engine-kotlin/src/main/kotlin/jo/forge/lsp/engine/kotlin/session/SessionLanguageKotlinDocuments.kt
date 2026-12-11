@@ -505,11 +505,21 @@ internal class SessionLanguageKotlinDocuments(
             }
         }
 
-        return guichet.viewJvm.fqcnPerNameSimple(name)
+        // Les candidats de PREMIER NIVEAU, puis les IMBRIQUÉES PAR NOM
+        // SIMPLE (chantier H7 — `Capitaine` propose `peinture.Peinture.Capitaine`
+        // en forme d'import Kotlin à points), moins les jokers — les
+        // deux espaces ordonnés, le premier niveau devant.
+        val premierNiveau = guichet.viewJvm.fqcnPerNameSimple(name)
             .filterNot { fqcn ->
                 val pkg = fqcn.substringBeforeLast('.', "")
                 pkg in jokers
             }
+        val imbriques = guichet.viewJvm.fqcnNestedPerNameSimple(name)
+            .filterNot { fqcn ->
+                val pkg = fqcn.substringBeforeLast('.', "")
+                pkg in jokers
+            }
+        return premierNiveau + imbriques.filter { it !in premierNiveau.toSet() }
     }
 
     /** La plus profonde déclaration FUN/PROPERTY couvrant la position (ou `null`). */

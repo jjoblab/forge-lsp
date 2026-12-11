@@ -1088,3 +1088,36 @@ chantier C).
 Preuves : ChantierH5LiveTemplatesTest (6 — les squelettes et leurs
 insertions exactes, le jeu de positions en positif et négatif, le
 préfixe cassé) ; la suite du module VERTE.
+
+## Lot L26 — le chantier H7 du plan de parité : l'import de type imbriqué (2026-12-12)
+
+**Le fil** : le plan §5-H7 — le quickfix d'import ne lisait que les
+classes de PREMIER NIVEAU (`fqcnPerNameSimple` ÉCARTE explicitement
+les entrées `$`) : une imbriquée référencée par son nom simple restait
+sans candidat. La consultation miroir `fqcnNestedPerNameSimple` naît :
+les entrées `conteneur$Nom.class` dont la FEUILLE porte le nom, rendues
+en FORME D'IMPORT KOTLIN À POINTS (`demo.Peinture.Capitaine` — le `$`
+JVM devient un `.`).
+
+- **LES GARDES DES SYNTHÉTIQUES** (jamais un import absurde) : la
+  feuille commence par une MAJUSCULE (les lambda et locales numérotées
+  `MainKt$main$1` n'y passent pas), la feuille n'est ni `Companion` ni
+  `DefaultImpls` ni `WhenMappings` (les membres du compagnon vivent
+  par le conteneur), et le SEGMENT PORTEUR — celui avant le `$` de la
+  feuille, après le `/` du paquet — commence par une MAJUSCULE aussi
+  (une classe LOCALE `Combat$tactique$Escadre` vit sous une FONCTION :
+  son import est absurde, la garde l'écarte).
+- **LES DEUX ESPACES ORDONNÉS** : les candidats de premier niveau
+  DEVANT, les imbriquées derrière (l'hôte arbitre par pertinence) ;
+  les jokers couvrants écartent pareillement les deux espaces, la
+  garde « déjà résolu » demeure (un import EXACT de même nom effectif
+  ne re-propose rien).
+- **LE CHEMIN COMPLET** (la correction du premier jet) : la forme
+  d'import se construit du chemin ENTIER de l'entrée (le paquet vit
+  AVANT le `/`) — le nom de fichier seul perdait le paquet ; une
+  entrée SANS `$` est une classe de premier niveau, le domaine de
+  l'ancienne consultation, pas le nôtre.
+
+Preuves : ChantierH7ImportImbriqueTest (4 — la forme à points et son
+édition, l'ordre premier-niveau-devant, le compagnon muet, la classe
+locale au porteur minuscule muette) ; la suite du module VERTE.

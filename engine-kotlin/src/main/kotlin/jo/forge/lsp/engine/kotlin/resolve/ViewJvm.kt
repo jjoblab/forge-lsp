@@ -608,6 +608,78 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
         }
     }
 
+    /**
+     * Les FQCN IMBRIQUÉS candidats à l'IMPORT pour un nom simple (chantier
+     * H7 du plan de parité Kotlin — docs/plan-parite-kotlin.md §5-H7) : les
+     * classes INTERNES (`conteneur$Nom.class`) dont la FEUILLE (après le
+     * dernier `$`) porte EXACTEMENT le nom, rendues en FORME D'IMPORT
+     * KOTLIN À POINTS (`pkg.Outer.Inner` — le `$` JVM devient un `.`).
+     *
+     * Les GARDES des synthétiques (jamais un import absurde) : la feuille
+     * commence par une MAJUSCULE (les lambda/locales numérotées
+     * `MainKt$main$1` n'y passent pas), la feuille n'est ni `Companion` ni
+     * `DefaultImpls` ni `WhenMappings` (les membres du compagnon vivent par
+     * le conteneur, les autres sont des artefacts du compilateur), et le
+     * SEGMENT PORTANT (celui AVANT le `$` de la feuille) commence par une
+     * MAJUSCULE aussi (une classe LOCALE `MainKt$main$Locale` ne
+     * s'importe pas — son conteneur est une FONCTION, pas un type).
+     *
+     * @param nomSimple le nom cherché (`Capitaine`) ;
+     * @param limite la borne des candidats (l'espace peut être large) ;
+     * @return les FQCN imbriqués à POINTS, TRIÉS (déterminisme) ; liste
+     * vide si aucune entrée ne porte ce nom en feuille.
+     */
+    internal fun fqcnNestedPerNameSimple(nameSimple: String, limit: Int = 12): List<String> {
+        if (nameSimple.isEmpty() || '\$' in nameSimple || limit <= 0) return emptyList()
+        // La FEUILLE commence par une MAJUSCULE — les lambda et classes
+        // locales NUMÉROTÉES (`MainKt$main$1`) n'y passent jamais.
+        if (!nameSimple[0].isUpperCase()) return emptyList()
+        if (nameSimple == "Companion" || nameSimple == "DefaultImpls" ||
+            nameSimple == "WhenMappings"
+        ) {
+            return emptyList()
+        }
+        synchronized(this) {
+            val found = sortedSetOf<String>()
+            for (i in entries.indices) {
+                val zip = zipOf(i) ?: continue
+                val entriesZip = try {
+                    zip.entries()
+                } catch (_: Exception) {
+                    continue
+                }
+                for (entry in entriesZip) {
+                    val name = entry.name
+                    if (!name.endsWith(".class")) continue
+                    if (name.endsWith("/module-info.class") ||
+                        name.endsWith("/package-info.class")
+                    ) {
+                        continue
+                    }
+                    // Le chemin COMPLET (le paquet vit AVANT le `/`) — la
+                    // forme d'import le porte ; une entrée SANS `$` est
+                    // une classe de PREMIER NIVEAU (le domaine de
+                    // [fqcnPerNameSimple], pas le nôtre).
+                    val complet = name.removeSuffix(".class")
+                    if ('\$' !in complet) continue
+                    val leaf = complet.substringAfterLast('$')
+                    if (leaf != nameSimple) continue
+                    // Le segment PORTEUR (celui AVANT le `$` de la
+                    // feuille, après le `/` du paquet et le `$` d'un
+                    // éventuel grand-parent) : un TYPE (majuscule) — pas
+                    // une fonction ni le fichier.
+                    val porteur = complet.substringBeforeLast('$')
+                        .substringAfterLast('/')
+                        .substringAfterLast('$')
+                    if (porteur.isEmpty() || !porteur[0].isUpperCase()) continue
+                    found.add(complet.replace('/', '.').replace('\$', '.'))
+                    if (found.size >= limit) return found.toList()
+                }
+            }
+            return found.toList()
+        }
+    }
+
     // ------------------------------------------------------------------
     // Assemblage du jeu complet (la chaîne de supertypes).
     // ------------------------------------------------------------------
