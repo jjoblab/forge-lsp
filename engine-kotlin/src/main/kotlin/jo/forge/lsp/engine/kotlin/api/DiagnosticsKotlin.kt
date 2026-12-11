@@ -115,6 +115,17 @@ public enum class CodeDiagnosticKotlin(public val code: String) {
     SUSPEND_OUTSIDE_CONTEXT("kt.suspendHorsContexte"),
 
     /**
+     * Appel COMPOSABLE hors contexte (chantier H2 du plan de parité
+     * Kotlin — docs/plan-parite-kotlin.md §5-H2) : l'appel d'une fonction
+     * `@Composable` PROUVÉE du document courant (l'annotation résolue par
+     * import EXACT du runtime) hors d'une fonction composable — le CORPS
+     * DIRECT de la porteuse (une frontière de LAMBDA coupe la preuve : le
+     * contexte composable d'un trailing lambda est une INFÉRENCE du
+     * type attendu, jamais un fait d'arbre — silence D3).
+     */
+    COMPOSABLE_INVOCATION("kt.composableInvocation"),
+
+    /**
      * Assertion `!!` REDONDANTE (famille null — plan de parité Kotlin,
      * chantier B1) : un `!!` sur un récepteur NOMINAL au type ÉCRIT d'une
      * classe CONNUE NON NULLABLE (catalogue KP8 ou type du projet) —

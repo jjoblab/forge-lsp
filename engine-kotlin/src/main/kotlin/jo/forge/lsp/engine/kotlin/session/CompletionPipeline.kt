@@ -125,6 +125,9 @@ internal object CompletionPipeline {
         val typesAttendus: Set<String>
         val citeesOfQuand: Set<String>
         var openedOverride: Set<String> = emptySet()
+        // H2 — l'univers de la collecte, partagé au boost de contexte
+        // composable (null dans la branche IMPORT).
+        var universPartage: UniversPreuves? = null
         if (context.kind == KindContextKotlin.IMPORT) {
             kindEffectif = KindContextKotlin.IMPORT
             candidates = CompletionImports.collect(context.pathImport.orEmpty(), viewJvm, index)
@@ -132,6 +135,7 @@ internal object CompletionPipeline {
             citeesOfQuand = emptySet()
         } else {
             val univers = univers()
+            universPartage = univers
             val region = regionContenant(tree.node, move)
             val link = MarcheTypee.Link(tree = tree, univers = univers, region = region)
             val stack = jo.forge.lsp.engine.kotlin.resolve.Couches.aPosition(tree, univers, link, move)
@@ -224,6 +228,16 @@ internal object CompletionPipeline {
         // ouverts ») ; les citées du `when` (KC-04 W1) se déclassent
         // pareillement — jamais cachées.
         val labelsDeclasses = citeesOfQuand + openedOverride
+        // CHANTIER H2 — le BOOST DE CONTEXTE COMPOSABLE : les candidates
+        // composites du document courant montent dans un contexte
+        // composable (le peseur de contexte se tait sans signal).
+        val labelsBoostes = if (universPartage != null &&
+            ComposeContext.contextComposable(tree, move)
+        ) {
+            ComposeContext.nomsBoostes(universPartage!!.model, universPartage!!, context.prefix)
+        } else {
+            emptySet()
+        }
         val arrangees = arrangement.arranger(
             keyContext = keyContext(uri, kindEffectif, tree.node, move),
             candidates = candidates,
@@ -235,6 +249,7 @@ internal object CompletionPipeline {
                 // descendent (KC-04 W1 : citées du `when`).
                 typesAttendus = typesAttendus,
                 labelsDeclasses = labelsDeclasses,
+                labelsBoostes = labelsBoostes,
             ),
             limit = limit,
         )

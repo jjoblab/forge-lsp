@@ -1121,3 +1121,36 @@ JVM devient un `.`).
 Preuves : ChantierH7ImportImbriqueTest (4 — la forme à points et son
 édition, l'ordre premier-niveau-devant, le compagnon muet, la classe
 locale au porteur minuscule muette) ; la suite du module VERTE.
+
+## Lot L27 — le chantier H2 du plan de parité : le contexte Compose (2026-12-12)
+
+**Le fil** : le plan §5-H2 — la référence sert un CONTEXTE COMPOSE
+(boost de rangement + diagnostic), nous n'en avions rien. Deux pièces
+naissent, nourries de la même preuve partagée [ComposeContext] :
+l'annotation `@Composable` résolue par IMPORT EXACT du document
+courant (jamais par homonymie de nom simple — un `@Composable`
+d'un autre paquet n'est pas le plugin Compose).
+
+- **LE DIAGNOSTIC `kt.composableInvocation`** : l'appel d'une fonction
+  `@Composable` PROUVÉE du document courant hors fonction composable —
+  le CORPS DIRECT de la porteuse. Une frontière de LAMBDA COUPE la
+  preuve : le contexte composable d'un trailing lambda (`setContent
+  { Ecran() }`) est une INFÉRENCE du type attendu, jamais un fait
+  d'arbre — le geste du quotidien ne se signe JAMAIS (D3, jamais de
+  faux positif). Une surcharge non composable du même nom rend la
+  preuve muette (conservateur, miroir du régime suspend).
+- **LE BOOST DE RANGEMENT** : `ScorerBoostContexteKotlin` s'insère dans
+  la chaîne standard (après en-portée, avant la longueur) — dans un
+  contexte composable, les candidates COMPOSABLES du document montent à
+  égalité de correspondance, de nature et d'appelable ; le peseur se
+  TAIT sans signal (poids constant — la chaîne est l'ancienne à
+  l'identique).
+- **LE FIL DE LA PASSE** : `composableEnglobant` voyage comme
+  `suspendEnglobant` (une fonction locale `@Composable` rouvre le
+  contexte dans son corps) — la passe par déclaration du chantier G
+  re-filtre `@Suppress` pareillement sur le code neuf.
+
+Preuves : ChantierH2ComposeTest (7 — le diagnostic et sa plage exacte,
+le contexte tenu, la frontière de lambda muette, l'homonyme étranger
+muet, la surcharge muette, le boost en contexte et son silence hors
+contexte) ; la suite du module VERTE.

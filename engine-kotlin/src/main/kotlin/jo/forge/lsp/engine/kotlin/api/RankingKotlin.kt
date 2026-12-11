@@ -131,13 +131,18 @@ public object MappingGraduatedKotlin {
  * @property libellesDeclasses les libellés DÉCLASSÉS en fin de liste
  * (KC-04 W1 : les constantes DÉJÀ CITÉES d'un `when` ; KC-05 O1 : les
  * membres OUVERTS derrière les ABSTRAITS) — ils restent proposés,
- * jamais cachés.
+ * jamais cachés ;
+ * @property libellesBoostes les libellés BOOSTÉS en tête (chantier H2
+ * du plan de parité Kotlin : les candidates COMPOSABLES d'un contexte
+ * composable — le peseur de contexte) — vides sans signal (la chaîne
+ * standard est alors inchangée à l'identique).
  */
 public class ContextRankingKotlin(
     public val kind: KindContextKotlin,
     public val prefix: String,
     public val typesAttendus: Set<String> = emptySet(),
     public val labelsDeclasses: Set<String> = emptySet(),
+    public val labelsBoostes: Set<String> = emptySet(),
 )
 
 /**
@@ -222,6 +227,11 @@ public class ChainRankingKotlin(
             // porte AUCUN candidat à import — les autres régimes ne se
             // réordonnent pas.
             ScorerInScopeKotlin(),
+            // CHANTIER H2 (plan de parité Kotlin) : le BOOST DE CONTEXTE —
+            // dans un contexte COMPOSABLE les candidates composites
+            // montent (miroir du peseur de contexte de la référence) ; le
+            // peseur se TAIT sans signal (poids constant).
+            ScorerBoostContexteKotlin(),
             ScorerLengthKotlin(),
             ScorerAlphabetiqueKotlin(),
             statistics?.let { ScorerStatisticsKotlin(it) },
@@ -503,6 +513,21 @@ public class ScorerInScopeKotlin : ScorerKotlin {
 
     override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
         if (proposal.inScope) 0 else 1
+}
+
+/**
+ * Le peseur de BOOST DE CONTEXTE (chantier H2 du plan de parité Kotlin —
+ * le `ContextBoostWeigher` de l'atelier de référence) : dans un contexte
+ * COMPOSABLE, la candidate composable (0) précède la non-composite (1) à
+ * égalité de correspondance, de nature et d'appelable — « l'écran
+ * propose d'abord ce qui s'y dessine ». Constant (0) sans signal : la
+ * chaîne est alors l'ancienne à l'identique.
+ */
+public class ScorerBoostContexteKotlin : ScorerKotlin {
+    override val name: String = "boostContexte"
+
+    override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
+        if (context.labelsBoostes.isEmpty() || proposal.label in context.labelsBoostes) 0 else 1
 }
 
 /** Le peseur ALPHABÉTIQUE : départage déterministe (jamais de classement instable). */
