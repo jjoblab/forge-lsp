@@ -1538,3 +1538,43 @@ l'ordre du document avec les trois plis entrelacés, la STRUCTURE
 inchangée (l'enfant reste `<b>` seul, aucune reprise, la plage notée),
 les deux commentaires notés) ; `checkArchitecture` vert (16 modules) ;
 la suite du module ET des serveurs VERTE.
+
+## Lot L38 — le chantier D du plan de parité XML : la complétion du manifest (2026-12-12)
+
+**Le fil** : le plan XML §5-D — le manifest n'était JAMAIS complété chez
+nous (règles seules). Le CATALOGUE CURÉ par table naît
+([CatalogueManifeste] + [CompletionManifesteXml]) :
+
+- **LES BALISES** : manifest, application, activity, activity-alias,
+  service, receiver, provider, intent-filter, action, category, data,
+  uses-permission (et sdk-23), uses-feature, uses-library, meta-data,
+  instrumentation, queries, supports-screens, compatible-screens,
+  screen… avec leurs ENFANTS ADMISSIBLES — la complétion propose les
+  enfants du PARENT courant (en racine de document : `manifest`
+  seul), JAMAIS une balise interdite (le négatif fait foi :
+  `uses-p` sous `<application>` ne propose RIEN, `activ` sous
+  `<intent-filter>` non plus).
+- **LES ATTRIBUTS PAR BALISE** : `android:name`, `android:exported`,
+  `android:permission`, `android:launchMode`… — la frappe au préfixe
+  suit le même mapping que la complétion générique (`andro` → les
+  `android:*`, `android:ex` → exported seul) ; les déclarations
+  `xmlns:` en frappe restent servies par la liste générique.
+- **LES VALEURS FERMÉES** : la même épreuve que le chantier B —
+  `android:exported` → true|false, `android:launchMode` → les cinq
+  modes, `android:screenOrientation` → les seize, `android:required`,
+  `android:screenSize`… Une valeur LIBRE (`android:name="`) ne
+  devine RIEN (liste vide, X4).
+
+Une balise INCONNUE du catalogue ne propose RIEN (ni enfants, ni
+attributs — jamais de candidat inventé). Le MANIFESTE rejoint les
+genres complétés de la session (`KINDS_COMPLETABLES` + dispatch).
+
+Preuves : ChantierDCompletionManifesteTest (10 — `activ` sous
+`<application>` propose activity et activity-alias, la table complète
+des sept enfants, le NÉGATIF (jamais une balise enfant interdite, sur
+deux parents), `manifest` seul en racine, la balise inconnue muette,
+`andro` sur `<activity>` propose name/exported/launchMode et la
+frappe `android:ex` rétrécit, les attributs de uses-permission et
+screen, xmlns en frappe, les valeurs fermées true|false, launchMode
+partiel, la valeur libre silencieuse) ; `checkArchitecture` vert
+(16 modules) ; la suite du module ET des serveurs VERTE.
