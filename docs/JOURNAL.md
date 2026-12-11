@@ -1264,3 +1264,44 @@ Le popup Java est déjà aligné (`.`/`@` en complétion, `(`/`,` en
 signature — le chantier popup du plan Kotlin vit côté hôte, partagé).
 Les chantiers A-H sont le plan des sessions suivantes, un chantier par
 poussée.
+
+## Lot L31 — le plan de parité XML : l'analyse du moteur contre la référence (2026-12-12)
+
+**Le fil** : la TROISIÈME analyse prévue (plan Kotlin §7) — le serveur
+XML de la référence (module `lang-xml`, 23 fichiers, AGNOSTIQUE
+d'Android : la connaissance vit dans six seams injectés par l'hôte)
+contre notre `engine-xml`. Le document `docs/plan-parite-xml.md` livre
+la grille (parsing/complétion, validation, correctifs, navigation,
+ressources) et NEUF chantiers classés par rentabilité.
+
+- **LE CONSTAT STRUCTUREL** : eux, un module MINIMAL (PSI IntelliJ
+  projeté en DOM, tout injecté par l'hôte) ; nous, les CATALOGUES PAR
+  GENRE (values avec `parent=` de style, menu, anim/animator,
+  navigation, transition, polices, xml-app) — notre pari est PLUS
+  RICHE, à préserver.
+- **UN BUG D'ABORD (CHANTIER A)** : la garde data-binding est
+  ASYMÉTRIQUE — l'exemption de tailles connaît `<layout>/<data>/
+  <variable>/<import>` mais la règle de balise inconnue NON : un
+  layout data-binding peut signaler `xml.tagInconnu` sur son
+  conteneur.
+- **LES DEUX CHANTIERS CRITIQUE** : B (la VALIDITÉ des attributs —
+  `xml.attributInconnu` + `xml.valeurHorsEnsemble` + quickfix
+  supprimer, la preuve partagée des styleables qui nourrissent déjà la
+  complétion) et C (le FORMATAGE Android Studio — ordre canonique des
+  attributs, un-par-ligne, groupes du manifest : nous ne faisons que
+  ré-identer).
+- **LES AUTRES** : D (la complétion du MANIFEST — absente), E (inlay
+  `@type/name` + aide de signature de valeur), F (la navigation
+  bibliothèques — définitions AAR, références au-delà des documents
+  ouverts, `tools:context`), G (les règles manquantes : enfant
+  illégal, fragment sans classe, texte en dur + extrait, addSize), H
+  (tokens sémantiques : préfixes + références), I (plis de
+  commentaires).
+- **LES AVANTAGES À PRÉSERVER** (§4) : les catalogues par genre, le
+  provider de COULEURS LSP, la navigation dans le MOTEUR (rename avec
+  prepare, references, highlights, linkedEditing, selectionRange),
+  les reprises typées du parseur, l'index mtime + R.txt des AAR.
+
+Avec ce lot, les TROIS analyses prévues (Kotlin, Java, XML) sont
+livrées ; l'exécution suit l'ordre des plans (chantiers Java puis XML,
+le renommage global en attente).
