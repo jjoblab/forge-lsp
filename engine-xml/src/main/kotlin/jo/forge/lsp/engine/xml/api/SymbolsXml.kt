@@ -218,10 +218,16 @@ public data class EditXml(
  *
  * @property titre titre du CodeAction côté LSP.
  * @property editions éditions à appliquer DANS LE FICHIER COURANT.
+ * @property data le COLIS d'artefacts que l'HÔTE crée hors document
+ *           (chantier G — l'entrée `values` du correctif « extraire
+ *           vers @string » : le moteur ne fait AUCUNE E/S, le colis
+ *           dit l'artefact, miroir du colis de dépendance Kotlin du
+ *           lot L16) ; vide pour les correctifs texte purs.
  */
 public data class QuickfixXml(
     public val title: String,
     public val edits: List<EditXml>,
+    public val data: Map<String, String> = emptyMap(),
 )
 
 /**

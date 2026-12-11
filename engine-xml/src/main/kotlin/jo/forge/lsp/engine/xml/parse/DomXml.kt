@@ -179,16 +179,23 @@ public class XmlElement(
  * @property sectionsTexte plages des sections de TEXTE (entre balises)
  *           avec leurs esperluettes NON échappées (la règle
  *           `xml.entiteInvalide` vit dans rules/).
+ * @property commentaires plages des COMMENTAIRES `<!--…-->` — des
+ *           nœuds LÉGERS SANS CONTENU (chantier I du plan de parité
+ *           XML : ils n'entrent JAMAIS dans la structure, seuls les
+ *           PLIS les consomment) ; un commentaire non refermé vit
+ *           jusqu'à la fin du texte.
  * @property recuperations diagnostics de RECOUVREMENT du parseur
  *           (balise non fermée, fermante incohérente, guillemet
  *           non refermé — codes `xml.*`, XE1 §4.2) ; les RÈGLES de
  *           structure ne sont PAS ici : elles vivent dans rules/.
  * @property longueur longueur du texte analysé (bornage des plages).
  */
+@Suppress("LongParameterList")
 public data class DocumentXml(
     public val root: XmlElement?,
     public val roots: List<XmlElement>,
     public val sectionsText: List<SectionText>,
+    public val comments: List<TextRange> = emptyList(),
     public val recuperations: List<RecuperationParseur>,
     public val length: Int,
 ) {

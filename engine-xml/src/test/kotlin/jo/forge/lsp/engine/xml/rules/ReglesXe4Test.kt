@@ -138,4 +138,53 @@ internal object CatalogFixture {
             .writeText("<resources><declare-styleable name=\"View\"/></resources>")
         return jo.forge.lsp.engine.xml.catalog.CatalogPlateforme.load(directory)
     }
+
+    /**
+     * Catalogue RICHE (chantier B) : widgets + attrs.xml ARBITRAIRE —
+     * les styleables portent leurs attributs, le registre porte ses
+     * formats/énumérations/fanions.
+     */
+    fun withAttrs(
+        balises: Set<String>,
+        attrsXml: String,
+    ): jo.forge.lsp.engine.xml.catalog.CatalogPlateforme? {
+        val directory =
+            java.io.File(
+                System.getProperty("java.io.tmpdir"),
+                "fixture-catalogue-${System.nanoTime()}",
+            ).apply { mkdirs() }
+        directory.resolve("data").apply { mkdirs() }
+            .resolve("widgets.txt")
+            .writeText(
+                balises.joinToString("\n") { name ->
+                    "Wandroid.widget.$name android.view.ViewGroup android.view.View java.lang.Object"
+                },
+            )
+        directory.resolve("data/res/values").apply { mkdirs() }
+            .resolve("attrs.xml")
+            .writeText(attrsXml)
+        return jo.forge.lsp.engine.xml.catalog.CatalogPlateforme.load(directory)
+    }
+
+    /**
+     * Catalogue à CHAÎNES arbitraires (chantier G) : le widgets.txt
+     * porte la chaîne de super-classes EXACTE de chaque balise
+     * (`TextView` → `[View, Object]`, `LinearLayout` →
+     * `[ViewGroup, View, Object]`).
+     */
+    fun withChains(chains: Map<String, List<String>>): jo.forge.lsp.engine.xml.catalog.CatalogPlateforme? {
+        val directory =
+            java.io.File(
+                System.getProperty("java.io.tmpdir"),
+                "fixture-catalogue-${System.nanoTime()}",
+            ).apply { mkdirs() }
+        directory.resolve("data").apply { mkdirs() }
+            .resolve("widgets.txt")
+            .writeText(
+                chains.entries.joinToString("\n") { (name, chain) ->
+                    "Wandroid.widget.$name " + chain.joinToString(" ") { "android.view.$it" }
+                },
+            )
+        return jo.forge.lsp.engine.xml.catalog.CatalogPlateforme.load(directory)
+    }
 }

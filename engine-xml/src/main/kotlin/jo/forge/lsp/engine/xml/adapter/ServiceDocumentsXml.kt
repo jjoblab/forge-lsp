@@ -697,7 +697,13 @@ public class ServiceDocumentsXml(
         KindCompletionXml.STYLE -> CompletionItemKind.Class
     }
 
-    /** L'action de code LSP d'un correctif moteur (éditions DANS le fichier courant). */
+    /**
+     * L'action de code LSP d'un correctif moteur (éditions DANS le
+     * fichier courant). Le COLIS data (chantier G — l'entrée `values`
+     * du correctif « extraire vers @string ») voyage dans
+     * `CodeAction.data` : l'HÔTE crée l'artefact (miroir du colis de
+     * dépendance Kotlin, lot L16 — le moteur ne fait AUCUNE E/S).
+     */
     private fun codeActionOf(uri: String, fix: QuickfixXml): CodeAction {
         val edit = WorkspaceEdit()
         edit.changes = mapOf(uri to fix.edits.map { editOf(uri, it.start, it.end, it.text) })
@@ -705,7 +711,96 @@ public class ServiceDocumentsXml(
             title = fix.title
             kind = CodeActionKind.QuickFix
             this.edit = edit
+            if (fix.data.isNotEmpty()) {
+                val data = com.google.gson.JsonObject()
+                fix.data.forEach { (cle, valeur) -> data.addProperty(cle, valeur) }
+                setData(data)
+            }
         }
+    }
+
+    /**
+     * Chantier H du plan de parité XML — la coloration SÉMANTIQUE
+     * (`textDocument/semanticTokens/full`) : la réponse est le VECTEUR
+     * ENCODÉ EN DELTAS RELATIFS (5 entiers par jeton : deltaLigne,
+     * deltaColonne, longueur, type, modificateurs — miroir du vecteur
+     * Kotlin V-I2). Document absent : data VIDE (jamais null, jamais
+     * d'exception).
+     */
+    override fun semanticTokensFull(params: org.eclipse.lsp4j.SemanticTokensParams): CompletableFuture<org.eclipse.lsp4j.SemanticTokens> {
+        val uri = params.textDocument.uri
+        val tokens = session?.tokensSemantic(uri).orEmpty()
+        val legendTypes = listOf("namespace", "resource")
+        val data = ArrayList<Int>(tokens.size * 5)
+        var previousLine = 0
+        var previousColumn = 0
+        for (token in tokens) {
+            val position = positionOf(uri, token.offset)
+            val line = position.line
+            val column = position.character
+            data.add(line - previousLine)
+            data.add(if (line == previousLine) column - previousColumn else column)
+            data.add(token.length)
+            data.add(legendTypes.indexOf(nameTypeLsp(token.kind)).let { if (it < 0) 0 else it })
+            // Le bitfield : `declaration` est le bit 0.
+            data.add(if (token.declaration) 1 else 0)
+            previousLine = line
+            previousColumn = column
+        }
+        return CompletableFuture.completedFuture(org.eclipse.lsp4j.SemanticTokens(data))
+    }
+
+    /** Le nom LSP d'un genre de jeton (l'index de la légende). */
+    private fun nameTypeLsp(kind: jo.forge.lsp.engine.xml.api.KindTokenSemanticXml): String =
+        when (kind) {
+            jo.forge.lsp.engine.xml.api.KindTokenSemanticXml.NAMESPACE -> "namespace"
+            jo.forge.lsp.engine.xml.api.KindTokenSemanticXml.RESOURCE -> "resource"
+        }
+
+    /**
+     * Chantier E — les INDICES INLAY (`textDocument/inlayHint`) :
+     * l'aperçu de la valeur RÉSOLUE d'une référence, ancré après le
+     * guillemet fermant. Document absent : liste VIDE.
+     */
+    override fun inlayHint(params: org.eclipse.lsp4j.InlayHintParams): CompletableFuture<List<org.eclipse.lsp4j.InlayHint>> {
+        val uri = params.textDocument.uri
+        val indices = session?.indicesInlay(uri).orEmpty()
+        return CompletableFuture.completedFuture(
+            indices.map { indice ->
+                org.eclipse.lsp4j.InlayHint(
+                    positionOf(uri, indice.offset),
+                    Either.forLeft(indice.label),
+                )
+            },
+        )
+    }
+
+    /**
+     * Chantier E — l'AIDE DE SIGNATURE de valeur
+     * (`textDocument/signatureHelp`) : le format de l'attribut et son
+     * ensemble fermé — la même preuve que la règle B2.
+     */
+    override fun signatureHelp(params: org.eclipse.lsp4j.SignatureHelpParams): CompletableFuture<org.eclipse.lsp4j.SignatureHelp> {
+        val uri = params.textDocument.uri
+        val offset = offsetOf(uri, params.position)
+        val aide = session?.aideSignature(uri, offset)
+        val reponse = org.eclipse.lsp4j.SignatureHelp()
+        if (aide == null) {
+            reponse.signatures = emptyList()
+            return CompletableFuture.completedFuture(reponse)
+        }
+        val signature =
+            org.eclipse.lsp4j.SignatureInformation().apply {
+                label = aide.label
+                parameters =
+                    aide.valeurs.map { valeur ->
+                        org.eclipse.lsp4j.ParameterInformation(valeur)
+                    }
+            }
+        reponse.signatures = listOf(signature)
+        reponse.activeSignature = 0
+        reponse.activeParameter = aide.valeurActive
+        return CompletableFuture.completedFuture(reponse)
     }
 
     // ----------------------------------------------------------------- //
@@ -810,6 +905,24 @@ public class ServiceDocumentsXml(
             colorProvider = Either.forLeft(true)
             selectionRangeProvider = Either.forLeft(true)
             linkedEditingRangeProvider = Either.forLeft(true)
+            // Chantier E du plan de parité XML — les INDICES INLAY (aperçu
+            // de la valeur résolue) et l'AIDE DE SIGNATURE de valeur
+            // (format + ensemble fermé).
+            inlayHintProvider = Either.forLeft(true)
+            signatureHelpProvider =
+                org.eclipse.lsp4j.SignatureHelpOptions(listOf("=", "\""))
+            // Chantier H du plan de parité XML — la coloration
+            // SÉMANTIQUE : la légende (namespace, resource ; le
+            // modificateur `declaration`) et le mode PLEIN document.
+            semanticTokensProvider =
+                org.eclipse.lsp4j.SemanticTokensWithRegistrationOptions(
+                    org.eclipse.lsp4j.SemanticTokensLegend(
+                        listOf("namespace", "resource"),
+                        listOf("declaration"),
+                    ),
+                ).apply {
+                    full = Either.forLeft(true)
+                }
         }
     }
 }

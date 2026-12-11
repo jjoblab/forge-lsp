@@ -97,6 +97,24 @@ public object CodesDiagnosticsXml {
      */
     public const val TAG_UNKNOWN: String = "xml.tagInconnu"
 
+    /**
+     * Attribut préfixé `android:` INCONNU sur une balise connue
+     * (chantier B du plan de parité XML — layout seul) : absent des
+     * styleables de la chaîne de classes — AVERTISSEMENT conservatoire
+     * (la preuve partagée des styleables fait foi, la complétion
+     * propose l'inverse exact) ; correctif SUPPRIMER l'attribut.
+     */
+    public const val ATTRIBUTE_UNKNOWN: String = "xml.attributInconnu"
+
+    /**
+     * Valeur littérale HORS ENSEMBLE FERMÉ d'un attribut
+     * (énumérations/fanions/booléens purs du registre — chantier B
+     * du plan de parité XML) : AVERTISSEMENT, le message liste les
+     * valeurs attendues (≤ 8) ; un registre NON fermé (autre format
+     * déclaré) reste silencieux (X4).
+     */
+    public const val VALUE_OUT_OF_SET: String = "xml.valeurHorsEnsemble"
+
     /** Référence `@type/nom` non résolue (XE3, projet + framework). */
     public const val REFERENCE_NON_RESOLVED: String = "xml.referenceNonResolue"
 
@@ -111,4 +129,23 @@ public object CodesDiagnosticsXml {
 
     /** Composant du manifest sans `android:name` (XE4, conservatoire). */
     public const val COMPOSANT_WITHOUT_NAME: String = "xml.composantSansNom"
+
+    /**
+     * Enfant ILLÉGAL : une balise vue NON-ViewGroup qui CONTIENT une
+     * vue (chantier G du plan de parité XML — la chaîne de
+     * super-classes du catalogue le prouve ; sans preuve : silence).
+     */
+    public const val ENFANT_ILLEGAL: String = "xml.enfantIllegal"
+
+    /** `<fragment>` sans `android:name` NI `class` (chantier G). */
+    public const val FRAGMENT_WITHOUT_CLASS: String = "xml.fragmentSansClasse"
+
+    /**
+     * Texte EN DUR dans `android:text`/`android:hint`/
+     * `android:contentDescription` (chantier G — miroir XML de la
+     * règle Java du texte non localisé) ; correctif EXTRAIT vers
+     * `@string/…` (l'entrée values vit dans le COLIS data, créée par
+     * l'hôte).
+     */
+    public const val TEXTE_EN_DUR: String = "xml.texteEnDur"
 }
