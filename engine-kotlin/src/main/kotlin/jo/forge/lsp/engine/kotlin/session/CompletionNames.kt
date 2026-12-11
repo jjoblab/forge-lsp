@@ -31,7 +31,10 @@ import org.jetbrains.kotlin.kmp.parser.KtNodeTypes
  *  5. les APPELABLES de premier niveau de l'index (par préfixe, bornés) ;
  *  6. les TYPES du classpath par préfixe (auto-import : FQCN en détail et
  *     en import éditable) ;
- *  7. les MOTS-CLÉS du langage PAR POSITION (chantier D du plan de
+ *  7. les MODÈLES VIVANTS (chantier H5 du plan de parité Kotlin —
+ *     [CompletionTemplates] : les squelettes `fun`, `main`, `ifn`,
+ *     `inn` à insertion multi-lignes, le modèle OMBRE le mot-clé nu) ;
+ *  8. les MOTS-CLÉS du langage PAR POSITION (chantier D du plan de
  *     parité Kotlin — [CompletionKeywords] : la grammaire seule décide
  *     du jeu, l'arbre dit la position — racine, membre, instruction,
  *     expression ; le témoin du repli reste visible à préfixe vide,
@@ -184,7 +187,14 @@ internal object CompletionNames {
             }
         }
 
-        // 7. Les mots-clés PAR POSITION (le témoin du repli reste visible
+        // 7. Les MODÈLES VIVANTS (chantier H5 du plan de parité Kotlin) :
+        //    les squelettes de frappe (`fun`, `main`, `ifn`, `inn`) se
+        //    posent AVANT les mots-clés — le modèle OMBRE le mot-clé nu
+        //    de son libellé (accepter `fun` rend le SQUELETTE : le nom,
+        //    les parenthèses, le corps, le caret au nom).
+        CompletionTemplates.place(tree, move, prefix, proposals)
+
+        // 8. Les mots-clés PAR POSITION (le témoin du repli reste visible
         // à préfixe vide — le jeu dépend de la position : racine, membre,
         // instruction, expression ; fiche 043 + chantier D).
         wordsKeysAt(tree, move).forEach { place(it, NatureProposalKotlin.WORD_KEY) }

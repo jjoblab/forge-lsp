@@ -103,12 +103,25 @@ internal object CompletionKeywords {
         }
     }
 
+    /**
+     * La POSITION du caret (chantier H5 — les MODÈLES VIVANTS la lisent
+     * aussi : un modèle vit au jeu de SA position, miroir des mots-clés).
+     *
+     * @param arbre l'arbre du document ;
+     * @param deplacement l'offset du caret ;
+     * @return la position de grammaire du caret.
+     */
+    internal fun positionAt(tree: KtFile, move: Int): Position {
+        val chain = ancestorChain(tree.node, move)
+        return classify(chain, move)
+    }
+
     // ------------------------------------------------------------------
     // La classification (la position est un fait de grammaire).
     // ------------------------------------------------------------------
 
-    /** Les quatre positions lisibles du caret. */
-    private enum class Position {
+    /** Les quatre positions lisibles du caret (internal — les modèles vivants du chantier H5 la lisent). */
+    internal enum class Position {
         TOP_LEVEL,
         CLASS_BODY,
         STATEMENT,
