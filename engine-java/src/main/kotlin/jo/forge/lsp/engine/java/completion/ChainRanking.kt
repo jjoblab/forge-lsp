@@ -111,22 +111,26 @@ public interface Scorer {
  *  2. [PeseurCompatibilite] — le filtrage SMART gradué (V-C3, ADR 0026 (a) :
  *   type-compatibles en tête, incompatibles en bas, JAMAIS cachés — les
  *   items inaccessibles du second appel en dessous) ;
- *  3. [PeseurAppelable] — le poids d'appelable (chantier A du plan de
- *   parité Java : membre propre < hérité < `java.lang.Object`) ;
- *  4. [PeseurDistanceRecepteur] — la distance au récepteur (chantier A :
+ *  3. [PeseurPopularite] — la popularité par table déterministe (chantier
+ *   B du plan de parité Java : les membres les plus attendus par
+ *   récepteur) ;
+ *  4. [PeseurAppelable] — le poids d'appelable (chantier A : membre
+ *   propre < hérité < `java.lang.Object`) ;
+ *  5. [PeseurDistanceRecepteur] — la distance au récepteur (chantier A :
  *   le membre de SA classe avant celui du supertype) ;
- *  5. [PeseurDeprecie] — le déprécié coule dans son groupe (chantier A) ;
- *  6. [PeseurPortee] — l'item en portée avant celui qui exige un import
+ *  6. [PeseurDeprecie] — le déprécié coule dans son groupe (chantier A) ;
+ *  7. [PeseurPortee] — l'item en portée avant celui qui exige un import
  *   (chantier A) ;
- *  7. [PeseurNature] — la priorité par nature, dépendante du contexte ;
- *  8. [PeseurLongueur] — liftShorter : les items courts remontent ;
- *  9. [PeseurAlphabetique] — départage déterministe ;
- *  10. [PeseurStatistiques] — compteur d'usage local, OPT-IN (désactivé par
- *     défaut : vie privée — local uniquement, documenté ADR 0012).
+ *  8. [PeseurNature] — la priorité par nature, dépendante du contexte ;
+ *  9. [PeseurLongueur] — liftShorter : les items courts remontent ;
+ *  10. [PeseurAlphabetique] — départage déterministe ;
+ *  11. [PeseurStatistiques] — compteur d'usage local, OPT-IN (désactivé
+ *     par défaut : vie privée — local uniquement, documenté ADR 0012).
  *
- * Les quatre peseurs du chantier A se TAISENT à signal constant (poids
+ * Les peseurs des chantiers A/B se TAISENT à signal constant (poids
  * neutre) : les régimes où le signal ne naît pas (nom, imports, stubs,
- * mots-clés) restent dans l'ordre antérieur, sans réordonnancement.
+ * mots-clés, récepteurs inconnus de la table) restent dans l'ordre
+ * antérieur, sans réordonnancement.
  */
 public class ChainRanking(
     private val scorers: List<Scorer>,
@@ -143,6 +147,13 @@ public class ChainRanking(
         listOfNotNull(
             ScorerMapping(),
             ScorerCompatibility(),
+            // CHANTIER B (plan de parité Java) : la POPULARITÉ par table
+            // DÉTERMINISTE (PopulariteAndroid — TOP 100, −1 par rang,
+            // plancher 1) ; insérée après compatibilité, AVANT les signaux
+            // du chantier A. Le peseur se TAIT sans score (poids constant) :
+            // la chaîne est l'ancienne à l'identique sur les récepteurs
+            // inconnus de la table.
+            ScorerPopularite(),
             // CHANTIER A (plan de parité Java) : à égalité de compatibilité,
             // les QUATRE SIGNAUX de rangement des membres — le poids
             // d'appelable (propre < hérité < Object), la distance au
@@ -261,6 +272,23 @@ public class ScorerCompatibility : Scorer {
         (if (item.degrade) 4 else 0) +
             item.compatibility.coerceIn(0, 2) -
             (if (item.marker == jo.forge.lsp.engine.java.internal.MARKER_TYPEDEF) 1 else 0)
+}
+
+/**
+ * Peseur de POPULARITÉ (chantier B du plan de parité Java — la table
+ * DÉTERMINISTE [PopulariteAndroid], la réponse au peseur de popularité
+ * de la référence SANS son apprentissage rejeté G-018) : à égalité de
+ * compatibilité, le membre que la table dit le plus attendu pour SON
+ * récepteur remonte (score 100 pour le premier rang, −1 par rang,
+ * plancher 1). Le score naît à la collecte des membres du récepteur ;
+ * sans score (récepteur inconnu de la table, autre régime), le peseur
+ * se TAIT — la chaîne est l'ancienne à l'identique.
+ */
+public class ScorerPopularite : Scorer {
+    override val name: String = "popularite"
+
+    override fun weight(item: ItemCompletion, context: ContextRanking): Comparable<*> =
+        -item.popularite
 }
 
 /**

@@ -355,6 +355,13 @@ public class ServiceCompletion(
         val reference = type as? ReferenceBinding ?: return emptyList()
         val attendus = context?.unionAttendus ?: emptyList()
         val raw = membersRaw(reference, static)
+        // CHANTIER B (plan de parité Java) : le nom SIMPLE du récepteur —
+        // la clé de la table de popularité (tamponné PAR APPEL, jamais
+        // mémoïsé : le même type binaire sert des récepteurs distincts
+        // au sein d'un même projet, la table est par NOM SIMPLE).
+        val nomRecepteur = ReadAst.readable(reference)
+            ?.substringAfterLast('.')
+            ?.substringAfterLast('$')
         return raw.mapNotNull { raw ->
             val accessible = isAccessible(raw.level, raw.levelDeclaring, context)
             if (!accessible && invocation < 2) return@mapNotNull null
@@ -362,6 +369,7 @@ public class ServiceCompletion(
                 compatibility = TypeAttendu.compatibility(raw.typeExpression, attendus),
                 degrade = !accessible,
                 marker = if (!accessible) MARKER_INACCESSIBLE else raw.item.marker,
+                popularite = PopulariteAndroid.score(nomRecepteur, raw.item.label),
             )
         }
     }
