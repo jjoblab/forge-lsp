@@ -732,7 +732,13 @@ public class ServiceCompletion(
                 TypeAttendu.compatibility(type, context.unionAttendus)
             },
         )
-        for (word in ReadAst.WORDS_KEYS) {
+        // CHANTIER C (plan de parité Java — mots-clés par position) : le
+        // jeu de CODE sondé sur l'arbre original (les portes break/continue
+        // ne s'ouvrent QUE dans une boucle — break aussi dans un switch) ;
+        // l'arbre est MUET (pas encore parsé) : le jeu de base, portes
+        // fermées — honnête.
+        val wordsCode = MotsClesPosition.code(treeOriginal(path, source), offset)
+        for (word in wordsCode) {
             items.add(ItemCompletion(word, NatureItem.WORD_KEY))
         }
         // V-C3 (fiche C-04 T1) : les constantes du TYPEDEF visé voyagent en
@@ -802,6 +808,12 @@ public class ServiceCompletion(
         items.addAll(stubsOfDeclaration(context))
         // Les types restent proposés en corps de classe (déclarations imbriquées).
         items.addAll(types(context.copy(kind = KindContext.TYPE, filter = null)))
+        // CHANTIER C (plan de parité Java — C2) : les MOTS-CLÉS du corps de
+        // classe (modificateurs, déclarations imbriquées, void, primitives) —
+        // le corps de classe n'en proposait AUCUN.
+        for (word in MotsClesPosition.CORPS_CLASSE) {
+            items.add(ItemCompletion(word, NatureItem.WORD_KEY))
+        }
         return items
     }
 
