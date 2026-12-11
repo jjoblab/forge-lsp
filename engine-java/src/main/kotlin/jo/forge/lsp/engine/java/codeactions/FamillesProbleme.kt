@@ -48,6 +48,14 @@ public enum class FamilleProbleme {
     /** Incompatibilité de types (affectation, retour, retour incompatible). */
     TYPE_MISMATCH,
 
+    /**
+     * Le lint NewApi de NOS inspections Android (chantier F du plan de
+     * parité Java) : le code nommé « NewApi » (provenance lint, PAS un
+     * ID ecj) porte le niveau requis en ARGUMENT STRUCTURÉ — les
+     * correctifs @RequiresApi(N) (F2) et SDK_INT (F3) le lisent.
+     */
+    NEW_API_LINT,
+
     /** Point-virgule manquant (constante historique + ID réellement émis). */
     MISSING_SEMI,
 
@@ -204,6 +212,9 @@ public enum class FamilleProbleme {
          */
         private val ALIAS_NOMMES: Map<String, FamilleProbleme> = mapOf(
             "RedundantCast" to CAST_USELESS,
+            // Chantier F : le lint NewApi (code de l'inspection, argument
+            // 0 = le niveau requis N).
+            "NewApi" to NEW_API_LINT,
         )
 
         /**

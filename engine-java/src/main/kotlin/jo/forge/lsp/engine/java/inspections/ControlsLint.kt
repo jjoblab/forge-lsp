@@ -199,6 +199,10 @@ public object ControlNewApi : InspectionEngine {
                 reporter.signal(
                     range,
                     "« ${String(link.selector)} » requiert le niveau d'API $since (minSdk du module : $minSdk) — entourer d'une garde SDK_INT ou annoter @RequiresApi($since)",
+                    // CHANTIER F (§5-F2/F3) : le chiffre N en ARGUMENT
+                    // STRUCTURÉ — les correctifs @RequiresApi(N) et SDK_INT
+                    // le lisent, JAMAIS le message localisé (fiche 065).
+                    listOf(since.toString()),
                 )
             }
         }
@@ -383,5 +387,171 @@ public object ControlTextRaw : InspectionEngine {
             }
         }
         ReadAst.traverseResilient(context.tree, visitor)
+    }
+}
+
+// ------------------------------------------------------------------ //
+// MissingPermission — appel exigeant une permission non déclarée (chantier F)
+// ------------------------------------------------------------------ //
+
+/**
+ * Un appel de méthode du SDK annoté `@RequiresPermission(...)` sans que la
+ * permission soit DÉCLARÉE au manifeste ni VÉRIFIÉE dans la méthode
+ * englobante (chantier F du plan de parité Java — §5-F1).
+ *
+ * Le contrat Android porte le manifeste : `ContextInspection.declaredPermissions`
+ * (les `<uses-permission>` du module). L'exigence se lit du BINDING —
+ * l'annotation `@RequiresPermission` voyage dans le fichier de classe du
+ * SDK quand le compilateur l'y a écrite ; SANS manifeste (projet non
+ * Android, contrat muet) l'inspection se TAIT honnêtement : elle ne
+ * signale jamais une exigence qu'elle ne peut pas confronter au contrat.
+ *
+ * Gardes (l'échappatoire ne se signale jamais) :
+ *  - la permission est DÉCLARÉE au manifeste du module ;
+ *  - la déclaration englobante porte `@RequiresPermission` (la méthode
+ *    transfère l'exigence à son appelant — le geste `@CallSuper` du
+ *    framework) ou `@SuppressLint("MissingPermission")` ;
+ *  - la méthode englobante VÉRIFIE : `checkSelfPermission`/`checkCallingSelfPermission`
+ *    ou `enforcePermission`/`enforceCallingPermission` (handled = scan des
+ *    appels de la méthode englobante — la garde du lint Android).
+ */
+public object ControlMissingPermission : InspectionEngine {
+    override val id: String = "MissingPermission"
+    override val label: String = "Permission requise non déclarée ni vérifiée"
+    override val groupe: String = "Correctitude Android"
+    override val severityPerDefaut: SeverityInspection = SeverityInspection.WARNING
+    override val provenance: String get() = SOURCE_LINT
+
+    /** Les sélecteurs de la VÉRIFICATION runtime (la garde du code). */
+    private val SELECTEURS_VERIFICATION: Set<String> = setOf(
+        "checkSelfPermission", "checkCallingSelfPermission", "checkPermission",
+        "enforcePermission", "enforceCallingPermission",
+    )
+
+    override fun visit(context: ContextInspection, reporter: ReporterInspection) {
+        // SANS manifeste : le contrat est muet, l'inspection se TAIT (le
+        // projet n'est pas Android ou le dérivateur n'a rien lu).
+        if (context.declaredPermissions.isEmpty()) return
+        if (context.errorsEcj.isNotEmpty()) return
+        val tree = context.tree ?: return
+
+        // Les échappatoires PAR DÉCLARATION : @SuppressLint("MissingPermission")
+        // et @RequiresPermission sur la méthode englobante (le transfert).
+        val visitors = object : ReadAst.VisitorResilient() {
+            override fun visitMethod(node: org.eclipse.jdt.internal.compiler.ast.MethodDeclaration, scope: org.eclipse.jdt.internal.compiler.lookup.ClassScope?): Boolean {
+                if (suppressed(node.annotations)) return true
+                val transferee = runCatching { annotationRequiresPermission(node.binding?.getAnnotations()) }.getOrDefault(false)
+                val verifiee = runCatching { verifie(node) }.getOrDefault(false)
+                for (appel in appelsOf(node)) {
+                    val binding = runCatching { appel.binding }.getOrNull() ?: continue
+                    val exigees = permissionsRequises(binding) ?: continue
+                    val manquantes = exigees.filterNot { it in context.declaredPermissions }
+                    if (manquantes.isEmpty()) continue // tout est porté par le contrat
+                    val nomAppel = runCatching { String(binding.selector) }.getOrDefault("")
+                    if (transferee || verifiee) continue // échappatoire : transfert ou vérification
+                    reporter.signal(
+                        TextRange(appel.sourceStart, appel.sourceEnd + 1),
+                        "« $nomAppel » exige la permission « ${manquantes.first()} » — la déclarer au manifeste ou la vérifier (checkSelfPermission)",
+                        listOf(manquantes.first()),
+                    )
+                }
+                return true
+            }
+        }
+        ReadAst.traverseResilient(tree, visitors)
+    }
+
+    /** Les permissions exigées par l'annotation @RequiresPermission d'un appel. */
+    private fun permissionsRequises(binding: org.eclipse.jdt.internal.compiler.lookup.MethodBinding?): List<String>? {
+        if (binding == null) return null
+        val annotations = runCatching { binding.getAnnotations() }.getOrNull() ?: return null
+        var resultats: MutableList<String>? = null
+        for (annotation in annotations) {
+            val nom = runCatching {
+                annotation.getAnnotationType()?.readableName()?.let(::String)
+            }.getOrNull() ?: continue
+            if (nom.substringAfterLast('.') != "RequiresPermission") continue
+            // La VALEUR : `value = "android.permission.X"` (simple) ou
+            // `anyOf = {…}` (ensemble) — les valeurs explicites des paires.
+            val paires = runCatching { annotation.getElementValuePairs() }.getOrNull() ?: continue
+            val trouvees = mutableListOf<String>()
+            for (paire in paires) {
+                val valeur = runCatching { paire.value }.getOrNull() ?: continue
+                // La valeur peut être une String, un tableau de String ou
+                // un binding de champ constant — le TEXTE la porte tout
+                // autant, la regex en extrait les noms de permission.
+                val texte = runCatching { valeur.toString() }.getOrDefault("")
+                for (correspondance in Regex("android\\.permission\\.[A-Za-z0-9_.]+").findAll(texte)) {
+                    trouvees.add(correspondance.value)
+                }
+            }
+            if (trouvees.isNotEmpty()) {
+                if (resultats == null) resultats = mutableListOf()
+                resultats.addAll(trouvees)
+            }
+        }
+        return resultats
+    }
+
+    /** Vrai ssi les annotations portent @SuppressLint("MissingPermission"). */
+    private fun suppressed(annotations: Array<org.eclipse.jdt.internal.compiler.ast.Annotation>?): Boolean {
+        for (annotation in annotations ?: emptyArray()) {
+            val estSuppress = runCatching {
+                String(annotation.type.getLastToken()) == "SuppressLint"
+            }.getOrDefault(false)
+            if (!estSuppress) continue
+            if (runCatching { annotation.toString().contains("MissingPermission") }.getOrDefault(false)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Vrai ssi la méthode ENGLOBANTE porte @RequiresPermission (le transfert d'exigence). */
+    private fun annotationRequiresPermission(annotations: Array<org.eclipse.jdt.internal.compiler.lookup.AnnotationBinding>?): Boolean {
+        for (annotation in annotations ?: emptyArray()) {
+            val nom = runCatching {
+                annotation.getAnnotationType()?.readableName()?.let(::String)
+            }.getOrNull() ?: continue
+            if (nom.substringAfterLast('.') == "RequiresPermission") return true
+        }
+        return false
+    }
+
+    /** Vrai ssi la méthode VÉRIFIE la permission au runtime (le scan handled du lint). */
+    private fun verifie(node: org.eclipse.jdt.internal.compiler.ast.MethodDeclaration): Boolean {
+        for (appel in appelsOf(node)) {
+            val selecteur = runCatching { String(appel.selector) }.getOrDefault("")
+            if (selecteur in SELECTEURS_VERIFICATION) return true
+        }
+        return false
+    }
+
+    /** Les appels de méthode DÉCLARÉS dans le corps (premier niveau, tout bloc). */
+    private fun appelsOf(node: org.eclipse.jdt.internal.compiler.ast.MethodDeclaration): List<MessageSend> {
+        val resultats = mutableListOf<MessageSend>()
+        fun marcher(instruction: org.eclipse.jdt.internal.compiler.ast.Statement?) {
+            if (instruction == null) return
+            when (instruction) {
+                is MessageSend -> resultats.add(instruction)
+                is Block -> instruction.statements?.forEach { marcher(it) }
+                is IfStatement -> {
+                    marcher(instruction.thenStatement)
+                    marcher(instruction.elseStatement)
+                }
+                is org.eclipse.jdt.internal.compiler.ast.ForStatement -> marcher(instruction.action)
+                is org.eclipse.jdt.internal.compiler.ast.WhileStatement -> marcher(instruction.action)
+                is org.eclipse.jdt.internal.compiler.ast.DoStatement -> marcher(instruction.action)
+                is org.eclipse.jdt.internal.compiler.ast.TryStatement -> {
+                    instruction.tryBlock?.statements?.forEach { marcher(it) }
+                    instruction.finallyBlock?.statements?.forEach { marcher(it) }
+                    for (bloc in instruction.catchBlocks ?: emptyArray()) bloc.statements?.forEach { marcher(it) }
+                }
+                is org.eclipse.jdt.internal.compiler.ast.SynchronizedStatement -> instruction.block?.statements?.forEach { marcher(it) }
+                else -> {}
+            }
+        }
+        node.statements?.forEach { marcher(it) }
+        return resultats
     }
 }

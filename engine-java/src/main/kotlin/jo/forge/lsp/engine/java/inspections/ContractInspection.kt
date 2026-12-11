@@ -109,6 +109,11 @@ public class ContextInspection(
     public val errorsEcj: List<Diagnostic>,
     public val minSdk: Int? = null,
     public val roots: List<String> = emptyList(),
+    /** Les permissions DÉCLARÉES au manifeste du module (chantier F du
+     *  plan de parité Java) : le MissingPermission s'en sert comme
+     *  GARDE — une permission déjà portée par le manifeste ne se
+     *  signale jamais ; vide = contrat muet, l'inspection se TAIT. */
+    public val declaredPermissions: List<String> = emptyList(),
 )
 
 /**
@@ -136,7 +141,16 @@ public class ReporterInspection internal constructor(
      * @return vrai ssi le signalement a été RETENU (non supprimé, profil
      *   actif) — les bancs y vérifient la rétention.
      */
-    public fun signal(range: TextRange, message: String): Boolean {
+    public fun signal(range: TextRange, message: String): Boolean =
+        signal(range, message, emptyList())
+
+    /**
+     * Signale un problème d'inspection AVEC ARGUMENTS STRUCTURÉS (chantier
+     * F du plan de parité Java) : les arguments voyagent jusqu'au
+     * [Diagnostic] — les correctifs les lisent (le chiffre N du NewApi
+     * vit de l'argument, JAMAIS du message localisé, fiche 065).
+     */
+    public fun signal(range: TextRange, message: String, arguments: List<String>): Boolean {
         val severity = profil.severityOf(inspection.id, inspection.severityPerDefaut) ?: return false
         if (suppressions.isRemoved(inspection.id, range)) return false
         if (errorsEcj.any { it.range.startOffset < range.endOffset && range.startOffset < it.range.endOffset }) return false
@@ -147,6 +161,7 @@ public class ReporterInspection internal constructor(
                 range = range,
                 code = inspection.id,
                 source = inspection.provenance,
+                arguments = arguments,
             ),
         )
         return true
@@ -368,6 +383,7 @@ public object EngineInspections {
         ControlResourceType,
         ControlCommitPrefEdits,
         ControlRecycle,
+        ControlMissingPermission,
     )
 
     /** Kill-switch du plan de gouvernance (drapeau + repli documentés). */
@@ -400,6 +416,7 @@ public object EngineInspections {
         profil: ProfilInspections = ProfilInspections.DEFAUT,
         minSdk: Int? = null,
         racines: List<String> = emptyList(),
+        permissionsDeclares: List<String> = emptyList(),
     ): List<Diagnostic> {
         if (DISABLED || tree == null) return emptyList()
         if (diagnosticsEcj.any { it.severity == Severity.ERROR && DiagnoseFast.isErrorSyntax(it) }) {
@@ -412,6 +429,7 @@ public object EngineInspections {
             diagnosticsEcj.filter { it.severity == Severity.ERROR },
             minSdk,
             racines,
+            permissionsDeclares,
         )
         val suppressor = SuppressorInspections.of(tree, source)
         val result = mutableListOf<Diagnostic>()

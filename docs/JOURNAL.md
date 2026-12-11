@@ -1495,3 +1495,42 @@ avec compat 0, UNE SEULE fois chacune ; Foo abstraite et Qux
 (abstraite sans implémentation) JAMAIS ; le `new Bar()|` COMPLET ne
 re-propos pas la marche hors de sa place) ; la suite du module ET du
 serveur VERTES ; `checkArchitecture` vert (16 modules).
+
+## Lot L37 — le chantier F du plan de parité Java : le lint des permissions et les correctifs NewApi (2026-12-12)
+
+**Le fil** : le chantier F (§5-F) — le moteur avait `ControlNewApi` (NewApi
++ InlinedApi + ObsoleteSdkInt avec échappatoires @RequiresApi/@TargetApi et
+garde SDK_INT) ; il manquait le reste.
+
+- **F1 `ControlMissingPermission`** : provenance lint, sévérité warning.
+  L'exigence se lit du BINDING (l'annotation `@RequiresPermission` voyage
+  dans le fichier de classe du SDK — `getElementValuePairs()`, les noms
+  `android.permission.*` des valeurs). Le MANIFESTE porte le contrat :
+  `ContractAndroidEngine.declaredPermissions` (nouvelle pièce — les
+  `<uses-permission>` lus par le dérivateur disque) ; gardes : la
+  permission DÉCLARÉE (silence), `@RequiresPermission` sur la méthode
+  englobante (le transfert d'exigence), `@SuppressLint("MissingPermission")`,
+  la VÉRIFICATION runtime (`checkSelfPermission`/`enforcePermission` —
+  scan handled de la méthode). SANS manifeste (contrat muet) :
+  silence honnête.
+- **F2 le correctif `@RequiresApi(N)`** (quickfix.requiresApi) : l'annotation
+  sur la méthode englobante, l'import androidx.annotation en édition ;
+- **F3 le correctif « surround with if (SDK_INT >= N) »** (quickfix.sdkInt) :
+  l'enveloppe de l'INSTRUCTION porteuse, l'import android.os.Build.
+
+F2/F3 marchent sur l'ARGUMENT STRUCTURÉ : le signalement NewApi porte
+désormais le niveau N en argument 0 (`ReporterInspection.signal` étendu
+aux arguments) — JAMAIS du message localisé (fiche 065). La famille
+NEW_API_LINT (alias nommé « NewApi » — le code de l'inspection, PAS un
+ID ecj) route les deux correctifs.
+
+Le catalogue des inspections passe de 15 à 16 (golden du test profil
+mis à jour — l'intention « le profil coupe ou abaisse, jamais monte en
+erreur » est intacte).
+
+Preuves : ChantierFPermissionNewApiTest (6 — l'appel exigeant une
+permission non déclarée vs la permission DÉCLARÉE ; le SILENCE sans
+manifeste ; l'argument structuré « 17 » du NewApi ; le correctif
+@RequiresApi(17) avec son édition d'annotation ; l'enveloppe
+if (SDK_INT >= 17) PORTANT l'instruction originale) ; la suite du
+module ET du serveur VERTES ; `checkArchitecture` vert (16 modules).

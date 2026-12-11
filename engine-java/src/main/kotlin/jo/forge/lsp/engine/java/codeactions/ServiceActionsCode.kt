@@ -95,6 +95,13 @@ public class ServiceActionsCode(
             FamilleProbleme.TYPE_MISMATCH -> {
                 FixersText.insertionCast(source, diagnostic)?.let { result.add(it) }
             }
+            // CHANTIER F (plan de parité Java — §5-F2/F3) : les correctifs
+            // du lint NewApi sur l'ARGUMENT STRUCTURÉ (le chiffre N vit de
+            // l'argument ecj, jamais du message localisé — fiche 065).
+            FamilleProbleme.NEW_API_LINT -> {
+                FixersText.annotationRequiresApi(source, diagnostic)?.let { result.add(it) }
+                FixersText.entourageSdkInt(source, diagnostic)?.let { result.add(it) }
+            }
             FamilleProbleme.UNRESOLVED_REFERENCE -> {
                 // Seul UndefinedType porte des candidats d'import (fiche
                 // 063 : « seuls les noms ressemblant à des TYPES reçoivent
