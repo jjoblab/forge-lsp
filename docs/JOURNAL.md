@@ -1562,3 +1562,44 @@ remplacé par `int` avec l'édition sur SA plage exacte, le cast à
 côté, le silence sur `var`, le nom simple du type générique) ; la
 suite du module ET du serveur VERTES ; `checkArchitecture` vert
 (16 modules).
+
+## Lot L39 — le chantier H du plan de parité Java : les petits écarts de complétion (2026-12-12)
+
+**Le fil** : le chantier H (§5-H) — les DEUX petits écarts de l'analyse
+§2.1 ; avec lui, les HUIT chantiers du plan Java (A→H) SONT EXÉCUTÉS.
+
+- **H1 LES MEMBRES DE TABLEAU** ([membersOfArray]) : `arr.|` propose
+  `length` (champ int, la compatibilité se lit par le NOM de l'attendu
+  — int/long/short/byte/char), `clone()` (retour le type du tableau)
+  et les méthodes PUBLIQUES d'Object (toString, equals, hashCode…)
+  lues par la sonde mémoïsée de java.lang.Object — le binding
+  ArrayBinding est MUET côté ECJ (availableMethods y rend vide), la
+  famille se construit à la main, le JLS la fixe ;
+- **H2 LES VRAIS NOMS DES BINAIRES** : [SourcesAttachees.parametresMethode]
+  localise la déclaration `selector(…)` dans la source du type
+  déclarant (canal src.zip du JDK / sources du SDK), lit la liste des
+  paramètres MOT À MOT (virgules de niveau 0 — les génériques
+  tolérés), rend le DERNIER identifiant de chaque paramètre (le nom).
+  L'ARITÉ concordante seule : une surcharge homonyme d'autre arité ne
+  prête JAMAIS ses noms. Branché dans l'INLAY (CollectorParameters —
+  les binaires recevaient le SILENCE, fiche 023) et l'AIDE DE
+  SIGNATURE (candidate) — jamais de faux noms arg0/arg1, le repli
+  sans canaux reste le silence historique.
+
+LES GOLDENS ADAPTÉS (le comportement change VOLONTAIREMENT — les
+sources attachées du banc JDK sont actives, les binaires reçoivent
+leurs VRAIS noms) : fiche 030 (le hint de TYPE reste unique, le hint
+de paramètre binaire se compte EN PLUS, jamais arg0) ; fiche 002 (les
+hints de CHAÎNAGE purs restent 2, les paramètres binaires en plus,
+jamais arg0).
+
+Preuves : ChantierHArrayEtNomsTest (4 — length/clone/toString/equals
+sur `String[]|`, length champ int sur `int[]|`, l'inlay binaire sans
+faux nom, l'aide de signature binaire sans arg0/arg1) ; les goldens
+030/002 adaptés ; la suite du module ET du serveur VERTES ;
+`checkArchitecture` vert (16 modules).
+
+Avec ce lot, L'EXÉCUTION DU PLAN JAVA EST COMPLÈTE : les HUIT
+chantiers A→H poussés, chacun par son commit, la discipline tenue
+(annonce, preuve par test, journal, checkArchitecture, un chantier
+par poussée).
