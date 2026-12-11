@@ -39,7 +39,14 @@ internal class ContextCompletion internal constructor(
  *  2. **MEMBRE** — le caret vit juste après le point d'un sélecteur
  *     qualifié (le récepteur se typera à la collecte — un récepteur non
  *     typable rend une liste VIDE, D3) ;
- *  3. **NOM** — le reste des positions d'identifiant (le régime de
+ *  3. **TYPE_REFERENCE** (chantier H4 du plan de parité Kotlin) — le
+ *     caret vit dans une référence de TYPE (le type écrit d'une
+ *     déclaration, une entrée de supertype, l'opérande d'un `is`/`as`,
+ *     un argument de type générique — le régime propose des TYPES
+ *     SEULES) ; la sonde APRÈS le membre : les ARGUMENTS d'une
+ *     annotation de type (`@Ann(x = Foo.|`) sont des EXPRESSIONS —
+ *     le sélecteur qualifié y reste un membre ;
+ *  4. **NOM** — le reste des positions d'identifiant (le régime de
  *     repli honnête : locales, membres implicites, types, mots-clés).
  *
  * Les genres CONTEXTUELS v1 (arguments nommés, constantes d'enum des
@@ -84,7 +91,20 @@ internal object CompletionContexts {
             return ContextCompletion(kind = KindContextKotlin.MEMBER, prefix = prefix)
         }
 
-        // 3. NOM : le repli honnête.
+        // 3. TYPE_REFERENCE (chantier H4) : le caret vit DANS une
+        // référence de type — le type écrit d'une déclaration, une
+        // entrée de supertype, l'opérande d'un `is`/`as`, un argument
+        // de générique. La sonde APRÈS le membre (les arguments d'une
+        // annotation de type sont des expressions) et SANS le droit de
+        // nom : une POSITION DE TYPE n'attend qu'un type. La référence
+        // de type VIDE (juste après le `:`) existe dans l'arbre
+        // (récupération d'erreur — zéro de large, après le blanc) : la
+        // sonde saute le blanc qui la précède.
+        typeReferenceCouvrante(tree, move)?.let {
+            return ContextCompletion(kind = KindContextKotlin.TYPE_REFERENCE, prefix = prefix)
+        }
+
+        // 4. NOM : le repli honnête.
         return ContextCompletion(kind = KindContextKotlin.NAME, prefix = prefix)
     }
 
@@ -104,6 +124,52 @@ internal object CompletionContexts {
         val raw = tree.source.subSequence(start, end).toString()
         val withoutWordKey = raw.removePrefix("import")
         return withoutWordKey.trim().substringBeforeLast(' ').trim(' ', '*')
+    }
+
+    /**
+     * La plus profonde RÉFÉRENCE DE TYPE couvrant le caret (chantier H4) :
+     * le type écrit d'une déclaration, une entrée de supertype, un
+     * argument de générique, l'opérande d'un `is`/`as`. La sonde ne
+     * traverse JAMAIS une liste d'arguments d'annotation — le membre
+     * qualifié y a déjà parlé (sonde 2).
+     *
+     * La référence VIDE (juste après le `:`) vit dans l'arbre comme un
+     * nœud ZÉRO DE LARGE posé APRÈS le blanc de frappe (`val v: |` — le
+     * nœud naît à l'offset du prochain jeton) : un caret dans le BLANC
+     * qui PRÉCÈDE IMMÉDIATEMENT une référence de type (aucun autre
+     * caractère entre eux) y vit aussi — c'est la position « le type
+     * n'est pas encore tapé ».
+     *
+     * @param arbre l'arbre du document (la source y vit) ;
+     * @param deplacement l'offset du caret ;
+     * @return la référence de type couvrante ; `null` hors position de
+     * type.
+     */
+    private fun typeReferenceCouvrante(tree: KtFile, move: Int): NodeTree? {
+        couvranteAuPoint(tree.node, move)?.let { return it }
+        // Le caret vit dans le blanc QUI PRÉCÈDE une référence de type :
+        // le premier offset PROPRE après le caret, et la référence qui
+        // naît exactement là (zéro de large ou commençant à cet offset).
+        val prochain = move
+        var fin = move
+        val source = tree.source
+        while (fin < source.length && source[fin].isWhitespace()) fin++
+        if (fin == prochain) return null
+        return couvranteAuPoint(tree.node, fin)?.takeIf { it.start == fin }
+    }
+
+    /** La plus profonde référence de type couvrant l'offset donné. */
+    private fun couvranteAuPoint(root: NodeTree, position: Int): NodeTree? {
+        var found: NodeTree? = null
+        fun walk(node: NodeTree) {
+            if (position < node.start || position > node.end) return
+            if (node.kind == KtNodeTypes.TYPE_REFERENCE) {
+                found = node
+            }
+            node.children.forEach(::walk)
+        }
+        walk(root)
+        return found
     }
 
     /**

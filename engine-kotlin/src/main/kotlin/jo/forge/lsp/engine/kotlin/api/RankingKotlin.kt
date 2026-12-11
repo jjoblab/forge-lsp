@@ -427,6 +427,16 @@ public class ScorerNatureKotlin : ScorerKotlin {
                 else -> 2
             }
 
+        KindContextKotlin.TYPE_REFERENCE ->
+            // H4 — une position de type ne propose QUE des types : la
+            // nature départage SEULEMENT (interface et classe devant
+            // l'annotation — le jeu de H4 n'en propose jamais d'autre).
+            when (nature) {
+                NatureProposalKotlin.CLASSE, NatureProposalKotlin.INTERFACE -> 0
+                NatureProposalKotlin.ANNOTATION -> 1
+                else -> 2
+            }
+
         else -> // NOM, INCONNU
             when (nature) {
                 NatureProposalKotlin.VARIABLE -> 0

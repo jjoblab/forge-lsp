@@ -181,6 +181,20 @@ internal object CompletionPipeline {
                     CompletionSmart.chainsExtensions(
                         tree, univers, link, stack, move, typesAttendus,
                     )
+            } else if (context.kind == KindContextKotlin.TYPE_REFERENCE) {
+                // H4 — le régime de RÉFÉRENCE DE TYPE : une position de
+                // type propose DES TYPES SEULES (projet, pile des this,
+                // catalogue KP8, classpath par préfixe) — jamais de
+                // locales, d'appelables ni de mots-clés.
+                kindEffectif = KindContextKotlin.TYPE_REFERENCE
+                candidates = CompletionTypes.collect(
+                    tree = tree,
+                    univers = univers,
+                    stack = stack,
+                    move = move,
+                    index = index,
+                    viewJvm = viewJvm,
+                )
             } else {
                 kindEffectif = KindContextKotlin.NAME
                 candidates = CompletionNames.collect(

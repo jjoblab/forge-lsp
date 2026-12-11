@@ -1027,3 +1027,35 @@ Preuves : ChantierH1SmartCastsTest (6 — les trois miroirs armés par
 la garde, le type du cast rendu au message, le silence hors garde
 et le silence du générique nullable) ; la suite du module VERTE
 (744 tests).
+
+## Lot L24 — le chantier H4 du plan de parité : TYPE_REFERENCE, un genre à part (2026-12-12)
+
+**Le fil** : le plan §5-H4 — une POSITION DE TYPE (le type écrit
+`val x: Str|`, le paramètre `fun f(p: Use|`, le type de retour,
+l'entrée d'un supertype `class C : Bas|`, l'argument de générique
+`Array<Lis|`) vivait dans le régime de NOM : les locales, les
+appelables et les mots-clés s'y proposaient. Le genre TYPE_REFERENCE
+naît — le régime propose DES TYPES SEULES.
+
+- **LA SONDE APRÈS LE MEMBRE** : les ARGUMENTS d'une annotation de
+  type (`@Ann(x = Foo.|`) sont des EXPRESSIONS — le sélecteur
+  qualifié y reste un membre (la sonde 2 parle d'abord) ; la
+  référence de type ne prend que ce qui lui revient.
+- **LE CAS DU BLANC** : la référence de type VIDE (juste après le
+  `:`) naît dans l'arbre comme un nœud ZÉRO DE LARGE posé après le
+  blanc de frappe — un caret dans le blanc qui PRÉCÈDE une référence
+  de type y vit aussi (la position « le type n'est pas encore tapé »).
+- **LE RÉGIME** ([CompletionTypes]) : les types IMBRIQUÉS de la
+  pile des this, les types du PROJET (nature lue du modèle), le
+  CATALOGUE KP8 (borné à préfixe vide — l'honnêteté du plafond du
+  régime de nom) et le CLASSPATH par préfixe (auto-import) — jamais
+  de locales, jamais d'appelables, jamais de mots-clés.
+- **LE PESEUR DE NATURE** : le genre TYPE_REFERENCE départage
+  interface/classe (0) devant annotation (1) — le reste ne s'y
+  propose pas.
+
+Preuves : ChantierH4TypeReferenceTest (7 — les quatre familles de
+positions, le projet par nom simple et sa nature, le blanc après le
+deux-points, les preuves négatives : l'initialiseur et l'argument
+d'appel restent le régime de nom avec leur jeu d'expression) ; la
+suite du module VERTE.
