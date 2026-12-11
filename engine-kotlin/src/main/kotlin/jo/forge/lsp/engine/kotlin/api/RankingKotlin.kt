@@ -214,6 +214,14 @@ public class ChainRankingKotlin(
             // bougent PAS).
             ScorerAppelableKotlin(),
             ScorerDistanceReceveurKotlin(),
+            // CHANTIER C3 (plan de parité Kotlin) : à égalité d'appelable
+            // et de distance, la candidate DÉJÀ EN PORTÉE (aucun import à
+            // ajouter) précède celle qui en exige un — le signal naît à la
+            // COLLECTE (le régime de nom sait si le FQCN est déjà importé
+            // ou au paquet du document) ; CONSTANT (0) quand l'espace ne
+            // porte AUCUN candidat à import — les autres régimes ne se
+            // réordonnent pas.
+            ScorerInScopeKotlin(),
             ScorerLengthKotlin(),
             ScorerAlphabetiqueKotlin(),
             statistics?.let { ScorerStatisticsKotlin(it) },
@@ -468,6 +476,23 @@ public class ScorerDistanceReceveurKotlin : ScorerKotlin {
 
     override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
         proposal.distanceReceveur
+}
+
+/**
+ * Le peseur EN PORTÉE (chantier C3 du plan de parité Kotlin — le
+ * `usefulImports`/already-in-scope de l'atelier de référence) : à
+ * égalité de poids d'appelable et de distance, la candidate dont
+ * l'acceptation n'ajoute AUCUN import (0) précède celle qui en exige
+ * un (1) — « la complétion qui ne touche pas au préambule d'abord ».
+ * Constant (0) quand l'espace ne porte AUCUN candidat à import : les
+ * régimes où l'import ne voyage pas (membres, mots-clés) ne se
+ * réordonnent PAS.
+ */
+public class ScorerInScopeKotlin : ScorerKotlin {
+    override val name: String = "inScope"
+
+    override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
+        if (proposal.inScope) 0 else 1
 }
 
 /** Le peseur ALPHABÉTIQUE : départage déterministe (jamais de classement instable). */

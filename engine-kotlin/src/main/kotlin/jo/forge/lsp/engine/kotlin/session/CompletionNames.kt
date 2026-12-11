@@ -91,14 +91,32 @@ internal object CompletionNames {
         val prefix = CompletionContexts.prefixAuPoint(tree.node, move)
         val proposals = LinkedHashMap<String, ProposalKotlin>()
 
+        // CHANTIER C3 (plan de parité Kotlin) : les FQCN DÉJÀ EN
+        // PORTÉE du document — les directives d'import écrites (chemins
+        // qualifiés exacts) et le PAQUET du document ; les paquets par
+        // DÉFAUT (kotlin.* et ses sous-paquets, java.lang.*) s'y
+        // ajoutent (une classe de ces paquets s'accept SANS import).
+        val importedPaths = tree.imports()
+            .mapNotNull { it.nameQualifie() }
+            .toSet()
+
         fun place(label: String, nature: NatureProposalKotlin, detail: String? = null, fqcnImport: String? = null) {
             if (label.isEmpty() || label in proposals) return
             if (prefix.isNotEmpty() && !label.startsWith(prefix)) return
+            val candidatePackage = fqcnImport?.substringBeforeLast('.')
+            val defaultImported = candidatePackage != null && (
+                candidatePackage == "kotlin" || candidatePackage.startsWith("kotlin.") ||
+                    candidatePackage == "java.lang" || candidatePackage.startsWith("java.lang.")
+                )
             proposals[label] = ProposalKotlin(
                 label = label,
                 nature = nature,
                 detail = detail,
                 fqcnImport = fqcnImport,
+                inScope = fqcnImport == null ||
+                    fqcnImport in importedPaths ||
+                    candidatePackage == univers.pkg ||
+                    defaultImported,
             )
         }
 
