@@ -5,7 +5,6 @@ import jo.forge.lsp.engine.xml.api.DiagnosticXml
 import jo.forge.lsp.engine.xml.api.SeverityXml
 import jo.forge.lsp.engine.xml.api.ViewNamesXml
 import jo.forge.lsp.engine.xml.catalog.CatalogPlateforme
-import jo.forge.lsp.engine.xml.completion.CompletionXml
 import jo.forge.lsp.engine.xml.parse.DocumentXml
 import jo.forge.lsp.engine.xml.parse.XmlElement
 
@@ -18,8 +17,10 @@ import jo.forge.lsp.engine.xml.parse.XmlElement
  *
  * Garde X4 : vue de noms absente (index froid) ou catalogue absent →
  * SILENCE — jamais de « classe inconnue » à chaud ; les balises
- * SPÉCIALES du layout et les balises pleinement QUALIFIÉES inconnues
- * du classpath restent couvertes par la vue de noms.
+ * SPÉCIALES du layout (LA liste partagée [ReglesLayout.BALISES_SPECIALES]
+ * — gonfleur ET data-binding : l'exemption de tailles et la garde
+ * inconnue ne divergent JAMAIS, chantier A) et les balises pleinement
+ * QUALIFIÉES inconnues du classpath restent couvertes par la vue de noms.
  */
 internal object ReglesTagUnknown {
     /**
@@ -69,7 +70,7 @@ internal object ReglesTagUnknown {
 
     /** Balise CANDIDATE à la vérification de classe (pas une spéciale). */
     private fun isBaliseOfClass(element: XmlElement): Boolean =
-        element.name !in CompletionXml.BALISES_SPECIALES_NAMES && !element.name.contains('.')
+        element.name !in ReglesLayout.BALISES_SPECIALES && !element.name.contains('.')
 
     /**
      * La balise est-elle CONNUE (catalogue par nom simple, ou vue de

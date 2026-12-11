@@ -17,7 +17,10 @@ import jo.forge.lsp.engine.xml.api.RangePliableXml
 import jo.forge.lsp.engine.xml.api.RangeRenamableXml
 import jo.forge.lsp.engine.xml.api.ProposalCompletionXml
 import jo.forge.lsp.engine.xml.api.SeverityXml
+import jo.forge.lsp.engine.xml.api.SignatureHelpXml
 import jo.forge.lsp.engine.xml.api.SymbolDocumentXml
+import jo.forge.lsp.engine.xml.api.InlayHintXml
+import jo.forge.lsp.engine.xml.api.TokenSemanticXml
 import jo.forge.lsp.engine.xml.catalog.CataloguesPartages
 import jo.forge.lsp.engine.xml.completion.RankingXml
 import jo.forge.lsp.engine.xml.completion.CompletionAnimateursXml
@@ -25,6 +28,7 @@ import jo.forge.lsp.engine.xml.completion.CompletionAnimationsXml
 import jo.forge.lsp.engine.xml.completion.CompletionCouleursXml
 import jo.forge.lsp.engine.xml.completion.CompletionDrawablesXml
 import jo.forge.lsp.engine.xml.completion.CompletionEntriesXml
+import jo.forge.lsp.engine.xml.completion.CompletionManifesteXml
 import jo.forge.lsp.engine.xml.completion.CompletionMenusXml
 import jo.forge.lsp.engine.xml.completion.CompletionNavigationXml
 import jo.forge.lsp.engine.xml.completion.CompletionPolicesXml
@@ -40,11 +44,15 @@ import jo.forge.lsp.engine.xml.completion.CompletionXml
 import jo.forge.lsp.engine.xml.context.Context
 import jo.forge.lsp.engine.xml.context.ContextCursor
 import jo.forge.lsp.engine.xml.parse.ParseurXml
+import jo.forge.lsp.engine.xml.parse.XmlAttribute
 import jo.forge.lsp.engine.xml.parse.XmlElement
 import jo.forge.lsp.engine.xml.plis.PlisDocumentXml
 import jo.forge.lsp.engine.xml.resolution.ReferencesXml
+import jo.forge.lsp.engine.xml.resources.IndexReferences
 import jo.forge.lsp.engine.xml.resources.IndexResources
 import jo.forge.lsp.engine.xml.rules.KindDocument
+import jo.forge.lsp.engine.xml.rules.ReglesAttributs
+import jo.forge.lsp.engine.xml.rules.ReglesLayout
 import jo.forge.lsp.engine.xml.rules.ReglesManifest
 import jo.forge.lsp.engine.xml.rules.ReglesReferences
 import jo.forge.lsp.engine.xml.rules.ReglesStructure
@@ -89,6 +97,7 @@ internal class SessionLanguageXmlImpl(
     private val parseur: ParseurXml,
     private val catalogues: CataloguesPartages = CataloguesPartages(),
     private val indexResources: IndexResources = IndexResources(),
+    private val indexReferences: IndexReferences = IndexReferences(),
 ) : jo.forge.lsp.engine.xml.api.XmlLanguageSession {
     /** Documents ouverts : URI → dernier texte + DOM. */
     private val documents = ConcurrentHashMap<String, DocumentOpened>()
@@ -159,6 +168,17 @@ internal class SessionLanguageXmlImpl(
                     classpath?.viewNames,
                 ),
             )
+            // Chantier B du plan de parité XML : la VALIDITÉ des
+            // attributs (inconnu sur balise connue + valeur hors
+            // ensemble fermé) — même preuve partagée que la complétion.
+            diagnostics.addAll(
+                ReglesAttributs.diagnose(document.document, catalogCurrent()),
+            )
+            // Chantier G1 : l'ENFANT ILLÉGAL — une vue non-ViewGroup qui
+            // contient une vue (la chaîne du catalogue le prouve).
+            elementsOf(document.document).forEach { element ->
+                ReglesLayout.regleEnfantIllegal(element, catalogCurrent(), diagnostics)
+            }
         }
         // Publication : ordre du document (stable — le recouvrement
         // précède les règles au même décalage par construction du
@@ -191,6 +211,11 @@ internal class SessionLanguageXmlImpl(
             // — le fournisseur a déjà explosé les AAR).
             indexResources.definirRTxt(classpath.filesRTxt)
         }
+        // Chantier F2 du plan de parité XML : l'index des RÉFÉRENCES du
+        // disque (res/ XML fermé + R.type.name du code) suit les MÊMES
+        // racines — scan incrémental mtime, TOUJOURS synchrone (une
+        // passe légère, les deltas seuls sont re-payés).
+        indexReferences.definir(classpath.rootsSources)
     }
 
     /**
@@ -210,10 +235,11 @@ internal class SessionLanguageXmlImpl(
     private fun catalogCurrent() = catalogues.catalog(classpath?.directoryPlateforme)
 
     /**
-     * Complétion à [decalage] (XE2/XE3/XE4/XE5) — le scanner de contexte
-     * tranche la ZONE, les contributeurs fusionnent PAR GENRE (chacun
-     * délégué à sa méthode privée : LAYOUT, VALUES, DRAWABLE, MENU) ;
-     * le manifest reste sans complétion (règles seules).
+     * Complétion à [decalage] (XE2/XE3/XE4/XE5 + chantier D du plan de
+     * parité XML : le MANIFESTE par catalogue curé) — le scanner de
+     * contexte tranche la ZONE, les contributeurs fusionnent PAR GENRE
+     * (chacun délégué à sa méthode privée : LAYOUT, VALUES, DRAWABLE,
+     * MENU, MANIFEST…).
      *
      * Exemption detekt ciblée (règle 16) : ReturnCount — les sorties
      * sont les RÉGIMES distincts (session fermée, document inconnu,
@@ -233,9 +259,10 @@ internal class SessionLanguageXmlImpl(
     }
 
     /**
-     * Dispatch PAR GENRE de complétion (le manifest : règles seules,
-     * jamais complété) — scindé en DEUX générations pour garder le
-     * couplage lisible : XE2-XE5 (v0.118-0.121) puis XP12 (v0.134.10).
+     * Dispatch PAR GENRE de complétion — scindé en DEUX générations
+     * pour garder le couplage lisible : XE2-XE5 (v0.118-0.121) puis
+     * XP12 (v0.134.10) ; le MANIFESTE rejoint les genres complétés au
+     * chantier D du plan de parité XML (catalogue curé par table).
      */
     private fun completionPerKind(
         kind: KindDocument,
@@ -249,6 +276,8 @@ internal class SessionLanguageXmlImpl(
             KindDocument.DRAWABLE -> completionDrawable(context)
 
             KindDocument.MENU -> completionMenu(context)
+
+            KindDocument.MANIFEST -> completionManifeste(context)
 
             else -> completionKindExtended(kind, context)
         }
@@ -276,7 +305,7 @@ internal class SessionLanguageXmlImpl(
             else -> emptyList()
         }
 
-    /** Genres dont la complétion est branchée (le manifest : règles seules). */
+    /** Genres dont la complétion est branchée. */
     private companion object {
         /** Nombre maximum de vues projet proposées en complétion de balise (XP5). */
         private const val LIMIT_VIEWS_PROJECT: Int = 50
@@ -287,6 +316,7 @@ internal class SessionLanguageXmlImpl(
                 KindDocument.VALUES,
                 KindDocument.DRAWABLE,
                 KindDocument.MENU,
+                KindDocument.MANIFEST,
                 KindDocument.COULEUR,
                 KindDocument.ANIMATION,
                 KindDocument.ANIMATEUR,
@@ -296,6 +326,22 @@ internal class SessionLanguageXmlImpl(
                 KindDocument.POLICE,
             )
     }
+
+    /**
+     * Complétion MANIFESTE (chantier D du plan de parité XML) — le
+     * catalogue CURÉ : balises enfants admissibles du parent, attributs
+     * de la balise, valeurs fermées connues.
+     */
+    private fun completionManifeste(context: Context): List<ProposalCompletionXml> =
+        when (context) {
+            is Context.NameOfBalise -> CompletionManifesteXml.balises(context)
+
+            is Context.NameAttribute -> CompletionManifesteXml.attributes(context)
+
+            is Context.Value -> CompletionManifesteXml.values(context)
+
+            Context.Muet -> emptyList()
+        }
 
     /** Complétion VALUES (XE4) — entrées nommées, styles du parent. */
     private fun completionValues(context: Context): List<ProposalCompletionXml> =
@@ -599,6 +645,32 @@ internal class SessionLanguageXmlImpl(
         document.roots.asSequence().flatMap { sequenceOf(it) + it.descendants().asSequence() }
 
     /**
+     * Attribut dont le NOM commence à [decalage] (chantier B — le
+     * correctif SUPPRIMER vise l'attribut porteur du diagnostic
+     * `xml.attributInconnu`), `null` sinon.
+     */
+    private fun attributeOf(
+        document: jo.forge.lsp.engine.xml.parse.DocumentXml,
+        offset: Int,
+    ): XmlAttribute? =
+        elementsOf(document)
+            .flatMap { it.attributes.asSequence() }
+            .firstOrNull { it.rangeName.start == offset }
+
+    /**
+     * Attribut dont la VALEUR commence à [decalage] (chantier G — le
+     * correctif EXTRAIT vise le littéral du diagnostic
+     * `xml.texteEnDur`), `null` sinon.
+     */
+    private fun attributeOfValue(
+        document: jo.forge.lsp.engine.xml.parse.DocumentXml,
+        offset: Int,
+    ): XmlAttribute? =
+        elementsOf(document)
+            .flatMap { it.attributes.asSequence() }
+            .firstOrNull { it.rangeValue?.start == offset }
+
+    /**
      * Définitions à [decalage] (XE3) — la référence `@type/nom` saute
      * au `res/values` DÉCLARANT (projet uniquement : les ressources
      * framework n'ont pas de source locale).
@@ -608,8 +680,43 @@ internal class SessionLanguageXmlImpl(
         offset: Int,
     ): List<LocationXml> {
         val document = if (closed) null else documents[uri]
+        // Chantier F3 : la valeur de CLASSE (tools:context,
+        // app:layoutManager) mène à la classe par la COUTURE de
+        // l'hôte (la résolution vit côté moteurs Java/Kotlin).
+        document?.let { definitionDeClasse(it, offset)?.let { classe -> return listOf(classe) } }
         val reference = document?.let { referenceAuCursor(it, offset) }
         return reference?.let { ReferencesXml.definitions(it, indexResources) } ?: emptyList()
+    }
+
+    /** Attributs porteurs d'une CLASSE (chantier F3 — valeurs FQCN). */
+    private val ATTRIBUTS_DE_CLASSE: Set<String> =
+        setOf("tools:context", "app:layoutManager")
+
+    /**
+     * La DÉFINITION d'une valeur de CLASSE (chantier F3) :
+     * `tools:context="com.exemple.MainActivity"` ou
+     * `app:layoutManager="…"` — la couture [ClasspathXml.classLocations]
+     * de l'hôte résout le FQCN vers son fichier déclarant ; sans
+     * couture ou classe inconnue : `null` (la règle de ressource suit
+     * son cours). `android:onClick` (une MÉTHODE, pas une classe)
+     * reste hors périmètre — la couture ne résout que des classes.
+     */
+    private fun definitionDeClasse(
+        document: DocumentOpened,
+        offset: Int,
+    ): LocationXml? {
+        val locations = classpath?.classLocations ?: return null
+        val element = elementSub(document.document, offset) ?: return null
+        val attribute =
+            element.attributes.firstOrNull { attribute ->
+                attribute.name in ATTRIBUTS_DE_CLASSE &&
+                    attribute.rangeValue != null &&
+                    offset > attribute.rangeValue!!.start &&
+                    offset <= attribute.rangeValue!!.end
+            } ?: return null
+        val fqcn = attribute.value?.trim()?.removePrefix(".") ?: return null
+        if (fqcn.isEmpty()) return null
+        return locations.locationPerName(fqcn)?.let { uri -> LocationXml(uri, 0, 0) }
     }
 
     /** Élément le plus profond dont une PLAGE (nom/attribut) couvre le curseur. */
@@ -664,6 +771,36 @@ internal class SessionLanguageXmlImpl(
                     }
                 }
 
+                jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml.ATTRIBUTE_UNKNOWN -> {
+                    // Chantier B : l'attribut visé (son nom commence au
+                    // décalage du diagnostic) — le correctif SUPPRIME
+                    // nom + valeur + blanc séparateur.
+                    attributeOf(document.document, offsetOfDiagnostic)?.let {
+                        quickfixes.addAll(QuickfixesXml.supprimerAttribut(document.text, it))
+                    }
+                }
+
+                jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml.TAILLES_MANQUANTES -> {
+                    // Chantier G4 : l'élément visé (son nom commence au
+                    // décalage du diagnostic) — le correctif INSÈRE les
+                    // tailles manquantes après le dernier attribut.
+                    elementsOf(document.document)
+                        .firstOrNull { it.rangeName.start == offsetOfDiagnostic }
+                        ?.let { element ->
+                            quickfixes.addAll(QuickfixesXml.ajouterTailles(document.text, element))
+                        }
+                }
+
+                jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml.TEXTE_EN_DUR -> {
+                    // Chantier G3 : la VALEUR visée commence au décalage
+                    // du diagnostic — le correctif EXTRAIT le littéral
+                    // vers @string/… (l'entrée values voyage dans le
+                    // colis data, créée par l'hôte).
+                    attributeOfValue(document.document, offsetOfDiagnostic)?.let {
+                        quickfixes.addAll(QuickfixesXml.extraireVersString(it))
+                    }
+                }
+
                 else -> Unit
             }
         }
@@ -684,17 +821,90 @@ internal class SessionLanguageXmlImpl(
         }
 
     /**
-     * Plages pliables (XP11) — miroir DOM → foldingRange LSP. Le travail
-     * de collecte vit dans [jo.forge.lsp.engine.xml.plis.PlisDocumentXml] ; la session
-     * ne fait que piocher le document courant. Document inconnu/fermé :
-     * liste VIDE.
+     * Plages pliables (XP11 + chantier I du plan de parité XML) —
+     * miroir DOM → foldingRange LSP. Le travail de collecte vit dans
+     * [jo.forge.lsp.engine.xml.plis.PlisDocumentXml] (les balises
+     * fermées ET les commentaires multi-lignes) ; la session pioche le
+     * document courant. Document inconnu/fermé : liste VIDE.
      */
     override fun rangesPliables(uri: String): List<RangePliableXml> =
         if (closed) {
             emptyList()
         } else {
-            documents[uri]?.let { PlisDocumentXml.since(it.document) } ?: emptyList()
+            documents[uri]?.let { PlisDocumentXml.since(it.document, it.text) } ?: emptyList()
         }
+
+    /**
+     * Jetons sémantiques (chantier H du plan de parité XML) — la
+     * coloration par la PREUVE vit dans [ColoringSemanticXml] ; la
+     * session pioche le document courant. Document inconnu/fermé :
+     * liste VIDE (la PARTIE parsable d'un document cassé se rend).
+     */
+    override fun tokensSemantic(uri: String): List<TokenSemanticXml> =
+        if (closed) {
+            emptyList()
+        } else {
+            documents[uri]?.let { ColoringSemanticXml.tokens(it.document) } ?: emptyList()
+        }
+
+    /**
+     * Indices inlay (chantier E du plan de parité XML) — l'aperçu de
+     * la valeur RÉSOLUE d'une référence, borné à 30 caractères, ancré
+     * après le guillemet fermant. Le calcul vit dans [IndicesInlay] ;
+     * la session pioche le document courant. Document inconnu/fermé :
+     * liste VIDE.
+     */
+    override fun indicesInlay(uri: String): List<InlayHintXml> =
+        if (closed) {
+            emptyList()
+        } else {
+            documents[uri]?.let {
+                IndicesInlay.since(it.document, it.text, indexResources)
+            } ?: emptyList()
+        }
+
+    /**
+     * Aide de signature de VALEUR (chantier E) — le FORMAT de
+     * l'attribut et son ENSEMBLE FERMÉ, la même preuve que la règle
+     * B2 (le registre du catalogue, layout seul). `null` hors valeur
+     * ou sans preuve.
+     */
+    override fun aideSignature(
+        uri: String,
+        offset: Int,
+    ): SignatureHelpXml? {
+        if (closed) return null
+        val document = documents[uri] ?: return null
+        if (KindDocument.sinceUri(uri) != KindDocument.LAYOUT) return null
+        val context = ContextCursor.analyze(document.text, offset, document.document)
+        if (context !is Context.Value) return null
+        val element = context.element ?: return null
+        val catalog = catalogCurrent() ?: return null
+        // La preuve de la BALISE (même garde que B1/B2 : sans chaîne
+        // connue, la signature ne se prouve pas).
+        if (catalog.chainOf(element.name) == null) return null
+        val attr = catalog.attributes[context.attribute.substringAfter(':')] ?: return null
+        // Les PARTIES : le format, les énumérations, les fanions (le
+        // booléen se déploie en true|false).
+        val parties =
+            when {
+                attr.formats == setOf("boolean") && attr.enumerations.isEmpty() &&
+                    attr.fanions.isEmpty() ->
+                    listOf("true", "false")
+
+                else -> attr.formats.sorted() + attr.enumerations + attr.fanions
+            }
+        if (parties.isEmpty()) return null
+        val active =
+            parties
+                .indexOfFirst { value -> value.startsWith(context.prefixTape) }
+                .let { if (it < 0) 0 else it }
+        return SignatureHelpXml(
+            label = "${context.attribute} = ${parties.joinToString(" | ")}",
+            valeurs = parties,
+            valeurActive = active,
+        )
+    }
 
     /**
      * Plage renommable (S3 — rename borné des entrées values) — le
@@ -732,11 +942,12 @@ override fun rename(uri: String, offset: Int): List<LocationXml> {
     }
 
     /**
-     * Références d'une ressource projet (lot L3) — le calcul vit dans
-     * [ReferencesOccurrencesXml] (même preuve que le renommage borné :
-     * déclarations de l'index, références des documents ouverts) ; la
-     * session pioche le document courant et file les tampons OUVERTS
-     * en copie. Document inconnu/fermé : liste VIDE.
+     * Références d'une ressource projet (lot L3 + chantier F2) — le
+     * calcul vit dans [ReferencesOccurrencesXml] (déclarations de
+     * l'index, références des documents ouverts PUIS du DISQUE —
+     * res/ fermé et `R.type.name` du code Java/Kotlin) ; la session
+     * pioche le document courant et file les tampons OUVERTS en
+     * copie. Document inconnu/fermé : liste VIDE.
      */
     @Suppress("ReturnCount")
     override fun references(
@@ -753,6 +964,7 @@ override fun rename(uri: String, offset: Int): List<LocationXml> {
                 offset,
                 indexResources,
                 documents.mapValues { (_, doc) -> doc.text },
+                indexReferences,
             )
         return ReferencesOccurrencesXml.locations(occurrences, includeDeclaration)
     }
@@ -787,7 +999,14 @@ override fun rename(uri: String, offset: Int): List<LocationXml> {
 override fun formatter(uri: String, tailleIndentation: Int): List<EditXml> {
         if (closed) return emptyList()
         val document = documents[uri] ?: return emptyList()
-        return FormatXml.editer(document.document, document.text, tailleIndentation)
+        // Chantier C : le GENRE décide du régime (un attribut par ligne
+        // en layout/manifest, IF_LONG en values, blocs du manifest).
+        return FormatXml.editer(
+            document.document,
+            document.text,
+            tailleIndentation,
+            KindDocument.sinceUri(uri),
+        )
     }
 
     /**
@@ -805,7 +1024,14 @@ override fun formatter(uri: String, tailleIndentation: Int): List<EditXml> {
     ): List<EditXml> {
         if (closed) return emptyList()
         val document = documents[uri] ?: return emptyList()
-        return FormatXml.editer(document.document, document.text, tailleIndentation, startRange, endRange)
+        return FormatXml.editer(
+            document.document,
+            document.text,
+            tailleIndentation,
+            startRange,
+            endRange,
+            KindDocument.sinceUri(uri),
+        )
     }
 
     /**
@@ -880,6 +1106,7 @@ override fun formatter(uri: String, tailleIndentation: Int): List<EditXml> {
         indexResources.definir(classpathCurrent.rootsSources)
         indexResources.definirAar(classpathCurrent.rootsAar)
         indexResources.definirRTxt(classpathCurrent.filesRTxt)
+        indexReferences.definir(classpathCurrent.rootsSources)
     }
 
     override fun close() {

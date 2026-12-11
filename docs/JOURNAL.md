@@ -1306,6 +1306,7 @@ Avec ce lot, les TROIS analyses prévues (Kotlin, Java, XML) sont
 livrées ; l'exécution suit l'ordre des plans (chantiers Java puis XML,
 le renommage global en attente).
 
+
 ## Lot L32 — le chantier A du plan de parité Java : le rangement des membres, les quatre signaux (2026-12-12)
 
 **Le fil** : le premier chantier d'exécution du plan Java (§5-A) —
@@ -1603,3 +1604,374 @@ Avec ce lot, L'EXÉCUTION DU PLAN JAVA EST COMPLÈTE : les HUIT
 chantiers A→H poussés, chacun par son commit, la discipline tenue
 (annonce, preuve par test, journal, checkArchitecture, un chantier
 par poussée).
+
+
+## Lot L32 — le chantier A du plan de parité XML : la garde data-binding (2026-12-12)
+
+**Le fil** : le plan XML §5-A — le BUG d'asymétrie : l'exemption de
+tailles connaissait les balises du lieur data-binding
+(`<layout>`/`<data>`/`<variable>`/`<import>`) mais la garde « balise
+inconnue » NON — un layout data-binding pouvait signaler
+`xml.tagInconnu` sur son propre conteneur. La preuve d'asymétrie vivait
+dans DEUX listes parallèles (`ReglesLayout.BALISES_SPECIALES` contre
+`CompletionXml.BALISES_SPECIALES_NAMES` via `ReglesTagUnknown`).
+
+- **UNE SEULE LISTE PARTAGÉE FAIT FOI** : [ReglesLayout.BALISES_SPECIALES]
+  (les HUIT balises — gonfleur ET data-binding) devient `internal` et
+  nourrit la garde de [ReglesTagUnknown] ; la liste de PROPOSITIONS de
+  la complétion ([CompletionXml.BALISES_SPECIALES_NAMES], les QUATRE
+  balises du gonfleur) reste DISTINCTE et documentée comme telle — on
+  ne PROPOSE pas le data-binding à la frappe (la référence non plus),
+  on ne le SIGNALE pas non plus.
+- **LA GARDE S'ÉTEND AU LIEUR** : `<layout><data><variable/>…`
+  ne déclenche JAMAIS `xml.tagInconnu` — la balise réellement inconnue
+  signale TOUJOURS (le négatif vit à côté du positif dans le même
+  test de symétrie : les DEUX règles traversent le MÊME document, les
+  marqueurs ne visent QUE l'inconnue).
+
+Preuves : ChantierAGardeDataBindingTest (5 — le layout data-binding
+complet silencieux, la racine `<layout>` seule aussi, l'inconnue
+signalée dans un layout data-binding, les quatre balises du gonfleur
+toujours couvertes, la SYMÉTRIE : exemption de tailles et garde
+inconnue ne divergent jamais sur le même document) ;
+`checkArchitecture` vert (16 modules) ; la suite du module ET du
+serveur VERTE.
+
+## Lot L33 — le chantier B du plan de parité XML : la validité des attributs (2026-12-12)
+
+**Le fil** : le plan XML §5-B — le plus grand écart de VALIDATION : un
+attribut inconnu sur une balise connue et une valeur hors ensemble
+fermé passaient SILENCIEUX. Le catalogue des styleables qui nourrissait
+déjà la complétion devient la PREUVE PARTAGÉE des deux règles et du
+contributeur — trois pièces naissent :
+
+- **LA PREUVE PARTAGÉE [AttributsAdmissibles]** : l'ensemble admissible
+  d'un élément (styleables de sa chaîne de classes + mise en page du
+  PARENT `<classe>_Layout` + universels du gonfleur) vit UNE fois —
+  [CompletionXml.attributes] le consomme désormais (comportement
+  inchangé) et les règles aussi : ce que la complétion PROPOSE, la règle
+  l'ACCEPTE, et réciproquement — jamais de contradiction possible entre
+  proposition et diagnostic.
+- **B1 `xml.attributInconnu`** (AVERTISSEMENT, layout seul) : un
+  attribut préfixé `android:` absent de la preuve — correctif
+  SUPPRIMER l'attribut (nom + valeur + blanc séparateur, arrêté au
+  premier saut de ligne — une balise multi-lignes garde son retrait),
+  servi par la session au décalage du diagnostic.
+- **B2 `xml.valeurHorsEnsemble`** (AVERTISSEMENT) : valeur littérale
+  hors ENSEMBLE FERMÉ — énumérations pures, fanions purs (combinaisons
+  `|` éprouvées morceau par morceau), booléens purs ; le message liste
+  les valeurs attendues (≤ 8). Un registre NON fermé (un autre format
+  déclaré : `dimension` + énumérations de `layout_width`) reste
+  silencieux — jamais de faux positif.
+
+La couture CONSERVATRICE (X4) est totale : catalogue absent, balise
+inconnue du catalogue, chaîne sans styleable porteur, attribut sans
+préfixe `android:` (`tools:`/`app:`/`xmlns:`/nus), balise EN ÉDITION,
+valeur de référence (`@…`/`?…`/`@{…}`), attribut déjà inconnu (pas de
+second marqueur en cascade) : SILENCE.
+
+Preuves : ChantierBValiditeAttributsTest (13 — l'inconnu signalé sur le
+nom, les admissibles de la chaîne ET de la mise en page du parent
+silencieux, la balise inconnue/spéciale silencieuse, les attributs hors
+`android:` jamais éprouvés, l'énumération hors ensemble listée, le
+fanion combiné et son morceau fautif, le booléen, le registre non
+fermé silencieux, les valeurs de référence silencieuses, l'inconnu sans
+cascade, la preuve partagée complétion ≡ règle) et
+ChantierBQuickfixAttributTest (3 — le correctif supprime nom + valeur +
+blanc sans toucher au voisin, le silence honnête sans classpath, la
+règle hors layout muette) ; `checkArchitecture` vert (16 modules) ; la
+suite du module ET des serveurs VERTE.
+
+## Lot L34 — le chantier C du plan de parité XML : le formatage Android Studio (2026-12-12)
+
+**Le fil** : le plan XML §5-C — le plus grand écart VISIBLE : notre
+formateur ré-IDENTAIT, la référence ré-ORGANISE. [ReorganisationXml]
+naît en TROIS passes d'éditions neutres (décalages du texte original,
+jamais superposées, jamais hors plage — DISJOINTES du blanc de tête
+que la ré-indentation possède) :
+
+- **L'ORDRE CANONIQUE des attributs** (tous genres) : `xmlns:android`
+  > autres xmlns > `android:id` > `android:name` > `name` > `style` >
+  non-préfixés > `layout_width` > `layout_height` > `layout_*` >
+  `width`/`height` > `android:*` > reste — un ÉCHANGE des PAIRES
+  `nom="valeur"` (le texte de la paire voyage ENTIER : le contenu des
+  valeurs n'est JAMAIS retouché), tri STABLE (les ex-æquo gardent
+  l'ordre du document) ;
+- **LE RE-LIGNE** : un attribut par ligne (dès DEUX) en LAYOUT et
+  MANIFEST, la première ligne comprise — la convention visuelle Android
+  Studio ; VALUES en IF_LONG (l'ouvrante > 100 caractères, la
+  convention de largeur d'Android Studio — l'entrée courte reste en
+  ligne) ; les autres genres ne re-lignent pas (l'ordre seul s'applique
+  — interprétation conservatrice, le plan ne détaille que ces trois
+  genres) ;
+- **LES BLOCS du MANIFEST** : une ligne VIDE entre enfants directs de
+  `<manifest>`/`<application>` de genres DIFFÉRENTS (les homonymes
+  restent collés — deux `<activity>` voisines ne se séparent pas).
+
+Les zones INTOUCHABLES tiennent : `xml:space="preserve"` (l'élément
+ou un ancêtre) n'est ni ré-ordonné ni re-ligné (les espaces y sont
+signifiants), un séparateur qui porte du TEXTE ne reçoit jamais
+d'édition (contenu mixte), le refus honnête sur document cassé est
+conservé. Le GENRE entre dans le formateur (la session le déduit de
+l'URI — les trois signatures de [FormatXml.editer] le portent, repli
+AUTRE = ordre seul).
+
+Preuves : ChantierCFormatageStudioTest (11 — le golden LAYOUT complet
+(ordre + un-par-ligne + retrait), le golden MANIFEST (blocs séparés,
+homonymes collés, un-par-ligne), VALUES court en ligne / long
+re-ligné, l'ordre seul en drawable, preserve intouché, le contenu des
+valeurs intact, le refus sur document cassé, L'IDEMPOTENCE (le second
+passage ne produit RIEN — layout, manifest et values), la PLAGE
+sacrée (les éditions dedans, l'élément à cheval épargné)) ;
+`checkArchitecture` vert (16 modules) ; la suite du module ET des
+serveurs VERTE.
+
+## Lot L35 — le chantier G du plan de parité XML : les règles manquantes (2026-12-12)
+
+**Le fil** : le plan XML §5-G — quatre familles que la référence servait
+et que nous ne servions pas. TROIS règles et DEUX correctifs naissent :
+
+- **G1 `xml.enfantIllegal`** (ERREUR) : une vue NON-ViewGroup qui
+  CONTIENT une vue — la chaîne de super-classes du catalogue le PROUVE
+  (un `TextView` n'admet pas d'enfant vue). Couture X4 totale : sans
+  catalogue, parent ou enfant inconnu, parent ViewGroup par sa chaîne,
+  enfant NON-vue (spéciales du gonfleur, data-binding, custom) →
+  SILENCE. Le marqueur vise l'ENFANT (l'élément à corriger).
+- **G2 `xml.fragmentSansClasse`** (ERREUR) : `<fragment>` sans
+  `android:name` NI `class` — le gonfleur ne sait pas quelle classe
+  instancier ; muet hors LAYOUT (le `<fragment>` de NAVIGATION est une
+  destination, pas un fragment du gonfleur).
+- **G3 `xml.texteEnDur`** (AVERTISSEMENT) : le miroir XML de la règle
+  Java du texte non localisé — littéral dans `android:text`/`hint`/
+  `contentDescription` (les références `@…`/`?…` et le lieur `@{…}`
+  ne comptent pas). Correctif EXTRAIT vers `@string/<nom>` : le nom
+  dérivé du littéral (accents pliés, tirets bas, repli `texte` pour un
+  nom vide ou commençant par un chiffre — un nom de ressource est un
+  identifiant Java), l'édition remplace la valeur, et l'entrée `values`
+  voyage dans le COLIS data (`type`/`name`/`value`) — l'HÔTE crée
+  l'artefact (ADR 0015, miroir du colis de dépendance Kotlin L16 : le
+  moteur ne fait AUCUNE E/S).
+- **G4 le correctif `addSize`** : les tailles manquantes s'INSÈRENT à
+  `wrap_content` après le DERNIER attribut (après le nom de balise
+  sans attribut) — SEULES les manquantes.
+
+Le colis data traverse l'adaptateur : [QuickfixXml.data] (vide par
+défaut — les correctifs texte purs ne changent pas) devient
+`CodeAction.data` JSON quand il est porté.
+
+Preuves : ChantierGReglesManquantesTest (11 — l'enfant illégal
+signalé sur la vue feuille, le ViewGroup silencieux, les balises
+spéciales hors compte, les quatre silences sans preuve, le fragment
+sans classe et ses deux exemptions, le fragment de navigation muet, le
+texte en dur sur sa valeur, hint/contentDescription couverts, les
+références silencieuses, hors layout muet) et ChantierGQuickfixesTest
+(6 — l'insertion après le dernier attribut ET après le nom nu, la
+taille seule seule insérée, l'extrait avec son colis complet
+(`salut_le_monde`), le repli `texte`, la référence déjà propre sans
+correctif) ; le test session existant de l'insertion xmlns ÉTENDU (la
+racine porte les DEUX correctifs à la même ancre — le contrat « tous
+essayés ») ; `checkArchitecture` vert (16 modules) ; la suite du
+module ET des serveurs VERTE.
+
+## Lot L36 — le chantier H du plan de parité XML : les jetons sémantiques (2026-12-12)
+
+**Le fil** : le plan XML §5-H — la coloration SÉMANTIQUE n'était pas
+servie (la référence colore namespaces et références de ressources).
+DEUX légendes suffisent au XML, chacune classée par sa PREUVE
+([ColoringSemanticXml] — miroir XML de la coloration Kotlin V-I2) :
+
+- **PRÉFIXE DE NAMESPACE** : la DÉCLARATION `xmlns:android="…"` (le
+  nom ENTIER de l'attribut, modificateur `declaration`) et ses USAGES
+  (la partie PRÉFIXE d'un attribut `android:…` — émise seulement pour
+  un préfixe DÉCLARÉ dans le document : un préfixe non déclaré relève
+  du diagnostic, pas d'une couleur) ;
+- **RÉFÉRENCE DE RESSOURCE** : chaque `@type/nom`, `?attr/nom`,
+  `@+id/…` (et `@android:…`/`@*android:…` framework) d'une valeur
+  d'attribut — le NOM visé par la MÊME machine de résolution que le
+  survol et la définition ([ReferencesXml.referenceSub]) ; `@+id/…`
+  porte le modificateur `declaration` (il DÉCLARE l'identifiant).
+
+Honnêtetés : une valeur du LIEUR (`@{…}`) ne jetonnise pas (ce n'est
+pas une référence de ressource) ; un document cassé rend sa PARTIE
+parsable (le parseur tolérant rend toujours un arbre partiel — le
+test le prouve sur une balise en frappe).
+
+Le protocole suit : [XmlLanguageSession.tokensSemantic] (neutre),
+l'adaptateur sert `semanticTokens/full` en VECTEUR DE DELTAS RELATIFS
+(5 entiers par jeton — miroir du vecteur Kotlin V-I2), la légende
+annoncée dans les capacités du moteur (`namespace`, `resource` ;
+modificateur `declaration` — fusionnée par lsp-core, la règle
+« aucune capability fantôme » suivie : le test serveur des capacités
+silencieuses RAYE semanticTokens de sa liste).
+
+Preuves : ChantierHTokensSemantiquesTest (8 — les deux déclarations et
+les deux usages aux bons offsets, le préfixe non déclaré sans jeton,
+les quatre formes de référence avec le modificateur déclarant, la
+valeur du lieur muette, les références voisines toutes rendues avec
+leur modificateur, le document cassé qui rend sa partie parsable, le
+tri par offset dédoublonné) et le test d'assemblage serveur ÉTENDU
+(la légende et le mode plein annoncés) ; `checkArchitecture` vert
+(16 modules) ; la suite du module ET des serveurs VERTE.
+
+## Lot L37 — le chantier I du plan de parité XML : les plis de commentaires (2026-12-12)
+
+**Le fil** : le plan XML §5-I — le DOM ne modélisait pas les
+commentaires (le parseur les consommait SANS les garder), les plis
+s'arrêtaient aux corps de balises. Deux pièces naissent :
+
+- **LE NŒUD COMMENTAIRE LÉGER** : le parseur note la PLAGE de chaque
+  `<!--…-->` ([DocumentXml.commentaires]) — SANS contenu et SANS
+  entrer dans la structure (les enfants d'un élément n'ont pas
+  changé, les golden de parsing aussi : le test le prouve sur
+  `<a><!-- c --><b/></a>` — l'enfant reste `<b>` SEUL, aucune
+  reprise). Un commentaire non refermé vit jusqu'à la fin du texte
+  (frappe en cours, tolérant).
+- **LE PLIEUR ÉTENDU** : un commentaire MULTI-LIGNES refermé est une
+  plage pliable (de `<!--` à la fin du `-->`) ; un MONO-LIGNE jamais
+  (rien à replier), un NON REFERMÉ jamais (la fin du pli ne serait
+  pas prouvée). Les plis vivent en ORDRE DU DOCUMENT — ceux des
+  commentaires s'y entrelacent par offset avec ceux des balises.
+
+Preuves : ChantierIPlisCommentairesTest (6 — le multi-lignes plié
+aux bornes exactes, le mono-ligne jamais, le non refermé jamais,
+l'ordre du document avec les trois plis entrelacés, la STRUCTURE
+inchangée (l'enfant reste `<b>` seul, aucune reprise, la plage notée),
+les deux commentaires notés) ; `checkArchitecture` vert (16 modules) ;
+la suite du module ET des serveurs VERTE.
+
+## Lot L38 — le chantier D du plan de parité XML : la complétion du manifest (2026-12-12)
+
+**Le fil** : le plan XML §5-D — le manifest n'était JAMAIS complété chez
+nous (règles seules). Le CATALOGUE CURÉ par table naît
+([CatalogueManifeste] + [CompletionManifesteXml]) :
+
+- **LES BALISES** : manifest, application, activity, activity-alias,
+  service, receiver, provider, intent-filter, action, category, data,
+  uses-permission (et sdk-23), uses-feature, uses-library, meta-data,
+  instrumentation, queries, supports-screens, compatible-screens,
+  screen… avec leurs ENFANTS ADMISSIBLES — la complétion propose les
+  enfants du PARENT courant (en racine de document : `manifest`
+  seul), JAMAIS une balise interdite (le négatif fait foi :
+  `uses-p` sous `<application>` ne propose RIEN, `activ` sous
+  `<intent-filter>` non plus).
+- **LES ATTRIBUTS PAR BALISE** : `android:name`, `android:exported`,
+  `android:permission`, `android:launchMode`… — la frappe au préfixe
+  suit le même mapping que la complétion générique (`andro` → les
+  `android:*`, `android:ex` → exported seul) ; les déclarations
+  `xmlns:` en frappe restent servies par la liste générique.
+- **LES VALEURS FERMÉES** : la même épreuve que le chantier B —
+  `android:exported` → true|false, `android:launchMode` → les cinq
+  modes, `android:screenOrientation` → les seize, `android:required`,
+  `android:screenSize`… Une valeur LIBRE (`android:name="`) ne
+  devine RIEN (liste vide, X4).
+
+Une balise INCONNUE du catalogue ne propose RIEN (ni enfants, ni
+attributs — jamais de candidat inventé). Le MANIFESTE rejoint les
+genres complétés de la session (`KINDS_COMPLETABLES` + dispatch).
+
+Preuves : ChantierDCompletionManifesteTest (10 — `activ` sous
+`<application>` propose activity et activity-alias, la table complète
+des sept enfants, le NÉGATIF (jamais une balise enfant interdite, sur
+deux parents), `manifest` seul en racine, la balise inconnue muette,
+`andro` sur `<activity>` propose name/exported/launchMode et la
+frappe `android:ex` rétrécit, les attributs de uses-permission et
+screen, xmlns en frappe, les valeurs fermées true|false, launchMode
+partiel, la valeur libre silencieuse) ; `checkArchitecture` vert
+(16 modules) ; la suite du module ET des serveurs VERTE.
+
+## Lot L39 — le chantier E du plan de parité XML : les indices inlay et l'aide de signature (2026-12-12)
+
+**Le fil** : le plan XML §5-E — deux familles manquaient : l'APERÇU de
+la valeur résolue (E1) et l'aide de signature de valeur (E2).
+
+- **L'INDEX PORTE LA VALEUR LITTÉRALE** : le scan des values note
+  désormais le TEXTE entre balises d'une entrée PURE (`<string
+  name="x">Salut</string>` — jamais le contenu d'une entrée à enfants
+  comme `<plurals>`, borné à 200), porté par [Declaration].
+- **E1 LES INDICES INLAY** ([IndicesInlay]) : l'aperçu d'une référence
+  `@type/nom` résolue en entrée PROJET porteuse de littéral — ancré
+  APRÈS le guillemet fermant, ≤ 30 caractères (tronqué honnêtement) ;
+  une référence framework, à enfants ou inconnue ne s'aperçoit PAS
+  (on n'invente jamais la valeur).
+- **E2 L'AIDE DE SIGNATURE** : `android:bufferType = normal |
+  spannable` — le FORMAT de l'attribut et son ensemble fermé par la
+  MÊME PREUVE que B2 ([ReglesAttributs.ensembleFerme] — une seule
+  définition fait foi, le booléen se déploie en true|false) ; la
+  valeur ACTIVE suit la frappe (le préfixe tape). Sans preuve
+  (hors valeur, attribut sans registre, balise inconnue) : `null`
+  honnête.
+- **LE PROTOCOLE** : `textDocument/inlayHint` et `signatureHelp`
+  (déclencheurs `=`, `"`) servis par l'adaptateur, les capacités
+  annoncées (le test des capacités silencieuses raye inlayHint et
+  signatureHelp de sa liste).
+
+Preuves : ChantierEInlaySignatureTest (6 — l'aperçu du `@string/hello`
+déclaré à l'ancre exacte, la troncature à 30 avec ellipse, le silence
+sur framework/plurals/inconnue, l'ensemble fermé de bufferType, la
+valeur active par la frappe et le booléen déployé, les trois null
+honnêtes sans preuve) ; `checkArchitecture` vert (16 modules) ; la
+suite du module ET des serveurs VERTE.
+
+## Lot L40 — le point du chantier XML (2026-12-12)
+
+Les chantiers A, B, C, D, E, G, H et I du plan de parité XML sont
+LIVRÉS (un commit par chantier, branche `parite/xml`) : la garde
+data-binding (A), la validité des attributs (B), le formatage Android
+Studio (C), la complétion du manifest (D), les indices inlay et
+l'aide de signature (E), les règles manquantes (G), les jetons
+sémantiques (H) et les plis de commentaires (I). Le chantier F (la
+navigation au-delà du projet — définitions AAR, références au-delà
+des documents ouverts, `tools:context`) reste le SEUL ouvert : il
+exige une passe d'indexation dédiée des références (res/ + racines
+Java/Kotlin) et la lecture ZIP des AAR — la session suivante le
+prend en premier.
+
+## Lot L41 — le chantier F du plan de parité XML : la navigation au-delà du projet (2026-12-12)
+
+**Le fil** : le plan XML §5-F — le DERNIER chantier ouvert : la
+navigation s'arrêtait aux documents OUVERTS et au projet. TROIS pièces
+naissent :
+
+- **F1 LES DÉFINITIONS BIBLIOTHÈQUES** : chaque entrée d'AAR enregistrée
+  porte désormais sa DÉCLARATION POSITIONNÉE ([IndexResources] : l'entrée
+  zip + la plage du nom DÉCOMPRESSÉ — même loi incrémentale, la purge
+  suit les AAR disparus). [ReferencesXml.definitions] sert d'abord le
+  PROJET, puis — à défaut — mène DANS l'archive : URI composite
+  `jar:file:…!/res/values/values.xml`, plage RÉELLE (le nom de balise
+  déclarant, convention de l'index ; une ressource de dossier mène à
+  l'entrée zip entière). L'ancien refus D3 (« jamais d'URI factice »)
+  est REMPLACÉ par un saut HONNÊTE : l'entrée existe, la plage aussi.
+- **F2 L'INDEX DES RÉFÉRENCES** ([IndexReferences] — la passe dédiée
+  du plan) : `res/` XML fermé (`@type/nom`, `?attr/nom`, `@+id/` par
+  la machine de résolution) + code Java/Kotlin fermé (`R.type.name` en
+  frontière de mot, SANS point devant le R — `android.R.…` est un
+  framework, pas une référence projet) ; mtime par fichier, deltas
+  seuls, purge des disparus. Les RÉFÉRENCES fusionnent en TROIS phases
+  ([ReferencesOccurrencesXml]) : déclarants de l'index, références des
+  documents OUVERTS, puis les références du DISQUE — un document
+  ouvert ne compte JAMAIS deux fois (sa version vive fait foi).
+- **F3 LA COUTURE DE CLASSES** ([ClassLocationsXml]) : la définition
+  d'une valeur de CLASSE (`tools:context`, `app:layoutManager`) mène
+  au fichier déclarant — la résolution appartient aux moteurs
+  Java/Kotlin, la PASSERELLE vit côté serveur (l'hôte adapte son
+  index en cette couture, miroir de `ViewNamesXml` ; `android:onClick`
+  porte une MÉTHODE : hors périmètre, la couture se tait).
+
+Deux tests existants incarnent l'ANCIEN contrat et suivent la nouvelle
+donne : `SessionP3Test` (le saut AAR devient le comportement ÉPROUVÉ)
+et `ReferencesXmlTest` (le document ouvert vit à sa VRAIE uri `file://`
+— le monde de production — la déduplication ouvert/disque y est
+prouvée).
+
+Preuves : ChantierFNavigationTest (9 — la définition mène à l'entrée
+values de l'AAR à la plage exacte, la ressource de dossier à l'entrée
+zip entière, le projet GAGNE sur la bibliothèque et le framework reste
+muet, les références voient le `R.string.hello` d'un Java fermé à la
+plage du NOM, le document ouvert ne compte pas deux fois,
+`android.R.string` ne compte pas, `tools:context` mène à la classe,
+`app:layoutManager` aussi et `onClick` jamais, sans couture la
+ressource suit son cours) ; `checkArchitecture` vert (16 modules) ; la
+suite du module ET des serveurs VERTE.
+
+**Le plan de parité XML est TERME : les neuf chantiers A-I sont
+livrés** (Lots L32-L41, branche `parite/xml`).

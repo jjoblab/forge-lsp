@@ -160,19 +160,35 @@ class SessionP3Test {
         )
     }
 
-    // ── Définitions (projet seul — D3 : pas de saut dans une archive) ─
+    // ── Définitions (projet d'abord ; bibliothèque DANS l'archive —
+    //    chantier F1 du plan de parité XML : URI composite + plage
+    //    réelle du nom décompressé) ────────────────────────────────
 
     @Test
-    fun `definitions — project sole, bibliothèque without jump`() {
+    fun `definitions — project d'abord, bibliotheque DANS l archive (chantier F1)`() {
         val session = sessionNourrie()
         val sourceProject = layout("@string/app_nom")
         session.openDocument(uriLayout, sourceProject)
         assertEquals(1, session.definitions(uriLayout, sourceProject.indexOf("app_nom") + 2).size)
+        // Chantier F1 : la référence de BIBLIOTHÈQUE mène DANS
+        // l'archive (l'entrée values.xml du conteneur, la plage de la
+        // balise déclarante `<style>`).
         val sourceLib = layout("@style/Theme.Material3.DayNight")
         session.modifierDocument(uriLayout, sourceLib)
-        assertTrue(
-            "aucune définition factice vers un conteneur AAR",
-            session.definitions(uriLayout, sourceLib.indexOf("DayNight") + 2).isEmpty(),
-        )
+        val definitions = session.definitions(uriLayout, sourceLib.indexOf("DayNight") + 2)
+        assertEquals(1, definitions.size)
+        val location = definitions.single()
+        assertTrue(location.uri.endsWith(".aar!/res/values/values.xml"))
+        // La plage : le NOM DE BALISE déclarant (convention de
+        // l'index — `child.rangeName`), dans le texte décompressé.
+        val values =
+            "<resources>" +
+                "<style name=\"Theme.Material3.DayNight\" parent=\"android:Theme.Material\"/>" +
+                "<attr name=\"material_btn\" format=\"reference\"/>" +
+                "<declare-styleable name=\"MaterialButton\"><attr name=\"material_shape\"/></declare-styleable>" +
+                "</resources>"
+        assertEquals(values.indexOf("style"), location.start)
+        assertEquals(values.indexOf("style") + "style".length, location.end)
+        session.close()
     }
 }
