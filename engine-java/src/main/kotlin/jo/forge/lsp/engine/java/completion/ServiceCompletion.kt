@@ -362,7 +362,8 @@ public class ServiceCompletion(
         context: ContextCompletion? = null,
         invocation: Int = 1,
     ): List<ItemCompletion> {
-        val reference = type as? ReferenceBinding ?: return emptyList()
+        val reference = type as? ReferenceBinding
+            ?: return membersOfArray(type, context) // CHANTIER H1 : le TABLEAU
         val attendus = context?.unionAttendus ?: emptyList()
         val raw = membersRaw(reference, static)
         // CHANTIER B (plan de parité Java) : le nom SIMPLE du récepteur —
@@ -382,6 +383,74 @@ public class ServiceCompletion(
                 popularite = PopulariteAndroid.score(nomRecepteur, raw.item.label),
             )
         }
+    }
+
+    /**
+     * Les membres d'un RÉCEPTEUR DE TABLEAU (chantier H1 du plan de
+     * parité Java — §5-H1) : `length` (champ public final du JLS) et
+     * `clone()` (méthode publique — le JLS l'admet sur tout tableau),
+     * PLUS les méthodes publiques de `java.lang.Object` (toString,
+     * equals, hashCode…) lues par la sonde de binding mémoïsée. La
+     * compatibilité au type attendu vit sur `length` (int) et les
+     * retours des méthodes d'Object ; jamais en statique (un tableau
+     * n'a pas de membres statiques).
+     */
+    private fun membersOfArray(type: TypeBinding?, context: ContextCompletion?): List<ItemCompletion> {
+        if (type !is org.eclipse.jdt.internal.compiler.lookup.ArrayBinding) return emptyList()
+        val attendus = context?.unionAttendus ?: emptyList()
+        val items = mutableListOf<ItemCompletion>()
+        // Le champ `length` : int, public, la LONGUEUR du tableau — la
+        // compatibilité se lit par le NOM de l'attendu (le binding d'un
+        // primitif ne se sonde pas à la volée, l'épreuve d'assignabilité
+        // du primitif `int` contre les attendus est un fait de NOMS).
+        val lengthCompatible = if (attendus.isEmpty()) 1 else {
+            val noms = attendus.mapNotNull { ReadAst.readable(it) }
+            when {
+                noms.any { it == "int" || it == "long" || it == "short" || it == "byte" || it == "char" } -> 0
+                else -> 2
+            }
+        }
+        items.add(
+            ItemCompletion(
+                label = "length",
+                nature = NatureItem.FIELD,
+                detail = "int",
+                compatibility = lengthCompatible,
+                popularite = PopulariteAndroid.score("Array", "length"),
+            ),
+        )
+        // `clone()` : la méthode publique du JLS — retour le type du tableau.
+        items.add(
+            ItemCompletion(
+                label = "clone",
+                nature = NatureItem.METHOD,
+                detail = "${ReadAst.readable(type)} clone()",
+                compatibility = TypeAttendu.compatibility(type, attendus),
+            ),
+        )
+        // Les méthodes PUBLIQUES d'Object : la sonde mémoïsée de java.lang.Object.
+        val objectBinding = bindingOfMemo("java.lang.Object")
+        if (objectBinding != null) {
+            for (method in methodsOrHeritees(objectBinding)) {
+                if (method.isConstructor() || !method.isPublic()) continue
+                items.add(
+                    ItemCompletion(
+                        label = String(method.selector),
+                        nature = NatureItem.METHOD,
+                        detail = signature(method),
+                        compatibility = TypeAttendu.compatibility(
+                            try {
+                                method.returnType
+                            } catch (_: Exception) {
+                                null
+                            },
+                            attendus,
+                        ),
+                    ),
+                )
+            }
+        }
+        return items
     }
 
     /** Les membres bruts (mémoïsés pour les types BINAIRES). */

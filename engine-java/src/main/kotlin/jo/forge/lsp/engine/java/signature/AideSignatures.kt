@@ -50,9 +50,24 @@ public object AideSignatures {
      * @param offset la position du caret.
      * @return l'aide, ou null si aucun appel ne couvre l'offset.
      */
-    public fun aide(tree: CompilationUnitDeclaration?, source: String, offset: Int): AideSignature? {
+    public fun aide(tree: CompilationUnitDeclaration?, source: String, offset: Int): AideSignature? =
+        aide(tree, source, offset, null)
+
+    /**
+     * L'aide de signature AVEC les VRAIS NOMS des paramètres BINAIRES
+     * (chantier H2 du plan de parité Java — §5-H2) : les sources
+     * attachées portent les déclarations réelles — le résolveur les
+     * rend ; null = repli sur les noms de binding (muets pour les
+     * binaires sans débogage — le `?` historique).
+     */
+    public fun aide(
+        tree: CompilationUnitDeclaration?,
+        source: String,
+        offset: Int,
+        realNames: ((fqcn: String, selector: String, arity: Int) -> List<String>?)?,
+    ): AideSignature? {
         if (tree == null) return null
-        val collector = CollectorCalls()
+        val collector = CollectorCalls(realNames)
         ReadAst.traverseResilient(tree, collector)
         val enveloppant = collector.calls
             .filter { it.contains(offset) }
@@ -377,6 +392,7 @@ public object AideSignatures {
         val arguments: List<Pair<Int, Int>>,
         val binding: MethodBinding?,
         val allocation: Boolean,
+        val realNames: ((fqcn: String, selector: String, arity: Int) -> List<String>?)? = null,
     ) {
         fun contains(offset: Int): Boolean = offset in start..end
 
@@ -423,7 +439,25 @@ public object AideSignatures {
                 String(binding.selector)
             }
             val parameters = binding.parameters ?: emptyArray()
-            val names = binding.parameterNames
+            // CHANTIER H2 : les BINAIRES lisent les VRAIS NOMS des sources
+            // attachées (arité concordante seule — une surcharge homonyme
+            // d'autre arité ne prête jamais ses noms) ; repli = noms de
+            // binding (muets pour les binaires sans débogage).
+            val namesBinary = if (binding.declaringClass?.isBinaryBinding() == true && realNames != null) {
+                val resolveur = realNames ?: return null
+                runCatching {
+                    val fqcn = String(binding.declaringClass.readableName())
+                    val arity = parameters.size
+                    resolveur.invoke(fqcn, selector, arity)?.takeIf { it.size == arity }?.toTypedArray()
+                }.getOrNull()
+            } else {
+                null
+            }
+            val names: List<String>? = when {
+                namesBinary != null -> namesBinary.toList()
+                binding.parameterNames != null -> binding.parameterNames.map(::String)
+                else -> null
+            }
             val label = buildString {
                 if (!allocation && !binding.isConstructor()) {
                     append(ReadAst.readable(binding.returnType) ?: "?")
@@ -433,7 +467,7 @@ public object AideSignatures {
                 append('(')
                 append(
                     parameters.withIndex().joinToString(", ") { (i, type) ->
-                        val name = names?.getOrNull(i)?.let(::String)
+                        val name = names?.getOrNull(i)
                         ReadAst.readable(type)?.let { readable ->
                             if (name != null) "$readable $name" else readable
                         } ?: name ?: "?"
@@ -442,7 +476,7 @@ public object AideSignatures {
                 append(')')
             }
             val listNames = parameters.withIndex().map { (i, _) ->
-                names?.getOrNull(i)?.let(::String) ?: ReadAst.readable(parameters[i]) ?: "?"
+                names?.getOrNull(i) ?: ReadAst.readable(parameters[i]) ?: "?"
             }
             return CandidateSignature(label, listNames)
         }
@@ -514,7 +548,9 @@ public object AideSignatures {
     }
 
     /** Collecteur des appels (envois ET allocations — fiche 023). */
-    private class CollectorCalls : VisitorResilient() {
+    private class CollectorCalls(
+        private val realNames: ((fqcn: String, selector: String, arity: Int) -> List<String>?)? = null,
+    ) : VisitorResilient() {
         val calls = mutableListOf<CallEnveloppant>()
 
         override fun visitSending(node: MessageSend, scope: org.eclipse.jdt.internal.compiler.lookup.BlockScope?): Boolean {
@@ -526,6 +562,7 @@ public object AideSignatures {
                     arguments = arguments.map { it.sourceStart to it.sourceEnd },
                     binding = node.binding as? MethodBinding,
                     allocation = false,
+                    realNames = realNames,
                 ),
             )
             return true
@@ -540,6 +577,7 @@ public object AideSignatures {
                     arguments = arguments.map { it.sourceStart to it.sourceEnd },
                     binding = node.binding as? MethodBinding,
                     allocation = true,
+                    realNames = realNames,
                 ),
             )
             return true

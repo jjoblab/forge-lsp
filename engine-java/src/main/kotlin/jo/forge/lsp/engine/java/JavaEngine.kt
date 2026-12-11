@@ -2186,7 +2186,21 @@ public class JavaEngine(
         // verrouille seule, la lecture des indices est libre.
         if (!modePlein()) return emptyList()
         val unit = resolveUnit(path, source, generateCode = false) ?: return emptyList()
-        return ServiceInlay.indices(unit.tree, source)
+        // CHANTIER H2 (plan de parité Java) : les VRAIS NOMS de paramètres
+        // des appels BINAIRES — les sources attachées du classpath
+        // (src.zip du JDK, sources du SDK) portent les déclarations
+        // réelles ; sans canal, le résolveur est null et les binaires
+        // restent MUETS (fiche 023 : jamais de faux noms).
+        val sources = sourcesAttachees()
+        val resolveurNoms: ((String, String, Int) -> List<String>?)? =
+            if (sources != null) {
+                { fqcn, selector, arity ->
+                    sources.parametersMethod(fqcn, selector)?.takeIf { it.size == arity }
+                }
+            } else {
+                null
+            }
+        return ServiceInlay.indices(unit.tree, source, resolveurNoms)
     }
 
     /**
@@ -2209,15 +2223,26 @@ public class JavaEngine(
         // les variantes réparées du niveau 4 reprennent le verrou par passe.
         if (!modePlein()) return null
         val target = resolveForOffset(path, source, offset)
+        // CHANTIER H2 (plan de parité Java) : les VRAIS NOMS des paramètres
+        // BINAIRES — les sources attachées portent les déclarations réelles.
+        val sources = sourcesAttachees()
+        val resolveurNoms: ((String, String, Int) -> List<String>?)? =
+            if (sources != null) {
+                { fqcn, selector, arity ->
+                    sources.parametersMethod(fqcn, selector)?.takeIf { it.size == arity }
+                }
+            } else {
+                null
+            }
         if (target != null) {
-            val aide = AideSignatures.aide(target.tree, target.sourceTree, target.position)
+            val aide = AideSignatures.aide(target.tree, target.sourceTree, target.position, resolveurNoms)
             if (aide != null && aide.signatures.isNotEmpty()) return aide
         }
         // Niveau 4 (fiche 023) : texte vivant cassé — variantes réparées,
         // la première qui résout un appel couvrant le caret gagne.
         for (variant in AideSignatures.variantsReparees(source, offset)) {
             val response = lockCompilation.withLock { pontEcj().resolve(unit(path, variant), false) }
-            val aide = response.tree?.let { AideSignatures.aide(it, variant, offset) }
+            val aide = response.tree?.let { AideSignatures.aide(it, variant, offset, resolveurNoms) }
             if (aide != null && aide.signatures.isNotEmpty()) return aide
         }
         return null
