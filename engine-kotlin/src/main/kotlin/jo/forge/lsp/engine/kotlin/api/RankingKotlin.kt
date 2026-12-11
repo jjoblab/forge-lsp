@@ -447,6 +447,16 @@ public class ScorerNatureKotlin : ScorerKotlin {
                 else -> 2
             }
 
+        KindContextKotlin.INFIX ->
+            // H3 — une position d'OPÉRATEUR propose les extensions
+            // infixes (le genre FONCTION) devant les mots-clés binaires
+            // (`in`, `is`, `as`) : l'identifiant précède le mot-clé.
+            when (nature) {
+                NatureProposalKotlin.FUNCTION -> 0
+                NatureProposalKotlin.WORD_KEY -> 1
+                else -> 2
+            }
+
         else -> // NOM, INCONNU
             when (nature) {
                 NatureProposalKotlin.VARIABLE -> 0

@@ -89,6 +89,32 @@ internal class UniversPreuves(
         }
     }
 
+    /**
+     * CHANTIER H3 (plan de parité Kotlin §5-H3) — les EXTENSIONS INFIXES
+     * de l'index applicables à un récepteur FQCN : les extensions portant
+     * le DRAPEAU `infix` (lu des métadonnées) sur le récepteur EXACT puis
+     * sa CHAÎNE de supertypes (miroir de [extensionsApplicables] — une
+     * extension infixée déclarée sur un SUPERTYPE s'applique au sous-type).
+     * Une extension générique (récepteur PARAMÈTRE DE TYPE, `T.to`) ne vit
+     * PAS à un FQCN : honnête, elle ne se propose pas (limite documentée
+     * de l'index, jamais un faux positif).
+     *
+     * @param fqcn le FQCN Kotlin du récepteur ;
+     * @return les extensions infixées (le premier porté par nom — la plus
+     * dérivée de la chaîne) ; liste vide sans candidate.
+     */
+    internal fun extensionsInfixesOn(fqcn: String): List<jo.forge.lsp.engine.kotlin.index.CallableKotlin> {
+        if (index == null) return emptyList()
+        val trouvees = LinkedHashMap<String, jo.forge.lsp.engine.kotlin.index.CallableKotlin>()
+        for (receiver in receiversExtension(fqcn)) {
+            for (extension in index.extensionsOn(receiver)) {
+                if (!extension.infix) continue
+                trouvees.putIfAbsent(extension.name, extension)
+            }
+        }
+        return trouvees.values.toList()
+    }
+
     /** Le cache des CLÔTURES d'héritage par FQCN projet (vague 2c). */
     private val clotures = HashMap<String, ClotureInheritance?>()
 

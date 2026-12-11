@@ -46,7 +46,12 @@ internal class ContextCompletion internal constructor(
  *     SEULES) ; la sonde APRÈS le membre : les ARGUMENTS d'une
  *     annotation de type (`@Ann(x = Foo.|`) sont des EXPRESSIONS —
  *     le sélecteur qualifié y reste un membre ;
- *  4. **NOM** — le reste des positions d'identifiant (le régime de
+ *  4. **INFIX** (chantier H3 du plan de parité Kotlin) — le caret vit
+ *     dans le SEGMENT OPÉRATEUR d'une expression BINAIRE NOMMÉE (entre
+ *     la fin de l'opérande gauche et le début de l'opérande droite,
+ *     l'opération écrite étant un IDENTIFICATEUR — `1 sh|`, jamais un
+ *     signe `+`/`&&`) ;
+ *  5. **NOM** — le reste des positions d'identifiant (le régime de
  *     repli honnête : locales, membres implicites, types, mots-clés).
  *
  * Les genres CONTEXTUELS v1 (arguments nommés, constantes d'enum des
@@ -104,7 +109,15 @@ internal object CompletionContexts {
             return ContextCompletion(kind = KindContextKotlin.TYPE_REFERENCE, prefix = prefix)
         }
 
-        // 4. NOM : le repli honnête.
+        // 4. INFIX (chantier H3) : le caret vit dans le SEGMENT OPÉRATEUR
+        // d'une expression BINAIRE NOMMÉE (l'opération est un IDENTIFIEUR
+        // — `1 sh|` — jamais un signe) : le régime propose les extensions
+        // INFIXES du récepteur typé.
+        if (expressionBinaireNominee(tree.node, move) != null) {
+            return ContextCompletion(kind = KindContextKotlin.INFIX, prefix = prefix)
+        }
+
+        // 5. NOM : le repli honnête.
         return ContextCompletion(kind = KindContextKotlin.NAME, prefix = prefix)
     }
 
@@ -171,6 +184,66 @@ internal object CompletionContexts {
         walk(root)
         return found
     }
+
+    /**
+     * La plus profonde expression BINAIRE NOMMÉE du segment opérateur du
+     * caret (chantier H3 du plan de parité Kotlin) : une BINARY_EXPRESSION
+     * couvre le caret, son OPÉRATION ÉCRITE est un IDENTIFIEUR (`shl`,
+     * `until` — jamais un signe `+`/`&&`/`..`) et le caret vit APRÈS la
+     * fin de l'opérande GAUCHE, AVANT l'opérande DROITE (le segment
+     * opérateur — l'opérande manquante vit en nœud D'ERREUR ZÉRO DE
+     * LARGE, le segment s'étend alors à la fin de la binaire : `debut un|`
+     * est la frappe de l'opérateur, `1 until 2|` est l'opérande droite).
+     *
+     * La forme est un fait de GRAMMAIRE : deux expressions adjacentes
+     * SANS opérateur écrit (`a b`) se relèvent BINAIRE à opération
+     * identifieur — la frappe d'un opérateur infixé y vit (la sonde suit
+     * l'arbre, D3).
+     *
+     * @param racine la racine de l'arbre ;
+     * @param deplacement l'offset du caret ;
+     * @return l'expression binaire du segment opérateur ; `null` hors
+     * position d'opérateur infixe.
+     */
+    internal fun expressionBinaireNominee(root: NodeTree, move: Int): NodeTree? {
+        var found: NodeTree? = null
+        fun walk(node: NodeTree) {
+            if (move - 1 < node.start || move > node.end) return
+            if (node.kind == KtNodeTypes.BINARY_EXPRESSION) {
+                found = node
+            }
+            node.children.forEach(::walk)
+        }
+        walk(root)
+        val binaire = found ?: return null
+        // L'opération ÉCRITE : un IDENTIFIEUR seul fait foi (le nom d'une
+        // fonction infixée — `shl` — jamais un signe d'opération).
+        val operation = binaire.children.firstOrNull { it.kind == KtNodeTypes.OPERATION_REFERENCE }
+            ?: return null
+        if (operation.tokensPropres.none { it.kind == KtTokens.IDENTIFIER }) return null
+        // Le SEGMENT opérateur : après la fin de l'opérande GAUCHE, avant
+        // l'opérande DROITE (rÉELLE : un nœud d'erreur ZÉRO DE LARGE est
+        // l'opérande MANQUANTE — le segment s'étend à la fin de la binaire).
+        val gauche = binaire.children.firstOrNull() ?: return null
+        val droite = binaire.children.lastOrNull { it !== gauche && it !== operation }
+        val dansSegment = when {
+            droite == null || droite.end <= droite.start ->
+                move > gauche.end && move <= binaire.end
+            else ->
+                move > gauche.end && move < droite.start
+        }
+        return binaire.takeIf { dansSegment }
+    }
+
+    /**
+     * L'opérande GAUCHE (le récepteur) d'une expression binaire nommée —
+     * la matière du typage du régime INFIX (miroir du sélecteur membre).
+     *
+     * @param binaire l'expression binaire du segment opérateur ;
+     * @return le nœud de l'opérande gauche.
+     */
+    internal fun operandeGauche(binaire: NodeTree): NodeTree? =
+        binaire.children.firstOrNull()
 
     /**
      * Le caret est-il en position de MEMBRE : la plus profonde expression

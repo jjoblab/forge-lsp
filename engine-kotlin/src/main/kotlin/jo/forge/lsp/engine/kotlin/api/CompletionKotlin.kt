@@ -161,6 +161,19 @@ public enum class KindContextKotlin {
      */
     TYPE_REFERENCE,
 
+    /**
+     * OPÉRATEUR INFIXE d'une expression BINAIRE (chantier H3 du plan de
+     * parité Kotlin — docs/plan-parite-kotlin.md §5-H3) : le caret vit
+     * dans le SEGMENT OPÉRATEUR d'une expression binaire nommée (`1 sh|`,
+     * `recepteur un|` — l'opération écrite est un IDENTIFICATEUR, pas un
+     * signe) — le régime propose les EXTENSIONS INFIXES du récepteur TYPÉ
+     * (projet et classpath, le modificateur `infix` prouvé) et les
+     * MOTS-CLÉS opérateurs binaires du langage (`in`, `is`, `as`) ;
+     * jamais les locales, types ou modèles (la position attend un
+     * opérateur).
+     */
+    INFIX,
+
     /** Contexte non classé (repli honnête : liste vide). */
     UNKNOWN,
 }

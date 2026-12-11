@@ -28,7 +28,9 @@ package jo.forge.lsp.engine.kotlin.index
  * @property parametres paramètres (nom + type rendu) ;
  * @property conteneur FQCN de la façade/fichier porteur
  * (`androidx.core.widget.WidgetsKt`) — pour l'import auto-éditable côté
- * hôte.
+ * hôte ;
+ * @property infixe la fonction porte le modificateur `infix` (chantier
+ * H3 du plan de parité Kotlin — lu de `@Metadata`, faux par défaut).
  */
 internal data class CallableKotlin(
     internal val kind: KindCallable,
@@ -38,6 +40,7 @@ internal data class CallableKotlin(
     internal val typeResult: String?,
     internal val parameters: List<ParameterCallable>,
     internal val container: String,
+    internal val infix: Boolean = false,
 )
 
 /**

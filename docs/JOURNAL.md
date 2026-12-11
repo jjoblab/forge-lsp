@@ -1154,3 +1154,45 @@ Preuves : ChantierH2ComposeTest (7 — le diagnostic et sa plage exacte,
 le contexte tenu, la frontière de lambda muette, l'homonyme étranger
 muet, la surcharge muette, le boost en contexte et son silence hors
 contexte) ; la suite du module VERTE.
+
+## Lot L28 — le chantier H3 du plan de parité : la complétion infixe à un opérateur binaire (2026-12-12)
+
+**Le fil** : le plan §5-H3 — la référence sert la position
+d'OPÉRATEUR d'une expression binaire NOMMÉE, nous ne servions rien
+(`1 un|` retombait au régime de nom). Quatre pièces naissent :
+
+- **LE GENRE DE CONTEXTE NEUF [KindContextKotlin.INFIX]** : le caret
+  vit dans le SEGMENT OPÉRATEUR d'une binaire dont l'opération écrite
+  est un IDENTIFIEUR (`1 sh|`, `recepteur un|` — jamais un signe
+  `+`/`&&`), le segment né (fin de l'opérande gauche, début de
+  l'opérande droite) — l'opérande droite MANQUANTE vit un nœud
+  d'erreur ZÉRO DE LARGE, le segment s'étend alors à la fin de la
+  binaire (la frappe de l'opérateur, puis son complément) ; deux
+  expressions adjacentes sans opérateur écrit (`a b`) se relèvent
+  BINAIRE à opération identifieur — la sonde suit la grammaire (D3).
+- **LE MODÈLE PORTE LE DRAPEAU `infix`** : [CallableProject.isInfix]
+  (la MODIFIER_LIST ÉCRITE seule fait foi, jamais une inférence) et
+  [CallableKotlin.infix] lu de `@Metadata` par le décodeur — le format
+  de segment passe en v2 (l'octet en FIN de fiche : les segments v1 se
+  rejettent puis se re-décodent, auto-guérison).
+- **LE RÉGIME [CompletionInfixe]** : le récepteur TYPÉ (la liaison
+  type l'expression, les littéraux par leur famille) porte ses
+  EXTENSIONS INFIXES du projet (poids 1) puis de l'INDEX (poids 2 —
+  récepteur exact + chaîne de supertypes), les MOTS-CLÉS binaires
+  `in`/`is`/`as` seuls — jamais de locales, de types ni de modèles
+  (la position n'attend pas une expression) ; un récepteur non
+  typable rend VIDE honnête (D3) ; les infixées MEMBRES (`shl`) et
+  GÉNÉRIQUES (`to`) ne se proposent PAS — la position attend un
+  identifieur, l'index ne porte que les extensions à FQCN.
+- **LE PESEUR ET LE PLAFOND** : le peseur de nature départage FONCTION
+  (0) devant MOT-CLÉ (1) dans le genre INFIX ; le plafond du membre est
+  le sien (l'espace infixe est né court, borné par le récepteur).
+
+Preuves : ChantierH3InfixeTest (9 — `until` au préfixe `u`, la
+re-proposition du mot écrit, les mots-clés binaires au préfixe,
+l'espace complet du récepteur Int — fonctions devant mots-clés —,
+l'extension infixée ÉCRITE du projet seule — la non infixée absente,
+le type absent —, un récepteur `String` honnêtement VIDE, le SIGNE
+`+` jamais infixe, l'opérande droite retombe au nom, le récepteur non
+résolu VIDE honnête) ; `checkArchitecture` vert (16 modules) ; la
+suite du module VERTE.
