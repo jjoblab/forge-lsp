@@ -486,10 +486,19 @@ internal object DiagnosticsTyping {
      * toujours (`T` s'instancie nullable à l'appel), preuve ou silence
      * (D3).
      *
+     * H1 — le SMART CAST POSITIONNEL arme les miroirs sur un type écrit
+     * NULLABLE : une garde `!= null`, un cast `is T`, un elvis terminal
+     * (la fiche 046, vague V-A) prouvent la NON-NULLITÉ AU POINT — le
+     * `!!`/`?.`/`?:` sur la référence raffinée est alors REDONDANT, le
+     * type rendu est celui du CAST (s'il porte un nom) ou le type écrit
+     * dépouillé de son `?`. Le marqueur de fin couvre les GÉNÉRIQUES
+     * (`List<String>?` — le `?` vit APRÈS les arguments, l'ancienne
+     * garde de la base seule le manquait).
+     *
      * @param receiver le récepteur candidat (une référence simple) ;
      * @param univers l'univers des preuves (le modèle du projet) ;
      * @param link la liaison nom → type écrit de la région ;
-     * @return le type écrit NON NULLABLE CONNU (le message le porte), ou
+     * @return le type NON NULLABLE CONNU AU POINT (le message le porte),
      * `null` sans preuve.
      */
     internal fun typeEcritNonNullConnu(
@@ -502,7 +511,24 @@ internal object DiagnosticsTyping {
         if (name.isEmpty()) return null
         val typeEcrit = link(name, receiver.start)?.trim() ?: return null
         val base = typeEcrit.substringBefore('<').trimEnd()
-        if (base.isEmpty() || base.endsWith("?")) return null
+        if (base.isEmpty()) return null
+        if (base.endsWith("?") || typeEcrit.endsWith("?")) {
+            // H1 — le type écrit nullable ne suffit PAS : seul un
+            // raffinement positionnel AU POINT (garde, cast, elvis
+            // terminal — V-A) prouve la non-nullité ; sans lui le miroir
+            // reste MUET (D3, jamais de faux positif).
+            val raffinement =
+                TypingBound.raffinementAuPoint(univers.tree, receiver.start, name) ?: return null
+            if (!raffinement.nonNul && raffinement.typeName == null) return null
+            val prouve = raffinement.typeName ?: typeEcrit.removeSuffix("?").trimEnd()
+            val baseProuvee = prouve.substringBefore('<').trimEnd()
+            if (baseProuvee !in UniversPreuves.CATALOG_TYPES_DEFAUT &&
+                baseProuvee !in univers.model.typesPerNameSimple()
+            ) {
+                return null
+            }
+            return prouve
+        }
         if (base !in UniversPreuves.CATALOG_TYPES_DEFAUT &&
             base !in univers.model.typesPerNameSimple()
         ) {

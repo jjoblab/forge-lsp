@@ -994,3 +994,36 @@ gardes d'univers à l'ouverture et à la fermeture d'un autre
 document) ; la suite du module VERTE (738 tests — le verrou
 parallèle de la fiche 042 reprisé : le memo se capture UNE fois, la
 fermeture d'un document pendant un consult ne lève plus).
+
+## Lot L23 — le chantier H1 du plan de parité : les smart casts arment les miroirs (2026-12-12)
+
+**Le fil** : le plan §5-H1 — la complétion membre lisait déjà le
+raffinement positionnel (fiche 046, vagues V-A : le cast PRIME le
+type écrit dans `typeOfLexpression`), mais la preuve partagée des
+TROIS MIROIRS B1 (`typeEcritNonNullConnu`) n'y regardait PAS : un
+`!!`/`?.`/`?:` sur une référence PROUVÉE NON NULLE AU POINT restait
+muet (faux négatif conservateur). H1 referme la boucle : la preuve
+consulte `raffinementAuPoint`.
+
+- **LE MÊME CANAL QUE LA COMPLÉTION** : une garde `!= null`, une
+  garde à sortie précoce `== null`, un cast `is T`, un elvis
+  terminal (la fiche 046) — tout ce qui nourrit les MEMBRES nourrit
+  maintenant les DIAGNOSTICS null-family. Le type rendu au message
+  est celui du CAST (s'il porte un nom) ou le type écrit dépouillé
+  de son `?`.
+- **LE MARQUEUR `?` DE FIN** (la correction de la vieille garde) :
+  le générique nullable écrit `List<String>?` porte son `?` APRÈS
+  les arguments — l'ancienne garde ne lisait que la BASE (avant
+  `<`) : le miroir naissait sur un générique nullable SANS garde
+  (un faux positif au message même incohérent : « de type non
+  nullable List<String>? »). La garde lit maintenant la fin du type
+  écrit ENTIER.
+- **LES PREUVES NÉGATIVES TIENNENT LE SILENCE** (D3) : hors de la
+  garde le nullable reste légitime (le miroir muet), un générique
+  nullable sans raffinement reste muet, un type INCONNU du modèle
+  reste muet (un paramètre de type `T` s'instancie nullable).
+
+Preuves : ChantierH1SmartCastsTest (6 — les trois miroirs armés par
+la garde, le type du cast rendu au message, le silence hors garde
+et le silence du générique nullable) ; la suite du module VERTE
+(744 tests).
