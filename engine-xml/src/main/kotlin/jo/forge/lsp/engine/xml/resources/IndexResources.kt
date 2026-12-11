@@ -49,10 +49,17 @@ import java.util.zip.ZipFile
  */
 @Suppress("TooManyFunctions")
 internal class IndexResources {
-    /** Entrée déclarante : fichier + plage du nom DÉCLARANT. */
+    /**
+     * Entrée déclarante : fichier + plage du nom DÉCLARANT + la valeur
+     * LITTÉRALE portée (chantier E du plan de parité XML : l'aperçu
+     * inlay d'une référence `@type/nom` — le TEXTE entre balises
+     * d'une entrée de values PURE, jamais le contenu d'une entrée à
+     * enfants comme `<plurals>`).
+     */
     internal class Declaration(
         val file: File,
         val range: TextRange,
+        val value: String? = null,
     )
 
     /** Type → nom → déclarants (premier porteur en tête, ORDRE DU
@@ -433,9 +440,10 @@ internal class IndexResources {
             // Le fichier a CHANGÉ : ses ANCIENNES entrées partent avant
             // le re-scan (l'index ne garde jamais des entrées périmées).
             removeFile(path)
+            val text = file.readText()
             val document =
                 try {
-                    ParseurXml().analyze(file.readText())
+                    ParseurXml().analyze(text)
                 } catch (t: Throwable) {
                     // Illisible : IGNORÉ SANS empreinte (ADR 0214 — un
                     // échec n'est JAMAIS mis en cache, la reprise ciblée
@@ -448,7 +456,7 @@ internal class IndexResources {
             for (resources in document.roots) {
                 if (resources.name != "resources") continue
                 for (child in resources.children) {
-                    recordEntryValues(child, file, live)
+                    recordEntryValues(child, file, live, text)
                 }
             }
         }
@@ -459,11 +467,34 @@ internal class IndexResources {
         child: XmlElement,
         file: File,
         live: MutableSet<String>,
+        text: CharSequence,
     ) {
         val name = child.attribute("name")?.value ?: return
         val type = typeDEntry(child.name) ?: return
-        record(type, name, Declaration(file, child.rangeName), live)
+        record(type, name, Declaration(file, child.rangeName, valeurLiteralOf(child, text)), live)
     }
+
+    /**
+     * La valeur LITTÉRALE d'une entrée de values (chantier E du plan
+     * de parité XML) : le TEXTE entre l'ouvrante et la fermante —
+     * PURE (une entrée à enfants comme `<plurals>` ou un style ne
+     * porte PAS de littéral unique), bornée raisonnablement, `null`
+     * sinon.
+     */
+    private fun valeurLiteralOf(
+        child: XmlElement,
+        text: CharSequence,
+    ): String? {
+        val endOpening = child.rangeOpening.end
+        val startClosing = child.rangeClosing?.start ?: return null
+        if (startClosing <= endOpening || startClosing - endOpening > CAP_VALUE) return null
+        val content = text.subSequence(endOpening, startClosing).toString().trim()
+        if (content.isEmpty() || content.contains('<')) return null
+        return content
+    }
+
+    /** Borne de la valeur littérale indexée (l'aperçu inlay est borné). */
+    private val CAP_VALUE: Int = 200
 
     /** Enregistre une entrée (une carte ORDONNÉE par type, un seul
      *  écrivain à la fois — synchronized avec [nomsParType]). */

@@ -17,7 +17,9 @@ import jo.forge.lsp.engine.xml.api.RangePliableXml
 import jo.forge.lsp.engine.xml.api.RangeRenamableXml
 import jo.forge.lsp.engine.xml.api.ProposalCompletionXml
 import jo.forge.lsp.engine.xml.api.SeverityXml
+import jo.forge.lsp.engine.xml.api.SignatureHelpXml
 import jo.forge.lsp.engine.xml.api.SymbolDocumentXml
+import jo.forge.lsp.engine.xml.api.InlayHintXml
 import jo.forge.lsp.engine.xml.api.TokenSemanticXml
 import jo.forge.lsp.engine.xml.catalog.CataloguesPartages
 import jo.forge.lsp.engine.xml.completion.RankingXml
@@ -802,6 +804,65 @@ internal class SessionLanguageXmlImpl(
         } else {
             documents[uri]?.let { ColoringSemanticXml.tokens(it.document) } ?: emptyList()
         }
+
+    /**
+     * Indices inlay (chantier E du plan de parité XML) — l'aperçu de
+     * la valeur RÉSOLUE d'une référence, borné à 30 caractères, ancré
+     * après le guillemet fermant. Le calcul vit dans [IndicesInlay] ;
+     * la session pioche le document courant. Document inconnu/fermé :
+     * liste VIDE.
+     */
+    override fun indicesInlay(uri: String): List<InlayHintXml> =
+        if (closed) {
+            emptyList()
+        } else {
+            documents[uri]?.let {
+                IndicesInlay.since(it.document, it.text, indexResources)
+            } ?: emptyList()
+        }
+
+    /**
+     * Aide de signature de VALEUR (chantier E) — le FORMAT de
+     * l'attribut et son ENSEMBLE FERMÉ, la même preuve que la règle
+     * B2 (le registre du catalogue, layout seul). `null` hors valeur
+     * ou sans preuve.
+     */
+    override fun aideSignature(
+        uri: String,
+        offset: Int,
+    ): SignatureHelpXml? {
+        if (closed) return null
+        val document = documents[uri] ?: return null
+        if (KindDocument.sinceUri(uri) != KindDocument.LAYOUT) return null
+        val context = ContextCursor.analyze(document.text, offset, document.document)
+        if (context !is Context.Value) return null
+        val element = context.element ?: return null
+        val catalog = catalogCurrent() ?: return null
+        // La preuve de la BALISE (même garde que B1/B2 : sans chaîne
+        // connue, la signature ne se prouve pas).
+        if (catalog.chainOf(element.name) == null) return null
+        val attr = catalog.attributes[context.attribute.substringAfter(':')] ?: return null
+        // Les PARTIES : le format, les énumérations, les fanions (le
+        // booléen se déploie en true|false).
+        val parties =
+            when {
+                attr.formats == setOf("boolean") && attr.enumerations.isEmpty() &&
+                    attr.fanions.isEmpty() ->
+                    listOf("true", "false")
+
+                else -> attr.formats.sorted() + attr.enumerations + attr.fanions
+            }
+        if (parties.isEmpty()) return null
+        val active =
+            parties
+                .indexOfFirst { value -> value.startsWith(context.prefixTape) }
+                .let { if (it < 0) 0 else it }
+        return SignatureHelpXml(
+            label = "${context.attribute} = ${parties.joinToString(" | ")}",
+            valeurs = parties,
+            valeurActive = active,
+        )
+    }
 
     /**
      * Plage renommable (S3 — rename borné des entrées values) — le

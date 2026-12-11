@@ -757,6 +757,52 @@ public class ServiceDocumentsXml(
             jo.forge.lsp.engine.xml.api.KindTokenSemanticXml.RESOURCE -> "resource"
         }
 
+    /**
+     * Chantier E — les INDICES INLAY (`textDocument/inlayHint`) :
+     * l'aperçu de la valeur RÉSOLUE d'une référence, ancré après le
+     * guillemet fermant. Document absent : liste VIDE.
+     */
+    override fun inlayHint(params: org.eclipse.lsp4j.InlayHintParams): CompletableFuture<List<org.eclipse.lsp4j.InlayHint>> {
+        val uri = params.textDocument.uri
+        val indices = session?.indicesInlay(uri).orEmpty()
+        return CompletableFuture.completedFuture(
+            indices.map { indice ->
+                org.eclipse.lsp4j.InlayHint(
+                    positionOf(uri, indice.offset),
+                    Either.forLeft(indice.label),
+                )
+            },
+        )
+    }
+
+    /**
+     * Chantier E — l'AIDE DE SIGNATURE de valeur
+     * (`textDocument/signatureHelp`) : le format de l'attribut et son
+     * ensemble fermé — la même preuve que la règle B2.
+     */
+    override fun signatureHelp(params: org.eclipse.lsp4j.SignatureHelpParams): CompletableFuture<org.eclipse.lsp4j.SignatureHelp> {
+        val uri = params.textDocument.uri
+        val offset = offsetOf(uri, params.position)
+        val aide = session?.aideSignature(uri, offset)
+        val reponse = org.eclipse.lsp4j.SignatureHelp()
+        if (aide == null) {
+            reponse.signatures = emptyList()
+            return CompletableFuture.completedFuture(reponse)
+        }
+        val signature =
+            org.eclipse.lsp4j.SignatureInformation().apply {
+                label = aide.label
+                parameters =
+                    aide.valeurs.map { valeur ->
+                        org.eclipse.lsp4j.ParameterInformation(valeur)
+                    }
+            }
+        reponse.signatures = listOf(signature)
+        reponse.activeSignature = 0
+        reponse.activeParameter = aide.valeurActive
+        return CompletableFuture.completedFuture(reponse)
+    }
+
     // ----------------------------------------------------------------- //
     // Diagnostics : publication débouncée
     // ----------------------------------------------------------------- //
@@ -859,6 +905,12 @@ public class ServiceDocumentsXml(
             colorProvider = Either.forLeft(true)
             selectionRangeProvider = Either.forLeft(true)
             linkedEditingRangeProvider = Either.forLeft(true)
+            // Chantier E du plan de parité XML — les INDICES INLAY (aperçu
+            // de la valeur résolue) et l'AIDE DE SIGNATURE de valeur
+            // (format + ensemble fermé).
+            inlayHintProvider = Either.forLeft(true)
+            signatureHelpProvider =
+                org.eclipse.lsp4j.SignatureHelpOptions(listOf("=", "\""))
             // Chantier H du plan de parité XML — la coloration
             // SÉMANTIQUE : la légende (namespace, resource ; le
             // modificateur `declaration`) et le mode PLEIN document.
