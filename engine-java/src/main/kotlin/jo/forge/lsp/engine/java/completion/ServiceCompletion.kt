@@ -153,8 +153,18 @@ public class ServiceCompletion(
             val response = arrangement.arranger(key, filters, ContextRanking(context.kind, context.prefix))
             // Gabarits (étage N7, fiche 029) : injection POST-arrangement —
             // la chaîne D8 et le gel des têtes restent intacts ; la clé
-            // exacte domine, la clé partielle reste discrète.
-            val items = jo.forge.lsp.engine.java.templates.ServiceTemplates.enrich(response.items, context, source, offset)
+            // exacte domine, la clé partielle reste discrète. CHANTIER D
+            // (plan de parité Java) : le contexte DYNAMIQUE (méthode et
+            // classe englobantes du caret) nourrit les gabarits qui en
+            // parlent (soutm/soutp/logt).
+            val contexteGabarits = contexteGabarits(path, source, offset)
+            val items = jo.forge.lsp.engine.java.templates.ServiceTemplates.enrich(
+                response.items,
+                context,
+                source,
+                offset,
+                contexteGabarits,
+            )
             // Auto-import (retours appareil du 31/10/2026, banc S06) : le
             // FQCN porté par l'item devient une ÉDITION D'INSERTION —
             // additionalTextEdits côté LSP, le geste Android Studio.
@@ -759,6 +769,151 @@ public class ServiceCompletion(
             items.addAll(typesOfProject(context))
         }
         return items
+    }
+
+    /**
+     * Le contexte DYNAMIQUE des gabarits (chantier D du plan de parité
+     * Java) : la méthode englobante du caret (nom + paramètres) et la
+     * classe englobante (nom simple) — par BALAYAGE TEXTUEL des
+     * accolades, jamais par l'arbre : le caret vit dans du code EN
+     * COURS DE FRAPPE (identifiants nus, points orphelins) et l'arbre
+     * original est en recovery (méthodes fautives que la traversée
+     * saute) ; le texte, lui, ne ment jamais sur la STRUCTURE
+     * ACADÉMIQUE (profondeur d'accolades et signature).
+     */
+    private fun contexteGabarits(
+        path: String,
+        source: String,
+        offset: Int,
+    ): jo.forge.lsp.engine.java.templates.ContexteGabarits? {
+        // 1. La signature de la méthode englobante (null en corps de classe —
+        //    l'accolade du CORPS DE CLASSE ne porte pas de parenthèse de
+        //    signature avant elle : le balayage la rejette honnêtement).
+        val signature = signatureMethodeEnglobante(source, offset)
+        // 2. Le nom de la classe englobante : le dernier `class Nom` AVANT
+        //    le caret (en corps de classe comme en corps de méthode).
+        val nomClasse = nomClasseEnglobante(source, offset) ?: return null
+        return jo.forge.lsp.engine.java.templates.ContexteGabarits(
+            methodName = signature?.first,
+            parameters = signature?.second ?: emptyList(),
+            className = nomClasse,
+        )
+    }
+
+    /**
+     * La signature (nom, paramètres) de la méthode englobante par balayage
+     * textuel : remonte depuis le caret jusqu'à l'accolade ouvrante de la
+     * PROFONDEUR du corps, lit la parenthèse fermante qui la précède
+     * (la fin de la liste des paramètres), puis remonte à la parenthèse
+     * ouvrante appariée : le nom est l'identifiant qui précède.
+     */
+    private fun signatureMethodeEnglobante(source: String, offset: Int): Pair<String, List<String>>? {
+        var profondeur = 0
+        var i = offset - 1
+        while (i >= 0) {
+            when (source[i]) {
+                '}' -> profondeur++
+                '{' -> {
+                    profondeur--
+                    if (profondeur < 0) {
+                        // L'accolade ouvrante du CORPS englobant : lire la
+                        // parenthèse fermante qui la précède.
+                        val corps = i
+                        val j = parentheseFermanteAvant(source, corps) ?: return null
+                        return signatureOf(source, j)
+                    }
+                }
+                '"', '\'' -> i = debutLitteral(source, i)
+            }
+            i--
+        }
+        return null
+    }
+
+    /** La parenthèse fermante d'une liste de paramètres juste AVANT l'offset. */
+    private fun parentheseFermanteAvant(source: String, offset: Int): Int? {
+        var i = offset - 1
+        while (i >= 0 && source[i].isWhitespace()) i--
+        if (i < 0 || source[i] != ')') return null
+        return i
+    }
+
+    /** Le nom et les paramètres depuis la position d'une `)` de signature. */
+    private fun signatureOf(source: String, fermante: Int): Pair<String, List<String>>? {
+        var profondeur = 0
+        var i = fermante
+        while (i >= 0) {
+            when (source[i]) {
+                ')' -> profondeur++
+                '(' -> {
+                    profondeur--
+                    if (profondeur == 0) {
+                        val parametres = parametresOf(source.substring(i + 1, fermante))
+                        var k = i - 1
+                        while (k >= 0 && source[k].isWhitespace()) k--
+                        val finNom = k
+                        while (k >= 0 && (source[k].isLetterOrDigit() || source[k] == '_' || source[k] == '$')) k--
+                        if (finNom <= k) return null
+                        val nom = source.substring(k + 1, finNom + 1)
+                        // Un nom de MÉTHODE : pas un mot-clé de structure.
+                        if (nom in WORDS_CLES_STRUCTURE) {
+                            return null
+                        }
+                        return nom to parametres
+                    }
+                }
+                '"', '\'' -> i = debutLitteral(source, i)
+            }
+            i--
+        }
+        return null
+    }
+
+    /** Les noms des paramètres d'une liste textuelle « Type nom, … ». */
+    private fun parametresOf(liste: String): List<String> {
+        if (liste.isBlank()) return emptyList()
+        return liste.split(',')
+            .map { parametre ->
+                val token = parametre.trim().split(Regex("\\s+")).lastOrNull { it.isNotEmpty() }
+                if (token != null && token.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*")) && token !in WORDS_CLES_MOTS) {
+                    token
+                } else {
+                    null
+                }
+            }
+            .filterNotNull()
+    }
+
+    /** Mots-clés de structure : une parenthèse `if (…)` n'est pas une signature. */
+    private val WORDS_CLES_STRUCTURE: Set<String> = setOf(
+        "if", "for", "while", "switch", "catch", "synchronized", "do", "new", "return", "try",
+    )
+
+    /** Mots-clés qui ne sont jamais des noms de paramètres. */
+    private val WORDS_CLES_MOTS: Set<String> = setOf(
+        "final", "var", "boolean", "byte", "char", "short", "int", "long", "float", "double", "void",
+    )
+
+    /** Le début d'un littéral (chaîne ou caractère) qui ENGLEOBE l'offset. */
+    private fun debutLitteral(source: String, offset: Int): Int {
+        var i = offset - 1
+        while (i >= 0) {
+            if (source[i] == source[offset] && (i == 0 || source[i - 1] != '\\')) return i - 1
+            i--
+        }
+        return offset
+    }
+
+    /** Le nom de la classe englobante : le `class Nom` dont l'accolade ouvre le caret. */
+    private fun nomClasseEnglobante(source: String, offset: Int): String? {
+        var meilleur: String? = null
+        val regexClass = Regex("\\b(?:class|interface|enum|record)\\s+([A-Za-z_$][A-Za-z0-9_$]*)")
+        for (m in regexClass.findAll(source)) {
+            if (m.range.first < offset) {
+                meilleur = m.groupValues[1]
+            }
+        }
+        return meilleur
     }
 
     /** Inventaire du fichier courant (complétion instantanée N1 réutilisée sur l'arbre original). */

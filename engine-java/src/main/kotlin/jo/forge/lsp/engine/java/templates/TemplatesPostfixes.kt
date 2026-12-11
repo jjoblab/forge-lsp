@@ -199,6 +199,73 @@ public object TemplatesPostfixes {
                     ItemPostfixe(key, "for (${'$'}{1:$nameElement} : $textReceiver) {\n    \$0\n}", listOf(removal), RELEVANCE),
                 )
             }
+
+            // CHANTIER D5 (plan de parité Java §5-D) : les postfixes de la
+            // référence — chaque garde reste TYPAÉE : une template ne sort
+            // jamais là où elle ne compilerait pas.
+            "field" -> {
+                // L'accès de champ par réflexion : Class<récepteur> —
+                // `x.field` → `x.class` sur une RÉFÉRENCE (getClass()).
+                if (isReference) {
+                    items.add(
+                        ItemPostfixe(key, "${'$'}{1:java.lang.Class}<${'$'}{2:${typeDisplayable ?: "Object"}}> champ = $textReceiver.getClass().getDeclaredFields()[0];\$0", listOf(removal), RELEVANCE),
+                    )
+                }
+            }
+
+            "not" -> if (isBooleen) {
+                items.add(
+                    ItemPostfixe(key, "!($textReceiver)\$0", listOf(removal), RELEVANCE),
+                )
+            }
+
+            "else" -> if (isBooleen) {
+                items.add(
+                    ItemPostfixe(key, "if (!$textReceiver) {\n    \$0\n}", listOf(removal), RELEVANCE),
+                )
+            }
+
+            "instanceof" -> if (isReference) {
+                items.add(
+                    ItemPostfixe(key, "$textReceiver instanceof ${'$'}{1:Object}\$0", listOf(removal), RELEVANCE),
+                )
+            }
+
+            "new" -> {
+                // L'instantiation : `Type.new` → `new Type()` — le nom du
+                // type du récepteur (référence OU littéral typé connu).
+                if (typeDisplayable != null) {
+                    items.add(
+                        ItemPostfixe(key, "new ${'$'}{1:$typeDisplayable}(\$0)", listOf(removal), RELEVANCE),
+                    )
+                }
+            }
+
+            "stream" -> if (isReference) {
+                val ancre = AncreImport.ancre(source)
+                val import = EditText(ancre, 0, "import java.util.stream.*;\n")
+                items.add(
+                    ItemPostfixe(key, "java.util.stream.Stream.of($textReceiver)\$0", listOf(removal, import), RELEVANCE),
+                )
+            }
+
+            "forEach" -> if (isReference || typeResolved == null) {
+                // Iterable ou tableau : la boucle renforcée compile dans
+                // les deux cas (garde souple sur type inconnu).
+                val nameElement = nameDerived(typeDisplayable ?: textReceiver).let {
+                    if (it.endsWith("s")) it.dropLast(1) else it
+                }
+                items.add(
+                    ItemPostfixe(key, "for (${'$'}{1:$nameElement} : $textReceiver) {\n    \$0\n}", listOf(removal), RELEVANCE),
+                )
+            }
+
+            "par" -> {
+                // Les parenthèses : `x.par` → `(x)` — TOUTE VALEUR.
+                items.add(
+                    ItemPostfixe(key, "($textReceiver)\$0", listOf(removal), RELEVANCE),
+                )
+            }
         }
         return items
     }

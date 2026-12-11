@@ -1426,3 +1426,41 @@ classe propose public et JAMAIS break/continue/return, `cla|`/`voi|`
 servent class/void, `fi|` garde final/finally en code) ; la suite du
 module ET du serveur VERTES (aucun golden touché — le préfixe
 dominait déjà) ; `checkArchitecture` vert (16 modules).
+
+## Lot L35 — le chantier D du plan de parité Java : les gabarits élargis (2026-12-12)
+
+**Le fil** : le chantier D (§5-D, petit/très visible) — les 16 gabarits
+vivants couvraient le générique ; il manquait la famille modificateurs,
+les gabarits Android et les impressions de méthode. Le catalogue passe
+de 16 à 31 clés vivantes et de 14 à 22 postfixes :
+
+- **D1 MODIFICATEURS** (`psf`, `psfi`, `psfs`, `prsf`) : POSITION DE
+  MEMBRE de corps de classe — la garde PAR PLACE devient un champ du
+  gabarit ([PositionGabarit]) : jamais proposés en instruction ;
+- **D2 ANDROID** (`logd`, `logi`, `logw`, `loge`, `Toast` en
+  instruction, `logt` en membre) : les gabarits importateurs portent
+  leur édition d'import (android.util.Log / android.widget.Toast —
+  P6, insertion compilable) ; `logt` = le champ TAG par le NOM DE LA
+  CLASSE englobante, COUPÉ À 23 (contrat Android) ;
+- **D3 IMPRESSIONS DE MÉTHODE** (`soutm`, `soutp`) : le contexte
+  DYNAMIQUE [ContexteGabarits] — la méthode englobante du caret (nom +
+  paramètres) sondée par BALAYAGE TEXTUEL des accolades (l'arbre
+  original est en recovery sur la frappe en cours — les offsets ne
+  s'y fieraient pas ; le texte, lui, ne ment jamais sur la structure) ;
+- **D4 CONTRÔLES** (`whilet`, `itli`, `ritar`, `toar`) ;
+- **D5 POSTFIXES** (`field`, `not`, `else`, `instanceof`, `new`,
+  `stream`, `forEach`, `par`) : gardes typées (not/else sur booléen,
+  instanceof/stream sur référence, new sur type résolu), éditions
+  d'import pour stream.
+
+La garde PAR PLACE est RÉCIPROQUE et testée : `psf` jamais en
+instruction, `sout` jamais en corps de classe, `logt` (champ) jamais en
+instruction — l'anti-pollution dans les DEUX sens.
+
+Preuves : ChantierDGabaritsEtendusTest (16 — la famille psf en corps de
+classe et JAMAIS en instruction ; la famille log* au préfixe avec
+l'édition d'import ; le TAG coupé à 23 exactement (classe longue) ;
+soutm/soutp écrivent le nom et les paramètres de la méthode courante ;
+whilet ; les postfixes par/not/else/instanceof/new/stream avec leurs
+gardes) ; la suite du module ET du serveur VERTES (Fiche029 inchangée) ;
+`checkArchitecture` vert (16 modules).
