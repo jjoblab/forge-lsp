@@ -402,8 +402,27 @@ public class ServiceCompletion(
             // absents des membres d'un String) ; la redéfinition la plus
             // DÉRIVÉE gagne (la collecte va du type vers les ancêtres et
             // le dédoublonnage garde la première occurrence).
-            for (typeCurrent in TypeAttendu.hierarchyComplete(reference)) {
+            val hierarchy = TypeAttendu.hierarchyComplete(reference)
+            // CHANTIER A (plan de parité Java) : le rang du déclarant dans
+            // la chaîne — le membre de SA classe (rang 0) précède celui du
+            // supertype ; Object (le fond de chaîne) porte le poids
+            // d'appelable LE PLUS LOURD (4) et sa distance propre.
+            val distanceObject = hierarchy.indexOfFirst {
+                try {
+                    "java.lang.Object" == String(it.qualifiedPackageName()) + "." + String(it.sourceName())
+                } catch (_: Exception) {
+                    false
+                }
+            }.let { if (it < 0) hierarchy.size else it }
+            for ((rank, typeCurrent) in hierarchy.withIndex()) {
                 pointOfControl() // V-F1 : coupure fine par ancêtre balayé
+                // CHANTIER A : le poids d'appelable du déclarant — membre
+                // propre (0) < hérité (2) < `java.lang.Object` (4).
+                val callable = when {
+                    rank == 0 -> 0
+                    rank >= distanceObject -> 4
+                    else -> 2
+                }
                 for (field in fieldsOrInherited(typeCurrent)) {
                     if (static && !field.isStatic()) continue
                     if (!static && field.isStatic()) continue
@@ -413,6 +432,13 @@ public class ServiceCompletion(
                                 label = String(field.name),
                                 nature = NatureItem.FIELD,
                                 detail = ReadAst.readable(field.type),
+                                poidsAppelable = callable,
+                                distanceRecepteur = rank,
+                                deprecie = try {
+                                    field.isDeprecated() || field.isViewedAsDeprecated()
+                                } catch (_: Exception) {
+                                    false
+                                },
                             ),
                             typeExpression = try {
                                 field.type
@@ -438,6 +464,13 @@ public class ServiceCompletion(
                                 label = String(method.selector),
                                 nature = NatureItem.METHOD,
                                 detail = signature(method),
+                                poidsAppelable = callable,
+                                distanceRecepteur = rank,
+                                deprecie = try {
+                                    method.isDeprecated() || method.isViewedAsDeprecated()
+                                } catch (_: Exception) {
+                                    false
+                                },
                             ),
                             typeExpression = try {
                                 method.returnType
@@ -585,6 +618,11 @@ public class ServiceCompletion(
             nature = nature,
             detail = fqcn,
             autoImportFqn = autoImport,
+            // CHANTIER A (plan de parité Java) : le signal EN PORTÉE — un
+            // type qui exige un import se classe APRÈS le type déjà
+            // visible sans import ; les types visibles (autoImport null)
+            // restent neutres.
+            enPortee = autoImport == null,
         )
     }
 
@@ -1072,6 +1110,10 @@ public class ServiceCompletion(
                                 nature = NatureItem.FIELD,
                                 detail = fqcn,
                                 importStaticFqn = "$fqcn.${String(field.name)}",
+                                // CHANTIER A : le membre statique du SECOND
+                                // appel exige un import statique — il se
+                                // classe APRÈS le déjà visible.
+                                enPortee = false,
                             ),
                             typeExpression = try {
                                 field.type
@@ -1090,6 +1132,8 @@ public class ServiceCompletion(
                                 nature = NatureItem.METHOD,
                                 detail = signature(method),
                                 importStaticFqn = "$fqcn.${String(method.selector)}",
+                                // CHANTIER A : idem champ statique ci-dessus.
+                                enPortee = false,
                             ),
                             typeExpression = try {
                                 method.returnType
