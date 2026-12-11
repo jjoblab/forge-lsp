@@ -307,9 +307,10 @@ class InspectionsTest {
         assertTrue(complet.any { it.source == SOURCE_INSPECTION }, "les inspections vivent par défaut")
         // Le catalogue complet est connu et dumb-aware (8 pilotes V-C1 +
         // 3 contrôles lint V-C2 1re vague + 4 du complément de catalogue
-        // Range/ResourceType/CommitPrefEdits/Recycle — tous AST pur).
-        assertEquals(15, EngineInspections.catalog.size)
-        assertTrue(EngineInspections.catalog.all { it.dumbAware }, "les 15 contrôles sont dumb-aware")
+        // Range/ResourceType/CommitPrefEdits/Recycle + MissingPermission
+        // du chantier F — tous AST pur).
+        assertEquals(16, EngineInspections.catalog.size)
+        assertTrue(EngineInspections.catalog.all { it.dumbAware }, "les 16 contrôles sont dumb-aware")
     }
 
     @Test

@@ -697,7 +697,7 @@ public class JavaEngine(
             fresh = enrichHierarchy(fresh, response.tree)
             // Inspections sur l'arbre masqué : squelette et corps hôte
             // intacts — mêmes garanties que la passe rapide (P1).
-            val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() })
+            val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() }, permissionsDeclares = projectAndroid?.declaredPermissions ?: emptyList())
             if (inspections.isNotEmpty()) {
                 fresh = (fresh + inspections).sortedWith(compareBy({ it.range.startOffset }, { it.range.endOffset }))
             }
@@ -723,7 +723,7 @@ public class JavaEngine(
         // V-C1 (ADR 0023) : la passe d'INSPECTIONS suit la diagnose ecj du
         // fichier (même passe de fond, ADR 0025) — Warning/Info seulement,
         // provenance « inspection », jamais une erreur (règle ADR 0013).
-        val inspections = EngineInspections.inspecter(response.tree, source, path, diagnostics, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() })
+        val inspections = EngineInspections.inspecter(response.tree, source, path, diagnostics, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() }, permissionsDeclares = projectAndroid?.declaredPermissions ?: emptyList())
         val all = if (inspections.isEmpty()) diagnostics else {
             (diagnostics + inspections).sortedWith(compareBy({ it.range.startOffset }, { it.range.endOffset }))
         }
@@ -775,7 +775,7 @@ public class JavaEngine(
         // (déclarations, hors-corps) et le corps HÔTE sont intacts, les
         // signaux des corps MASQUÉS sont PORTÉS par [DiagnoseRapide.portables]
         // (isomorphie des offsets) : aucune divergence rapide/complet (P1).
-        val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() })
+        val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() }, permissionsDeclares = projectAndroid?.declaredPermissions ?: emptyList())
         if (inspections.isNotEmpty()) {
             fresh = (fresh + inspections).sortedWith(compareBy({ it.range.startOffset }, { it.range.endOffset }))
         }

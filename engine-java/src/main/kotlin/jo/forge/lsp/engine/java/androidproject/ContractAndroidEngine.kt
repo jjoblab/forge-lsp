@@ -62,6 +62,11 @@ public data class ContractAndroidEngine(
      *  (lot 4 — R transitifs des bibliothèques, sans re-dézipper) ;
      *  vide = régime historique (scan projet seul). */
     public val filesRTxt: List<Path> = emptyList(),
+    /** Les permissions DÉCLARÉES au manifeste (chantier F du plan de
+     *  parité Java — `<uses-permission android:name="…"/>`) : le
+     *  MissingPermission se TAIT sur une permission déjà portée (elle
+     *  fait partie du contrat de l'application). */
+    public val declaredPermissions: List<String> = emptyList(),
 ) {
     /** Vrai ssi ce contrat active AU MOINS une classe light (R au minimum). */
     public val active: Boolean get() = namespace.isNotEmpty() && directoriesRes.isNotEmpty()
