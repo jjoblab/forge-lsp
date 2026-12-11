@@ -13,6 +13,7 @@ import jo.forge.lsp.engine.kotlin.api.SeverityKotlin
 import jo.forge.lsp.engine.kotlin.parse.NodeTree
 import jo.forge.lsp.engine.kotlin.resolve.TypingBound
 import org.jetbrains.kotlin.kmp.parser.KtNodeTypes
+import jo.forge.lsp.engine.kotlin.parse.kt.KtFile
 import jo.forge.lsp.engine.kotlin.parse.kt.RangeText
 import jo.forge.lsp.engine.kotlin.resolve.KindTypeProject
 import jo.forge.lsp.engine.kotlin.resolve.MarcheTypee
@@ -255,6 +256,15 @@ internal object DiagnosticsElargis {
      */
     internal fun removedA(univers: UniversPreuves, position: Int, code: String): Boolean {
         return removedIn(univers.tree.node, position, code)
+    }
+
+    /**
+     * La suppression servie SUR L'ARBRE SEUL (le filtre `@Suppress` ne
+     * lit QUE l'arbre — la mémoïsation par déclaration du plan de parité
+     * y re-filtre les diagnostics REPORTÉS sans rebâtir l'univers).
+     */
+    internal fun removedAt(tree: KtFile, position: Int, code: String): Boolean {
+        return removedIn(tree.node, position, code)
     }
 
     /** La marche récursive de la suppression (une déclaration couvre sa région). */

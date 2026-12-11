@@ -100,6 +100,43 @@ internal object DiagnosticsSemantic {
         // comportement « kt-unresolved---sans-classpath,-jamais-signale »).
         if (index == null) return emptyList()
 
+        val contexts = contextsDocument(
+            document, uri, contributionsScan, stateScan, index, viewJvm,
+        )
+
+        val diagnostics = mutableListOf<DiagnosticKotlin>()
+        for (declaration in declarationsHighLevel(document.tree)) {
+            visitDeclaration(
+                declaration, contexts, diagnostics,
+                stack = StackThis.VIDE,
+                path = emptyList(),
+                namesZone = emptySet(),
+                enteteBrisee = false,
+            )
+        }
+        // V-C — `@Suppress` SERVI (GK-021) : les annotations @Suppress des
+        // déclarations englobantes éteignent leurs codes dans leurs régions
+        // (le joker "*"/"all" couvre tout — miroir kotlinc).
+        return diagnostics.filterNot {
+            DiagnosticsElargis.removedA(contexts.univers, it.range.start, it.code.code)
+        }
+    }
+
+    /**
+     * Établit les CONTEXTES DE LA PASSE (le modèle du document, l'univers
+     * des preuves, les noms déclarés, la santé des directives) — la pièce
+     * partagée par la passe COMPLÈTE et la passe PAR DÉCLARATION de la
+     * mémoïsation (chantier G du plan de parité : les contextes ne se
+     * bâtissent que si une déclaration manque au memo).
+     */
+    internal fun contextsDocument(
+        document: DocumentOpened,
+        uri: String,
+        contributionsScan: List<ContributionFile>,
+        stateScan: StateScan,
+        index: ViewCallables,
+        viewJvm: ViewJvmMembers? = null,
+    ): Contexts {
         val tree = document.tree
         val script = uri.endsWith(".kts")
         val pkg = tree.directivePackage()?.nameQualifie().orEmpty()
@@ -120,29 +157,12 @@ internal object DiagnosticsSemantic {
             viewJvm = viewJvm,
         )
 
-        val contexts = Contexts(
+        return Contexts(
             document = document,
             univers = univers,
             namesDeclares = collectNamesDeclares(tree),
             directivesBruisees = directivesPortentError(tree.node),
         )
-
-        val diagnostics = mutableListOf<DiagnosticKotlin>()
-        for (declaration in declarationsHighLevel(tree)) {
-            visitDeclaration(
-                declaration, contexts, diagnostics,
-                stack = StackThis.VIDE,
-                path = emptyList(),
-                namesZone = emptySet(),
-                enteteBrisee = false,
-            )
-        }
-        // V-C — `@Suppress` SERVI (GK-021) : les annotations @Suppress des
-        // déclarations englobantes éteignent leurs codes dans leurs régions
-        // (le joker "*"/"all" couvre tout — miroir kotlinc).
-        return diagnostics.filterNot {
-            DiagnosticsElargis.removedA(univers, it.range.start, it.code.code)
-        }
     }
 
     /**
@@ -154,7 +174,7 @@ internal object DiagnosticsSemantic {
      * `KtFichier.declarations()` reste sur sa frontière étage 1 (les
      * instructions ne sont pas des déclarations DOCUMENTAIRES).
      */
-    private fun declarationsHighLevel(tree: KtFile): List<NodeTree> {
+    internal fun declarationsHighLevel(tree: KtFile): List<NodeTree> {
         val children = tree.node.children
         val blocScript = children
             .firstOrNull { it.kind == KtNodeTypes.SCRIPT }
@@ -190,7 +210,7 @@ internal object DiagnosticsSemantic {
      * @param enteteBrisee l'en-tête de la classe englobante est-elle brisée
      * (absence muette dans les membres — fiche 017).
      */
-    private fun visitDeclaration(
+    internal fun visitDeclaration(
         node: NodeTree,
         contexts: Contexts,
         diagnostics: MutableList<DiagnosticKotlin>,
@@ -1256,7 +1276,7 @@ internal object DiagnosticsSemantic {
      * Les contextes partagés de la passe : l'univers des preuves, la garde
      * documentaire (noms déclarés) et la garde des directives brisées.
      */
-    private class Contexts(
+    internal class Contexts(
         internal val document: DocumentOpened,
         internal val univers: UniversPreuves,
         internal val namesDeclares: Set<String>,
