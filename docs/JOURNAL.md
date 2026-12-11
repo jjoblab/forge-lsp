@@ -1224,3 +1224,43 @@ et adjacentes (`toCharArray` ×3), la session INFIX file sur la
 requête poussée (`downTo` au préfixe `d`, `until` absent)) ;
 `checkArchitecture` vert (16 modules) ; la suite du module ET du
 serveur VERTE.
+
+## Lot L30 — le plan de parité Java : l'analyse du moteur contre la référence (2026-12-12)
+
+**Le fil** : le plan prévu (plan Kotlin §7) — l'analyse en profondeur
+du serveur Java de la référence (le backend d'éditeur `lang-java`,
+14 000 lignes, qui A REMPLACÉ leur backend ECJ dans l'éditeur) contre
+notre `engine-java`. Le document `docs/plan-parite-java.md` livre la
+grille fonctionnalité par fonctionnalité (complétion, rangement,
+diagnostics, correctifs, navigation/renommage/services, performances)
+et HUIT chantiers classés par rentabilité.
+
+- **LE CONSTAT STRUCTUREL** : eux quittent ECJ (moteur maison « zéro
+  faux positif » qui SAUTE les génériques et ABANDONNE la famille
+  inutilisé) ; nous SOMMES ECJ — la profondeur du JLS est notre
+  avantage n°1, les chantiers n'ont pas à la prouver.
+- **LE PLUS GRAND ÉCART — LE RANGEMENT** : leur chaîne compte 13
+  peseurs (popularité par table de ~180 récepteurs Android/JDK, poids
+  d'appelable, distance récepteur, en-portée, déprécié…) ; notre
+  chaîne Java en compte 6 — les signaux des chantiers C du plan
+  Kotlin ne sont PAS portés au moteur Java. Chantiers A (les quatre
+  signaux) et B (la table de popularité, DÉTERMINISTE — pas le ML
+  rejeté G-018).
+- **LES AUTRES CHANTIERS** : C (mots-clés par position — le même
+  écart que le chantier D Kotlin), D (gabarits élargis : `psf*`,
+  famille `log*`/`Toast`, postfixes), E (sous-classes instanciables à
+  `new` attendu, par marche des bindings — aucun index neuf), F (le
+  lint MissingPermission + les correctifs `@RequiresApi`/surround
+  SDK_INT), G (le correctif « changer le type de la variable »), H
+  (membres de tableau + noms de paramètres réels des sources
+  attachées).
+- **LES AVANTAGES À PRÉSERVER** (§4) : la vérité du compilateur, le
+  renommage industriel (conflits typés, XML, fichiers), les
+  hiérarchies + codeLens, Android sans Gradle (dérivateur tolérant,
+  classes light `*Binding`), le colis de dépendance, la complétion à
+  deux sauts, l'aide de signature niveau 4, le formatage.
+
+Le popup Java est déjà aligné (`.`/`@` en complétion, `(`/`,` en
+signature — le chantier popup du plan Kotlin vit côté hôte, partagé).
+Les chantiers A-H sont le plan des sessions suivantes, un chantier par
+poussée.
