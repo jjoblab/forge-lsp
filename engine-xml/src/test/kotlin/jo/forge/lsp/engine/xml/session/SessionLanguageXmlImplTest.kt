@@ -441,7 +441,12 @@ class SessionLanguageXmlImplTest {
         session.openDocument(uri, source)
         val diagnostic = session.diagnostics(uri).first { it.code == "xml.manqueXmlnsAndroid" }
         val quickfixes = session.quickfixes(uri, diagnostic.start)
-        val quickfix = quickfixes.single()
+        // La racine porte AUSSI des tailles manquantes (chantier G) :
+        // les DEUX correctifs partagent l'ancre du nom — le contrat de
+        // la session (plusieurs diagnostics, un début : TOUS essayés).
+        assertEquals(2, quickfixes.size)
+        val quickfix =
+            quickfixes.single { it.title.startsWith("Insérer xmlns:android") }
         assertEquals("Insérer xmlns:android sur « LinearLayout »", quickfix.title)
         val edit = quickfix.edits.single()
         // Insertion JUSTE APRÈS le nom de la racine (fin du nom exclusif).
@@ -452,6 +457,8 @@ class SessionLanguageXmlImplTest {
             " xmlns:android=\"http://schemas.android.com/apk/res/android\"",
             edit.text,
         )
+        // Et le correctif des tailles du chantier G vit à la même ancre.
+        assertTrue(quickfixes.any { it.title.contains("wrap_content") })
     }
 
     @Test

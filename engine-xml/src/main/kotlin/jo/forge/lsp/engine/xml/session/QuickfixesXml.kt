@@ -22,6 +22,96 @@ internal object QuickfixesXml {
     private const val CAP_DID_YOU_MEAN: Int = 4
 
     /**
+     * Correctif du diagnostic `xml.taillesManquantes` (chantier G) :
+     * INSÉRER les tailles manquantes à `wrap_content`, APRÈS le
+     * dernier attribut de l'élément (guillemet fermant compris ; après
+     * son nom si l'élément n'en porte AUCUN) — la convention du
+     * gonfleur.
+     */
+    internal fun ajouterTailles(
+        text: CharSequence,
+        element: XmlElement,
+    ): List<QuickfixXml> {
+        val manquantes =
+            listOfNotNull(
+                if (element.attribute("android:layout_width") == null) "android:layout_width" else null,
+                if (element.attribute("android:layout_height") == null) "android:layout_height" else null,
+            )
+        if (manquantes.isEmpty()) return emptyList()
+        val insertion =
+            manquantes.joinToString("") { name -> " $name=\"wrap_content\"" }
+        // Après le DERNIER attribut (fin de sa valeur, guillemet
+        // compris) ; sans attribut : juste après le nom de balise.
+        val position =
+            element.attributes.lastOrNull()?.let { dernier -> finDEntry(text, dernier) }
+                ?: element.rangeName.end
+        return listOf(
+            QuickfixXml(
+                title = "Insérer ${manquantes.joinToString(" et ")} à wrap_content",
+                edits = listOf(EditXml(position, position, insertion)),
+            ),
+        )
+    }
+
+    /** Longueur maximale du nom d'entrée dérivé du texte (G3). */
+    private const val CAP_NOM_ENTREE: Int = 40
+
+    /**
+     * Correctif du diagnostic `xml.texteEnDur` (chantier G) : EXTRAIRE
+     * le littéral vers `@string/<nom>` — l'édition remplace la valeur
+     * dans le document courant, le COLIS [QuickfixXml.data] dit
+     * l'entrée `values` que l'HÔTE crée (type, nom, valeur) : le
+     * moteur ne fait AUCUNE E/S (miroir du colis de dépendance Kotlin).
+     */
+    internal fun extraireVersString(
+        attribute: XmlAttribute,
+    ): List<QuickfixXml> {
+        val value = attribute.value ?: return emptyList()
+        val range = attribute.rangeValue ?: return emptyList()
+        val name = nomOfEntry(value)
+        return listOf(
+            QuickfixXml(
+                title = "Extraire « $value » vers @string/$name",
+                edits = listOf(EditXml(range.start, range.end, "@string/$name")),
+                data =
+                    mapOf(
+                        "type" to "string",
+                        "name" to name,
+                        "value" to value,
+                    ),
+            ),
+        )
+    }
+
+    /**
+     * Le NOM d'entrée dérivé d'un littéral : minuscule, accents pliés,
+     * les runs non alphanumériques en un SEUL tiret bas, borné à
+     * [CAP_NOM_ENTREE] ; « texte » en repli (un littéral sans aucune
+     * lettre, ou dont le nom COMMENCERAIT par un chiffre — un nom de
+     * ressource est un identifiant Java).
+     */
+    private fun nomOfEntry(value: String): String {
+        val plie =
+            java.text.Normalizer
+                .normalize(value, java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+                .lowercase()
+        val nom = plie.replace(Regex("[^a-z0-9]+"), "_").trim('_').take(CAP_NOM_ENTREE).trim('_')
+        if (nom.isEmpty() || nom[0] in '0'..'9') return "texte"
+        return nom
+    }
+
+    /** La FIN d'une paire (guillemet fermant compris, nom nu sinon). */
+    private fun finDEntry(
+        text: CharSequence,
+        attribute: XmlAttribute,
+    ): Int {
+        val range = attribute.rangeValue ?: return attribute.rangeName.end
+        val quote = text.getOrNull(range.end)
+        return if (quote == '"' || quote == '\'') range.end + 1 else range.end
+    }
+
+    /**
      * Correctif du diagnostic `xml.attributInconnu` (chantier B) :
      * SUPPRIMER l'attribut — le nom, sa valeur ET le blanc qui les
      * précède (l'espace séparateur de la balise ouvrante). Le blanc
@@ -38,20 +128,10 @@ internal object QuickfixesXml {
             if (before != ' ' && before != '\t') break
             start -= 1
         }
-        val end =
-            if (attribute.rangeValue == null) {
-                attribute.rangeName.end
-            } else {
-                val afterValue = attribute.rangeValue!!.end
-                // Le guillemet fermant (un guillemet non refermé ou une
-                // valeur nue s'arrête à la valeur).
-                val quote = text.getOrNull(afterValue)
-                if (quote == '"' || quote == '\'') afterValue + 1 else afterValue
-            }
         return listOf(
             QuickfixXml(
                 title = "Supprimer l'attribut « ${attribute.name} »",
-                edits = listOf(EditXml(start, end, "")),
+                edits = listOf(EditXml(start, finDEntry(text, attribute), "")),
             ),
         )
     }

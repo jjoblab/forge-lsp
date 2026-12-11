@@ -697,7 +697,13 @@ public class ServiceDocumentsXml(
         KindCompletionXml.STYLE -> CompletionItemKind.Class
     }
 
-    /** L'action de code LSP d'un correctif moteur (éditions DANS le fichier courant). */
+    /**
+     * L'action de code LSP d'un correctif moteur (éditions DANS le
+     * fichier courant). Le COLIS data (chantier G — l'entrée `values`
+     * du correctif « extraire vers @string ») voyage dans
+     * `CodeAction.data` : l'HÔTE crée l'artefact (miroir du colis de
+     * dépendance Kotlin, lot L16 — le moteur ne fait AUCUNE E/S).
+     */
     private fun codeActionOf(uri: String, fix: QuickfixXml): CodeAction {
         val edit = WorkspaceEdit()
         edit.changes = mapOf(uri to fix.edits.map { editOf(uri, it.start, it.end, it.text) })
@@ -705,6 +711,11 @@ public class ServiceDocumentsXml(
             title = fix.title
             kind = CodeActionKind.QuickFix
             this.edit = edit
+            if (fix.data.isNotEmpty()) {
+                val data = com.google.gson.JsonObject()
+                fix.data.forEach { (cle, valeur) -> data.addProperty(cle, valeur) }
+                setData(data)
+            }
         }
     }
 

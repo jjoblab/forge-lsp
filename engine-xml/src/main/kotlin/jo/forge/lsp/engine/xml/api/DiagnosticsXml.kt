@@ -129,4 +129,23 @@ public object CodesDiagnosticsXml {
 
     /** Composant du manifest sans `android:name` (XE4, conservatoire). */
     public const val COMPOSANT_WITHOUT_NAME: String = "xml.composantSansNom"
+
+    /**
+     * Enfant ILLÉGAL : une balise vue NON-ViewGroup qui CONTIENT une
+     * vue (chantier G du plan de parité XML — la chaîne de
+     * super-classes du catalogue le prouve ; sans preuve : silence).
+     */
+    public const val ENFANT_ILLEGAL: String = "xml.enfantIllegal"
+
+    /** `<fragment>` sans `android:name` NI `class` (chantier G). */
+    public const val FRAGMENT_WITHOUT_CLASS: String = "xml.fragmentSansClasse"
+
+    /**
+     * Texte EN DUR dans `android:text`/`android:hint`/
+     * `android:contentDescription` (chantier G — miroir XML de la
+     * règle Java du texte non localisé) ; correctif EXTRAIT vers
+     * `@string/…` (l'entrée values vit dans le COLIS data, créée par
+     * l'hôte).
+     */
+    public const val TEXTE_EN_DUR: String = "xml.texteEnDur"
 }

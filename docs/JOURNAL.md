@@ -1425,3 +1425,50 @@ passage ne produit RIEN — layout, manifest et values), la PLAGE
 sacrée (les éditions dedans, l'élément à cheval épargné)) ;
 `checkArchitecture` vert (16 modules) ; la suite du module ET des
 serveurs VERTE.
+
+## Lot L35 — le chantier G du plan de parité XML : les règles manquantes (2026-12-12)
+
+**Le fil** : le plan XML §5-G — quatre familles que la référence servait
+et que nous ne servions pas. TROIS règles et DEUX correctifs naissent :
+
+- **G1 `xml.enfantIllegal`** (ERREUR) : une vue NON-ViewGroup qui
+  CONTIENT une vue — la chaîne de super-classes du catalogue le PROUVE
+  (un `TextView` n'admet pas d'enfant vue). Couture X4 totale : sans
+  catalogue, parent ou enfant inconnu, parent ViewGroup par sa chaîne,
+  enfant NON-vue (spéciales du gonfleur, data-binding, custom) →
+  SILENCE. Le marqueur vise l'ENFANT (l'élément à corriger).
+- **G2 `xml.fragmentSansClasse`** (ERREUR) : `<fragment>` sans
+  `android:name` NI `class` — le gonfleur ne sait pas quelle classe
+  instancier ; muet hors LAYOUT (le `<fragment>` de NAVIGATION est une
+  destination, pas un fragment du gonfleur).
+- **G3 `xml.texteEnDur`** (AVERTISSEMENT) : le miroir XML de la règle
+  Java du texte non localisé — littéral dans `android:text`/`hint`/
+  `contentDescription` (les références `@…`/`?…` et le lieur `@{…}`
+  ne comptent pas). Correctif EXTRAIT vers `@string/<nom>` : le nom
+  dérivé du littéral (accents pliés, tirets bas, repli `texte` pour un
+  nom vide ou commençant par un chiffre — un nom de ressource est un
+  identifiant Java), l'édition remplace la valeur, et l'entrée `values`
+  voyage dans le COLIS data (`type`/`name`/`value`) — l'HÔTE crée
+  l'artefact (ADR 0015, miroir du colis de dépendance Kotlin L16 : le
+  moteur ne fait AUCUNE E/S).
+- **G4 le correctif `addSize`** : les tailles manquantes s'INSÈRENT à
+  `wrap_content` après le DERNIER attribut (après le nom de balise
+  sans attribut) — SEULES les manquantes.
+
+Le colis data traverse l'adaptateur : [QuickfixXml.data] (vide par
+défaut — les correctifs texte purs ne changent pas) devient
+`CodeAction.data` JSON quand il est porté.
+
+Preuves : ChantierGReglesManquantesTest (11 — l'enfant illégal
+signalé sur la vue feuille, le ViewGroup silencieux, les balises
+spéciales hors compte, les quatre silences sans preuve, le fragment
+sans classe et ses deux exemptions, le fragment de navigation muet, le
+texte en dur sur sa valeur, hint/contentDescription couverts, les
+références silencieuses, hors layout muet) et ChantierGQuickfixesTest
+(6 — l'insertion après le dernier attribut ET après le nom nu, la
+taille seule seule insérée, l'extrait avec son colis complet
+(`salut_le_monde`), le repli `texte`, la référence déjà propre sans
+correctif) ; le test session existant de l'insertion xmlns ÉTENDU (la
+racine porte les DEUX correctifs à la même ancre — le contrat « tous
+essayés ») ; `checkArchitecture` vert (16 modules) ; la suite du
+module ET des serveurs VERTE.
