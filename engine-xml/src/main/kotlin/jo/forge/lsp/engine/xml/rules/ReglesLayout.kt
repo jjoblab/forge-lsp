@@ -3,6 +3,7 @@ package jo.forge.lsp.engine.xml.rules
 import jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml
 import jo.forge.lsp.engine.xml.api.DiagnosticXml
 import jo.forge.lsp.engine.xml.api.SeverityXml
+import jo.forge.lsp.engine.xml.catalog.CatalogPlateforme
 import jo.forge.lsp.engine.xml.parse.DocumentXml
 import jo.forge.lsp.engine.xml.parse.TextRange
 import jo.forge.lsp.engine.xml.parse.XmlElement
@@ -181,5 +182,97 @@ internal object ReglesLayout {
                 end = element.rangeName.end,
             ),
         )
+    }
+
+    // ── Chantier G du plan de parité XML — les règles manquantes ───
+
+    /**
+     * `xml.enfantIllegal` (chantier G1) : une balise vue NON-ViewGroup
+     * qui CONTIENT une vue — la chaîne de super-classes du catalogue le
+     * PRUVE (un `TextView` n'admet pas d'enfant vue). Couture X4 :
+     * sans catalogue, balise inconnue (le parent ou l'enfant) ou
+     * parent ViewGroup par sa chaîne → SILENCE — les enfants NON-vues
+     * (spéciales du gonfleur, data-binding, custom) ne comptent pas.
+     */
+    internal fun regleEnfantIllegal(
+        element: XmlElement,
+        catalog: CatalogPlateforme?,
+        diagnostics: MutableList<DiagnosticXml>,
+    ) {
+        if (catalog == null) return
+        val chain = catalog.chainOf(element.name) ?: return
+        if ("ViewGroup" in chain) return
+        val enfantVue =
+            element.children.firstOrNull { child -> catalog.chainOf(child.name) != null }
+                ?: return
+        diagnostics.add(
+            DiagnosticXml(
+                code = CodesDiagnosticsXml.ENFANT_ILLEGAL,
+                severity = SeverityXml.ERROR,
+                message =
+                    "« ${element.name} » n'est pas un ViewGroup — " +
+                        "l'enfant « ${enfantVue.name} » y est illégal",
+                start = enfantVue.rangeName.start,
+                end = enfantVue.rangeName.end,
+            ),
+        )
+    }
+
+    /**
+     * `xml.fragmentSansClasse` (chantier G2) : `<fragment>` sans
+     * `android:name` NI `class` — le gonfleur ne sait PAS quelle
+     * classe instancier.
+     */
+    internal fun regleFragmentSansClasse(
+        element: XmlElement,
+        diagnostics: MutableList<DiagnosticXml>,
+    ) {
+        if (element.name != "fragment") return
+        val androidName = element.attribute("android:name")?.value
+        val classe = element.attribute("class")?.value
+        if (!androidName.isNullOrEmpty() || !classe.isNullOrEmpty()) return
+        diagnostics.add(
+            DiagnosticXml(
+                code = CodesDiagnosticsXml.FRAGMENT_WITHOUT_CLASS,
+                severity = SeverityXml.ERROR,
+                message = "<fragment> sans android:name ni class (la classe est inconnue)",
+                start = element.rangeName.start,
+                end = element.rangeName.end,
+            ),
+        )
+    }
+
+    /** Attributs porteurs de TEXTE usuel (règle du texte en dur, G3). */
+    private val ATTRIBUTS_TEXTE: Set<String> =
+        setOf("android:text", "android:hint", "android:contentDescription")
+
+    /**
+     * `xml.texteEnDur` (chantier G3) : texte LITTÉRAL dans un attribut
+     * porteur de texte usuel — le miroir XML de la règle Java du texte
+     * non localisé. Les valeurs de ressource (`@…`), de thème (`?…`)
+     * et du lieur (`@{…}`), et la valeur VIDE (frappe en cours) ne
+     * comptent pas.
+     */
+    internal fun regleTexteEnDur(
+        element: XmlElement,
+        diagnostics: MutableList<DiagnosticXml>,
+    ) {
+        for (attribute in element.attributes) {
+            if (attribute.name !in ATTRIBUTS_TEXTE) continue
+            val value = attribute.value ?: continue
+            val range = attribute.rangeValue ?: continue
+            if (value.isEmpty() || value.startsWith("@") || value.startsWith("?")) continue
+            diagnostics.add(
+                DiagnosticXml(
+                    code = CodesDiagnosticsXml.TEXTE_EN_DUR,
+                    severity = SeverityXml.WARNING,
+                    message =
+                        "texte en dur « $value » dans « ${attribute.name} » — " +
+                            "l'extraire vers @string/…",
+                    start = range.start,
+                    end = range.end,
+                ),
+            )
+        }
     }
 }

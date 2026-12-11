@@ -87,6 +87,12 @@ public object ReglesStructure {
                 ReglesLayout.regleTaillesManquantes(element, diagnostics)
                 ReglesLayout.regleIncludeWithoutLayout(element, diagnostics)
                 ReglesLayout.regleMergeNonRoot(element, isFirstRoot, diagnostics)
+                // Chantier G du plan de parité XML : le fragment sans
+                // classe, le texte en dur (le miroir XML de la règle
+                // Java — l'enfant illégal vit CÔTÉ SESSION, il exige
+                // la preuve du catalogue).
+                ReglesLayout.regleFragmentSansClasse(element, diagnostics)
+                ReglesLayout.regleTexteEnDur(element, diagnostics)
             }
 
             KindDocument.VALUES -> ReglesValues.regleEntryWithoutName(element, diagnostics)

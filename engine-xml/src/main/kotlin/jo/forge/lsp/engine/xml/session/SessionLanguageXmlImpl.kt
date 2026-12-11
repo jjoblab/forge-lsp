@@ -47,6 +47,7 @@ import jo.forge.lsp.engine.xml.resolution.ReferencesXml
 import jo.forge.lsp.engine.xml.resources.IndexResources
 import jo.forge.lsp.engine.xml.rules.KindDocument
 import jo.forge.lsp.engine.xml.rules.ReglesAttributs
+import jo.forge.lsp.engine.xml.rules.ReglesLayout
 import jo.forge.lsp.engine.xml.rules.ReglesManifest
 import jo.forge.lsp.engine.xml.rules.ReglesReferences
 import jo.forge.lsp.engine.xml.rules.ReglesStructure
@@ -167,6 +168,11 @@ internal class SessionLanguageXmlImpl(
             diagnostics.addAll(
                 ReglesAttributs.diagnose(document.document, catalogCurrent()),
             )
+            // Chantier G1 : l'ENFANT ILLÉGAL — une vue non-ViewGroup qui
+            // contient une vue (la chaîne du catalogue le prouve).
+            elementsOf(document.document).forEach { element ->
+                ReglesLayout.regleEnfantIllegal(element, catalogCurrent(), diagnostics)
+            }
         }
         // Publication : ordre du document (stable — le recouvrement
         // précède les règles au même décalage par construction du
@@ -620,6 +626,19 @@ internal class SessionLanguageXmlImpl(
             .firstOrNull { it.rangeName.start == offset }
 
     /**
+     * Attribut dont la VALEUR commence à [decalage] (chantier G — le
+     * correctif EXTRAIT vise le littéral du diagnostic
+     * `xml.texteEnDur`), `null` sinon.
+     */
+    private fun attributeOfValue(
+        document: jo.forge.lsp.engine.xml.parse.DocumentXml,
+        offset: Int,
+    ): XmlAttribute? =
+        elementsOf(document)
+            .flatMap { it.attributes.asSequence() }
+            .firstOrNull { it.rangeValue?.start == offset }
+
+    /**
      * Définitions à [decalage] (XE3) — la référence `@type/nom` saute
      * au `res/values` DÉCLARANT (projet uniquement : les ressources
      * framework n'ont pas de source locale).
@@ -691,6 +710,27 @@ internal class SessionLanguageXmlImpl(
                     // nom + valeur + blanc séparateur.
                     attributeOf(document.document, offsetOfDiagnostic)?.let {
                         quickfixes.addAll(QuickfixesXml.supprimerAttribut(document.text, it))
+                    }
+                }
+
+                jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml.TAILLES_MANQUANTES -> {
+                    // Chantier G4 : l'élément visé (son nom commence au
+                    // décalage du diagnostic) — le correctif INSÈRE les
+                    // tailles manquantes après le dernier attribut.
+                    elementsOf(document.document)
+                        .firstOrNull { it.rangeName.start == offsetOfDiagnostic }
+                        ?.let { element ->
+                            quickfixes.addAll(QuickfixesXml.ajouterTailles(document.text, element))
+                        }
+                }
+
+                jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml.TEXTE_EN_DUR -> {
+                    // Chantier G3 : la VALEUR visée commence au décalage
+                    // du diagnostic — le correctif EXTRAIT le littéral
+                    // vers @string/… (l'entrée values voyage dans le
+                    // colis data, créée par l'hôte).
+                    attributeOfValue(document.document, offsetOfDiagnostic)?.let {
+                        quickfixes.addAll(QuickfixesXml.extraireVersString(it))
                     }
                 }
 
