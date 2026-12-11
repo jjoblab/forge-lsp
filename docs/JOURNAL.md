@@ -1386,3 +1386,43 @@ populaire DEVANT toString/equals sur un récepteur String, le rang 1
 après le rang 0) ; la table auditée (246 clés uniques, aucun membre
 dupliqué) ; la suite du module ET du serveur VERTES ;
 `checkArchitecture` vert (16 modules).
+
+## Lot L34 — le chantier C du plan de parité Java : les mots-clés par position (2026-12-12)
+
+**Le fil** : le chantier C (§5-C) — l'écart exact du chantier D du plan
+Kotlin : le régime NOM servait le MÊME jeu de mots-clés PARTOUT (55
+uniformes), le corps de classe n'en avait AUCUN, et `brea|` hors
+boucle proposait `break`. La position est un fait de GRAMMAIRE lu sur
+l'arbre, jamais devinée :
+
+- **C1 TOP LEVEL** : existe (v1.1.6) — inchangé ;
+- **C2 CORPS DE CLASSE** ([MotsClesPosition.CORPS_CLASSE]) : les
+  modificateurs de membres (public/private/protected/static/final/
+  abstract/synchronized/native/transient/volatile/strictfp/default),
+  les déclarations imbriquées (class/interface/enum/record), `void`
+  et les primitives — servies par le genre CORPS_CLASSE à côté des
+  stubs d'override et des types ;
+- **C3 CODE** ([MotsClesPosition.code]) : le jeu d'instructions du
+  corps de méthode (if/else/for/while/do/switch/case/default/return/
+  throw/try/catch/finally/synchronized/assert/new/instanceof/this/
+  super/var/final/class/true/false/null/yield + primitives) AVEC LES
+  PORTES : `break`/`continue` SEULEMENT dans une boucle (for/foreach/
+  while/do — `break` aussi dans un switch), la porte remonte la
+  chaîne des nœuds englobants du caret jusqu'aux frontières
+  MÉTHODE/CONSTRUCTEUR/INITIALISEUR/LAMBDA (le saut d'un lambda ne
+  vise JAMAIS la boucle englobante) ; un switch SANS boucle n'ouvre
+  QUE `break` (le `continue` y vise la boucle, pas le switch).
+
+La sonde vit sur l'AR BRE ORIGINAL du cache de parse (comme la sonde
+du type attendu) ; l'arbre muet (pas encore parsé) sert le jeu de
+base PORTES FERMÉES — honnête.
+
+Preuves : ChantierCMotsClesPositionTest (11 — `brea|` propose break
+DANS un for-each et SE TAIT hors boucle, `contin|` propose continue
+dans un while, le switch sans boucle ouvre break et TAIT continue,
+le switch DANS une boucle ouvre continue, le lambda est une FRONTIÈRE
+(break s'y tait), `re|`/`n|` servent return/new, `publ|` en corps de
+classe propose public et JAMAIS break/continue/return, `cla|`/`voi|`
+servent class/void, `fi|` garde final/finally en code) ; la suite du
+module ET du serveur VERTES (aucun golden touché — le préfixe
+dominait déjà) ; `checkArchitecture` vert (16 modules).
