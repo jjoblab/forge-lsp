@@ -1305,3 +1305,34 @@ ressources) et NEUF chantiers classés par rentabilité.
 Avec ce lot, les TROIS analyses prévues (Kotlin, Java, XML) sont
 livrées ; l'exécution suit l'ordre des plans (chantiers Java puis XML,
 le renommage global en attente).
+
+## Lot L32 — le chantier A du plan de parité XML : la garde data-binding (2026-12-12)
+
+**Le fil** : le plan XML §5-A — le BUG d'asymétrie : l'exemption de
+tailles connaissait les balises du lieur data-binding
+(`<layout>`/`<data>`/`<variable>`/`<import>`) mais la garde « balise
+inconnue » NON — un layout data-binding pouvait signaler
+`xml.tagInconnu` sur son propre conteneur. La preuve d'asymétrie vivait
+dans DEUX listes parallèles (`ReglesLayout.BALISES_SPECIALES` contre
+`CompletionXml.BALISES_SPECIALES_NAMES` via `ReglesTagUnknown`).
+
+- **UNE SEULE LISTE PARTAGÉE FAIT FOI** : [ReglesLayout.BALISES_SPECIALES]
+  (les HUIT balises — gonfleur ET data-binding) devient `internal` et
+  nourrit la garde de [ReglesTagUnknown] ; la liste de PROPOSITIONS de
+  la complétion ([CompletionXml.BALISES_SPECIALES_NAMES], les QUATRE
+  balises du gonfleur) reste DISTINCTE et documentée comme telle — on
+  ne PROPOSE pas le data-binding à la frappe (la référence non plus),
+  on ne le SIGNALE pas non plus.
+- **LA GARDE S'ÉTEND AU LIEUR** : `<layout><data><variable/>…`
+  ne déclenche JAMAIS `xml.tagInconnu` — la balise réellement inconnue
+  signale TOUJOURS (le négatif vit à côté du positif dans le même
+  test de symétrie : les DEUX règles traversent le MÊME document, les
+  marqueurs ne visent QUE l'inconnue).
+
+Preuves : ChantierAGardeDataBindingTest (5 — le layout data-binding
+complet silencieux, la racine `<layout>` seule aussi, l'inconnue
+signalée dans un layout data-binding, les quatre balises du gonfleur
+toujours couvertes, la SYMÉTRIE : exemption de tailles et garde
+inconnue ne divergent jamais sur le même document) ;
+`checkArchitecture` vert (16 modules) ; la suite du module ET du
+serveur VERTE.
