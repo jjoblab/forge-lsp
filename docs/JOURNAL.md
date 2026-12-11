@@ -1305,3 +1305,46 @@ ressources) et NEUF chantiers classés par rentabilité.
 Avec ce lot, les TROIS analyses prévues (Kotlin, Java, XML) sont
 livrées ; l'exécution suit l'ordre des plans (chantiers Java puis XML,
 le renommage global en attente).
+
+## Lot L32 — le chantier A du plan de parité Java : le rangement des membres, les quatre signaux (2026-12-12)
+
+**Le fil** : le premier chantier d'exécution du plan Java (§5-A) —
+l'écart le plus profond consigné par l'analyse (§2.2) : leur chaîne
+compte 13 peseurs (poids d'appelable, distance récepteur, déprécié,
+popularité…) ; notre chaîne Java en comptait 6, et le classement des
+membres vivait de l'ordre de collecte de la hiérarchie. Les QUATRE
+SIGNAUX des chantiers C du plan Kotlin (déjà portés au moteur Kotlin)
+naissent maintenant au moteur Java :
+
+- **A1 LE POIDS D'APPELABLE** : membre propre (0) < hérité (2) <
+  `java.lang.Object` (4) — le rang du déclarant dans la chaîne
+  `hierarchyComplete` du récepteur, calculé à la collecte
+  (`collectMembersRaw`) ; Object repéré par son FQCN, fond de chaîne
+  en son absence (bindings incomplets — honnête).
+- **A2 LA DISTANCE AU RÉCEPTEUR** : l'indice du déclarant dans la
+  chaîne (0 = SA classe) — à poids d'appelable égal, le membre le plus
+  proche se propose d'abord.
+- **A3 LE DÉPRÉCIÉ COULE DANS SON GROUPE** : `isDeprecated()` /
+  `isViewedAsDeprecated()` du binding ECJ (champ ET méthode) — jamais
+  caché, jamais déclassé hors de son groupe.
+- **A4 EN PORTÉE AVANT AUTO-IMPORT** : le signal naît où l'import
+  voyage — `itemType` (l'item d'auto-import porte `enPortee = false`,
+  le type visible reste neutre) et les membres STATIQUES du second
+  appel (fiche C-08 D2) ; les quatre peseurs se TAISENT à signal
+  constant (poids neutre) : les autres régimes ne se réordonnent pas.
+
+La chaîne standard passe de 6 à 10 peseurs : correspondance,
+compatibilité, APPELABLE, DISTANCE, DÉPRÉCIÉ, PORTÉE, nature,
+longueur, alphabétique, statistiques — les quatre nouveaux insérés
+APRÈS compatibilité, AVANT nature (l'ordre du plan §5-A), le contrat
+« lower = higher priority » inchangé (ADR 0012 R1).
+
+Preuves : ChantierARangementSessionTest (5 — sur un récepteur du
+PROJET le champ et la méthode PROPRES devant les HÉRITÉS ; le
+déprécié proposé mais coulant APRÈS les non-dépréciés de son groupe ;
+en complétion de TYPE le type du PAQUET COURANT devant l'AUTO-IMPORT
+de même préfixe ; le test unitaire de chaîne propre < hérité <
+Object avec déprécié et pas-en-portée à leurs places ; la
+NON-RÉGRESSION à signal constant — l'ordre antérieur liftShorter
+puis alphabétique) ; la suite du module ET du serveur VERTE ;
+`checkArchitecture` vert (16 modules).

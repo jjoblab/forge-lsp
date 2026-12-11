@@ -111,11 +111,22 @@ public interface Scorer {
  *  2. [PeseurCompatibilite] — le filtrage SMART gradué (V-C3, ADR 0026 (a) :
  *   type-compatibles en tête, incompatibles en bas, JAMAIS cachés — les
  *   items inaccessibles du second appel en dessous) ;
- *  3. [PeseurNature] — la priorité par nature, dépendante du contexte ;
- *  4. [PeseurLongueur] — liftShorter : les items courts remontent ;
- *  5. [PeseurAlphabetique] — départage déterministe ;
- *  6. [PeseurStatistiques] — compteur d'usage local, OPT-IN (désactivé par
+ *  3. [PeseurAppelable] — le poids d'appelable (chantier A du plan de
+ *   parité Java : membre propre < hérité < `java.lang.Object`) ;
+ *  4. [PeseurDistanceRecepteur] — la distance au récepteur (chantier A :
+ *   le membre de SA classe avant celui du supertype) ;
+ *  5. [PeseurDeprecie] — le déprécié coule dans son groupe (chantier A) ;
+ *  6. [PeseurPortee] — l'item en portée avant celui qui exige un import
+ *   (chantier A) ;
+ *  7. [PeseurNature] — la priorité par nature, dépendante du contexte ;
+ *  8. [PeseurLongueur] — liftShorter : les items courts remontent ;
+ *  9. [PeseurAlphabetique] — départage déterministe ;
+ *  10. [PeseurStatistiques] — compteur d'usage local, OPT-IN (désactivé par
  *     défaut : vie privée — local uniquement, documenté ADR 0012).
+ *
+ * Les quatre peseurs du chantier A se TAISENT à signal constant (poids
+ * neutre) : les régimes où le signal ne naît pas (nom, imports, stubs,
+ * mots-clés) restent dans l'ordre antérieur, sans réordonnancement.
  */
 public class ChainRanking(
     private val scorers: List<Scorer>,
@@ -132,6 +143,15 @@ public class ChainRanking(
         listOfNotNull(
             ScorerMapping(),
             ScorerCompatibility(),
+            // CHANTIER A (plan de parité Java) : à égalité de compatibilité,
+            // les QUATRE SIGNAUX de rangement des membres — le poids
+            // d'appelable (propre < hérité < Object), la distance au
+            // récepteur, le déprécié qui coule dans son groupe, l'item en
+            // portée avant l'auto-import. Tous neutres à signal constant.
+            ScorerAppelable(),
+            ScorerDistanceRecepteur(),
+            ScorerDeprecie(),
+            ScorerPortee(),
             ScorerNature(),
             ScorerLength(),
             ScorerAlphabetique(),
@@ -241,6 +261,65 @@ public class ScorerCompatibility : Scorer {
         (if (item.degrade) 4 else 0) +
             item.compatibility.coerceIn(0, 2) -
             (if (item.marker == jo.forge.lsp.engine.java.internal.MARKER_TYPEDEF) 1 else 0)
+}
+
+/**
+ * Peseur de POIDS D'APPELABLE (chantier A du plan de parité Java — le
+ * `callableWeight` de la référence) : à égalité de compatibilité, le
+ * membre PROPRE du récepteur (0) précède le membre HÉRITÉ (2), qui
+ * précède le membre déclaré par `java.lang.Object` (4) — le rangement
+ * des membres que l'ordre de collecte de la hiérarchie livrait à la
+ * chaîne de dédoublonnage. Un espace où tout porte le même poids (nom,
+ * imports, mots-clés) ne se réordonne PAS : le peseur est CONSTANT dessus.
+ */
+public class ScorerAppelable : Scorer {
+    override val name: String = "appelable"
+
+    override fun weight(item: ItemCompletion, context: ContextRanking): Comparable<*> =
+        item.poidsAppelable
+}
+
+/**
+ * Peseur de DISTANCE AU RÉCEPTEUR (chantier A — le `receiverDistance` de
+ * la référence) : à poids d'appelable égal, le membre que SA PROPRE CLASSE
+ * déclare (distance 0) précède celui du SUPERTYPE (1, 2…) — l'indice du
+ * déclarant dans la chaîne de hiérarchie du récepteur. Sans signal, le
+ * poids est constant — jamais de réordonnancement mensonger.
+ */
+public class ScorerDistanceRecepteur : Scorer {
+    override val name: String = "distanceRecepteur"
+
+    override fun weight(item: ItemCompletion, context: ContextRanking): Comparable<*> =
+        item.distanceRecepteur
+}
+
+/**
+ * Peseur de DÉPRÉCIATION (chantier A) : le membre déprécié COULE DANS SON
+ * GROUPE — il se classe APRÈS ses pairs non dépréciés (à égalité de
+ * compatibilité, d'appelable et de distance), mais JAMAIS caché ni
+ * déclassé hors de son groupe (le non-déprécié incompatibles reste
+ * derrière lui). Sans signal, le peseur est neutre.
+ */
+public class ScorerDeprecie : Scorer {
+    override val name: String = "deprecie"
+
+    override fun weight(item: ItemCompletion, context: ContextRanking): Comparable<*> =
+        if (item.deprecie) 1 else 0
+}
+
+/**
+ * Peseur de PORTÉE (chantier A — l'« already-in-scope » de la référence) :
+ * à signaux égaux, l'item DÉJÀ VISIBLE sans import (0) précède celui qui
+ * en exige un (1) — « la complétion qui ne touche pas au préambule
+ * d'abord ». Constant (0) quand l'espace ne porte AUCUN candidat à
+ * import : les régimes où l'auto-import ne voyage pas (membres, locaux,
+ * mots-clés) ne se réordonnent PAS.
+ */
+public class ScorerPortee : Scorer {
+    override val name: String = "portee"
+
+    override fun weight(item: ItemCompletion, context: ContextRanking): Comparable<*> =
+        if (item.enPortee) 0 else 1
 }
 
 /**
