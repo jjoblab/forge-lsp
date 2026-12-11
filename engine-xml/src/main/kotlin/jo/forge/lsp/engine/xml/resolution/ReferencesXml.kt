@@ -212,31 +212,37 @@ public object ReferencesXml {
     }
 
     /**
-     * DÉFINITIONS d'une référence — le `res/values` DÉCLARANT (projet
-     * uniquement : les ressources framework n'ont pas de source locale
-     * et les entrées de BIBLIOTHÈQUE vivent DANS une archive — D3
-     * conservateur, jamais d'URI factice vers un conteneur) ; liste
-     * vide sinon.
+     * DÉFINITIONS d'une référence — le `res/values` DÉCLARANT du projet
+     * d'abord ; à défaut, l'entrée de BIBLIOTHÈQUE mène DANS l'archive
+     * (chantier F1 du plan de parité XML : URI composite
+     * `jar:file:…!/res/values/values.xml`, plage RÉELLE du nom dans le
+     * texte décompressé de l'entrée — jamais une URI factice) ; les
+     * ressources FRAMEWORK n'ont pas de source locale (liste vide).
      */
     internal fun definitions(
         reference: Reference,
         index: IndexResources,
     ): List<LocationXml> {
-        val declaration =
-            if (reference.framework || reference.declaring) {
-                null
-            } else {
-                index.resolve(reference.type, reference.name)
-            }
-        return declaration?.let { declarationProject ->
-            listOf(
+        if (reference.framework || reference.declaring) return emptyList()
+        index.resolve(reference.type, reference.name)?.let { declarationProject ->
+            return listOf(
                 LocationXml(
                     uri = "file://${declarationProject.file.absolutePath}",
                     start = declarationProject.range.start,
                     end = declarationProject.range.end,
                 ),
             )
-        } ?: emptyList()
+        }
+        index.resolveLibDeclaration(reference.type, reference.name)?.let { declarationLib ->
+            return listOf(
+                LocationXml(
+                    uri = "jar:file://${declarationLib.aar.absolutePath}!/${declarationLib.entry}",
+                    start = declarationLib.range.start,
+                    end = declarationLib.range.end,
+                ),
+            )
+        }
+        return emptyList()
     }
     /** Cherche l'attribut portant une valeur de référence à [decalage]. */
     internal fun attributePortant(

@@ -14,6 +14,13 @@ import jo.forge.lsp.engine.xml.parse.XmlElement
  * values/manifest) : TOUS les genres se plient de la même façon, le
  * XML est le langage naturellement pliable (même patron que les serveurs tiers de référence).
  *
+ * Chantier I du plan de parité XML — les COMMENTAIRES se replient
+ * AUSSI : un commentaire MULTI-LIGNES refermé (`<!--\n…-->`) est une
+ * plage pliable (le DOM porte ses plages légères — elles n'entrent
+ * jamais dans la structure). Un commentaire MONO-LIGNE ne se plie
+ * JAMAIS (rien à replier) ; un commentaire NON REFERMÉ (frappe en
+ * cours) non plus (la fin du pli ne serait pas prouvée).
+ *
  * Tolérance (X1) : un document vide/malformé rend une liste VIDE
  * (jamais d'exception) ; les auto-fermantes et les éléments en édition
  * ne produisent RIEN (pas de fermante à replier) ; les fermantes
@@ -22,14 +29,28 @@ import jo.forge.lsp.engine.xml.parse.XmlElement
  */
 internal object PlisDocumentXml {
     /**
-     * Plages pliables du document, en ORDRE DU DOCUMENT (profondeur
-     * d'abord — l'ouvrante précède ses enfants, chaque fermeture
-     * clôt sa propre plage).
+     * Plages pliables du document (texte [texte] — le test des
+     * commentaires multi-lignes s'y lit), en ORDRE DU DOCUMENT
+     * (l'ouvrante précède ses enfants, chaque fermeture clôt sa
+     * propre plage — les plis de commentaires s'y entrelacent par
+     * offset).
      */
-    internal fun since(document: DocumentXml): List<RangePliableXml> {
+    internal fun since(
+        document: DocumentXml,
+        text: CharSequence,
+    ): List<RangePliableXml> {
         val ranges = mutableListOf<RangePliableXml>()
         document.roots.forEach { root -> visit(root, ranges) }
-        return ranges
+        // Chantier I : les commentaires MULTI-LIGNES refermés.
+        for (comment in document.comments) {
+            val estReferme = comment.end - comment.start >= 5 &&
+                text.startsWith("-->", comment.end - 3)
+            val estMultiligne = text.subSequence(comment.start, comment.end).contains('\n')
+            if (estReferme && estMultiligne) {
+                ranges += RangePliableXml(comment.start, comment.end)
+            }
+        }
+        return ranges.sortedBy { it.start }
     }
 
     /** Marche récursive : l'élément d'abord, ses enfants ensuite. */
