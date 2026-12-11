@@ -18,6 +18,7 @@ import jo.forge.lsp.engine.xml.api.RangeRenamableXml
 import jo.forge.lsp.engine.xml.api.ProposalCompletionXml
 import jo.forge.lsp.engine.xml.api.SeverityXml
 import jo.forge.lsp.engine.xml.api.SymbolDocumentXml
+import jo.forge.lsp.engine.xml.api.TokenSemanticXml
 import jo.forge.lsp.engine.xml.catalog.CataloguesPartages
 import jo.forge.lsp.engine.xml.completion.RankingXml
 import jo.forge.lsp.engine.xml.completion.CompletionAnimateursXml
@@ -764,6 +765,19 @@ internal class SessionLanguageXmlImpl(
             emptyList()
         } else {
             documents[uri]?.let { PlisDocumentXml.since(it.document) } ?: emptyList()
+        }
+
+    /**
+     * Jetons sémantiques (chantier H du plan de parité XML) — la
+     * coloration par la PREUVE vit dans [ColoringSemanticXml] ; la
+     * session pioche le document courant. Document inconnu/fermé :
+     * liste VIDE (la PARTIE parsable d'un document cassé se rend).
+     */
+    override fun tokensSemantic(uri: String): List<TokenSemanticXml> =
+        if (closed) {
+            emptyList()
+        } else {
+            documents[uri]?.let { ColoringSemanticXml.tokens(it.document) } ?: emptyList()
         }
 
     /**

@@ -1472,3 +1472,43 @@ correctif) ; le test session existant de l'insertion xmlns ÉTENDU (la
 racine porte les DEUX correctifs à la même ancre — le contrat « tous
 essayés ») ; `checkArchitecture` vert (16 modules) ; la suite du
 module ET des serveurs VERTE.
+
+## Lot L36 — le chantier H du plan de parité XML : les jetons sémantiques (2026-12-12)
+
+**Le fil** : le plan XML §5-H — la coloration SÉMANTIQUE n'était pas
+servie (la référence colore namespaces et références de ressources).
+DEUX légendes suffisent au XML, chacune classée par sa PREUVE
+([ColoringSemanticXml] — miroir XML de la coloration Kotlin V-I2) :
+
+- **PRÉFIXE DE NAMESPACE** : la DÉCLARATION `xmlns:android="…"` (le
+  nom ENTIER de l'attribut, modificateur `declaration`) et ses USAGES
+  (la partie PRÉFIXE d'un attribut `android:…` — émise seulement pour
+  un préfixe DÉCLARÉ dans le document : un préfixe non déclaré relève
+  du diagnostic, pas d'une couleur) ;
+- **RÉFÉRENCE DE RESSOURCE** : chaque `@type/nom`, `?attr/nom`,
+  `@+id/…` (et `@android:…`/`@*android:…` framework) d'une valeur
+  d'attribut — le NOM visé par la MÊME machine de résolution que le
+  survol et la définition ([ReferencesXml.referenceSub]) ; `@+id/…`
+  porte le modificateur `declaration` (il DÉCLARE l'identifiant).
+
+Honnêtetés : une valeur du LIEUR (`@{…}`) ne jetonnise pas (ce n'est
+pas une référence de ressource) ; un document cassé rend sa PARTIE
+parsable (le parseur tolérant rend toujours un arbre partiel — le
+test le prouve sur une balise en frappe).
+
+Le protocole suit : [XmlLanguageSession.tokensSemantic] (neutre),
+l'adaptateur sert `semanticTokens/full` en VECTEUR DE DELTAS RELATIFS
+(5 entiers par jeton — miroir du vecteur Kotlin V-I2), la légende
+annoncée dans les capacités du moteur (`namespace`, `resource` ;
+modificateur `declaration` — fusionnée par lsp-core, la règle
+« aucune capability fantôme » suivie : le test serveur des capacités
+silencieuses RAYE semanticTokens de sa liste).
+
+Preuves : ChantierHTokensSemantiquesTest (8 — les deux déclarations et
+les deux usages aux bons offsets, le préfixe non déclaré sans jeton,
+les quatre formes de référence avec le modificateur déclarant, la
+valeur du lieur muette, les références voisines toutes rendues avec
+leur modificateur, le document cassé qui rend sa partie parsable, le
+tri par offset dédoublonné) et le test d'assemblage serveur ÉTENDU
+(la légende et le mode plein annoncés) ; `checkArchitecture` vert
+(16 modules) ; la suite du module ET des serveurs VERTE.
