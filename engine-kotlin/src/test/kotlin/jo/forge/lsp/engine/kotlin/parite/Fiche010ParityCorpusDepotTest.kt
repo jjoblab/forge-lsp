@@ -6,6 +6,7 @@ import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import jo.forge.lsp.engine.kotlin.parse.ParseurKotlin
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 /**
@@ -42,7 +43,18 @@ import org.junit.jupiter.api.Test
  * artefacts de bancs (`jarres`, `bascule`, `kit-bascule`) et le corpus réel
  * Android Kotlin (`corpus-android-kotlin` : le corpus téléchargé de vrais
  * projets `.kt` ne fait pas partie du dépôt — il arrive par le script du banc).
+ *
+ * ## Suspension (ADR 0014 — 2026-12-11)
+ *
+ * La suite est SUSPENDUE le temps de la série de chantiers de parité
+ * Kotlin (plan `docs/plan-parite-kotlin.md`) : chaque chantier ajoute des
+ * fichiers `.kt` au dépôt, ce qui déplace la baseline à chaque lot — un
+ * bruit de revue qui masque les diffs qui comptent. RÉACTIVATION à la
+ * stabilisation du moteur : retirer `@Disabled` ci-dessous, re-signer en
+ * UNE fois (`-Dparite.majBase=true --rerun-tasks`) et CONSIGNER le diff
+ * (chaque divergence s'explique par un chantier du plan).
  */
+@Disabled("Réactivation à la stabilisation du moteur Kotlin — ADR 0014 (docs/adr/0014-suspension-corpus-parite.md)")
 class Fiche010ParityCorpusDepotTest {
 
     private companion object {
