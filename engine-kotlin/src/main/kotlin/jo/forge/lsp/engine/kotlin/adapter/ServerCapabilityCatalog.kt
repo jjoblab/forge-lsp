@@ -119,7 +119,11 @@ public object ServerCapabilityCatalog {
         // resolveProvider TRUE (chantier K — la KDoc se résout à la
         // demande ; le chantier A y résout déjà l'édition d'import : le
         // contrat LSP est enfin annoncé).
-        capabilities.setCompletionProvider(CompletionOptions(true, listOf(".", "(")))
+        // CHANTIER A (plan de parité Kotlin) — le DÉCLENCHEUR `@` rejoint
+        // le point et la parenthèse : l'éditeur qui interroge au caractère
+        // déclencheur ouvre l'ensemble des ANNOTATIONS dès le `@` tapé
+        // (le régime de collecte du moteur classe déjà la position).
+        capabilities.setCompletionProvider(CompletionOptions(true, listOf(".", "(", "@")))
         capabilities.setSignatureHelpProvider(SignatureHelpOptions(listOf("(", ",")))
         capabilities.setCodeActionProvider(optionsActions())
         capabilities.setDocumentFormattingProvider(true)

@@ -63,8 +63,17 @@ internal object CompletionMembers {
         val stack = Couches.aPosition(tree, univers, link, move)
         val typeReceiver = TypingBound.typeOfLexpression(receiver, univers, link, stack)
             ?: return emptyList()
+        // CHANTIERS C1/C2 (plan de parité Kotlin) : les DEUX SIGNAUX de
+        // rangement de la collecte détaillée (poids d'appelable, distance
+        // au récepteur) voyagent jusqu'à la proposition — le peseur les lit.
         val proposals = univers.proposalsMembersDetaillees(typeReceiver).map {
-            ProposalKotlin(label = it.name, nature = it.nature, detail = it.detail)
+            ProposalKotlin(
+                label = it.name,
+                nature = it.nature,
+                detail = it.detail,
+                poidsAppelable = it.poidsAppelable,
+                distanceReceveur = it.distanceReceveur,
+            )
         }.toMutableList()
 
         // CHANTIER C (parité Android Studio — complétion postfixe) : les

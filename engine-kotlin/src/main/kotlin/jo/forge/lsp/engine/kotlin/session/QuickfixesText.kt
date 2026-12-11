@@ -107,6 +107,19 @@ internal object QuickfixesText {
         if (node.kind == KtNodeTypes.DOT_QUALIFIED_EXPRESSION) {
             quickfixesAccesNonOn(node, univers, linkCurrent, text, root, quickfixes)
         }
+        // Le chantier B1 (plan de parité Kotlin) : les trois RETRAITS de la
+        // nullabilité redondante — les MÊMES gardes que la passe typée
+        // (miroir exact : un plan n'existe que là où le diagnostic existe,
+        // fiche 016).
+        if (node.kind == KtNodeTypes.POSTFIX_EXPRESSION) {
+            quickfixAssertionRedondante(node, univers, linkCurrent, quickfixes)
+        }
+        if (node.kind == KtNodeTypes.SAFE_ACCESS_EXPRESSION) {
+            quickfixAppelSurRedondant(node, univers, linkCurrent, quickfixes)
+        }
+        if (node.kind == KtNodeTypes.BINARY_EXPRESSION) {
+            quickfixElvisInutile(node, univers, linkCurrent, quickfixes)
+        }
         if (node.kind == KtNodeTypes.PROPERTY) {
             quickfixesConversion(node, text, quickfixes)
         }
@@ -181,6 +194,87 @@ internal object QuickfixesText {
                 ),
             )
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Famille 4 (chantier B1) : les RETRAITS de nullabilité redondante.
+    // ------------------------------------------------------------------
+
+    /**
+     * Le retrait du `!!` redondant (miroir EXACT de
+     * [DiagnosticsTyping.verifyAssertionRedondante] — mêmes gardes) :
+     * l'OPÉRATION seule se retire, le récepteur demeure.
+     */
+    private fun quickfixAssertionRedondante(
+        node: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+        quickfixes: MutableList<QuickfixTextKotlin>,
+    ) {
+        val operation = node.children
+            .firstOrNull { it.kind == KtNodeTypes.OPERATION_REFERENCE } ?: return
+        if (operation.children.none { it.kind == KtTokens.EXCLEXCL }) return
+        val receiver = node.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val typeEcrit = DiagnosticsTyping.typeEcritNonNullConnu(receiver, univers, link) ?: return
+        quickfixes.add(
+            QuickfixTextKotlin(
+                title = "Retirer l'assertion redondante (« $typeEcrit » est non nullable)",
+                range = RangeText(operation.start, operation.end),
+                text = "",
+            ),
+        )
+    }
+
+    /**
+     * Le retrait du `?.` redondant (miroir EXACT de
+     * [DiagnosticsTyping.verifyAppelSurRedondant]) : le JETON devient un
+     * POINT simple.
+     */
+    private fun quickfixAppelSurRedondant(
+        node: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+        quickfixes: MutableList<QuickfixTextKotlin>,
+    ) {
+        val sur = node.children.firstOrNull { it.kind == KtTokens.SAFE_ACCESS } ?: return
+        val receiver = node.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val typeEcrit = DiagnosticsTyping.typeEcritNonNullConnu(receiver, univers, link) ?: return
+        quickfixes.add(
+            QuickfixTextKotlin(
+                title = "Remplacer l'appel sûr par un point (« $typeEcrit » est non nullable)",
+                range = RangeText(sur.start, sur.end),
+                text = ".",
+            ),
+        )
+    }
+
+    /**
+     * Le retrait du `?:` inutile (miroir EXACT de
+     * [DiagnosticsTyping.verifyElvisInutile]) : l'OPÉRATION et la valeur
+     * de DROITE se retirent — le binaire entier se remplace par sa seule
+     * GAUCHE (une édition unique : de l'opération à la fin du nœud).
+     */
+    private fun quickfixElvisInutile(
+        node: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+        quickfixes: MutableList<QuickfixTextKotlin>,
+    ) {
+        val operation = node.children
+            .firstOrNull { it.kind == KtNodeTypes.OPERATION_REFERENCE } ?: return
+        if (operation.children.none { it.kind == KtTokens.ELVIS }) return
+        val gauche = node.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val typeEcrit = DiagnosticsTyping.typeEcritNonNullConnu(gauche, univers, link) ?: return
+        quickfixes.add(
+            QuickfixTextKotlin(
+                title = "Retirer l'elvis inutile (« $typeEcrit » est non nullable)",
+                range = RangeText(operation.start, node.end),
+                text = "",
+            ),
+        )
     }
 
     /**

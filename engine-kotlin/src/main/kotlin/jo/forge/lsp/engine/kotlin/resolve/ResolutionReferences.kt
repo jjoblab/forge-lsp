@@ -760,8 +760,13 @@ internal class UniversPreuves(
      * chaîne de supertypes ») : les MÊMES sources que
      * [propositionsMembres], dans le MÊME ordre de rencontre — chaque nom
      * emporte sa NATURE (fonction, propriété, constante d'enum, type
-     * imbriqué) et son DÉTAIL de présentation (le type écrit d'une
-     * propriété, le type du champ JVM, le type de retour d'une extension).
+     * imbriqué), son DÉTAIL de présentation (le type écrit d'une
+     * propriété, le type du champ JVM, le type de retour d'une extension)
+     * et ses DEUX SIGNAUX DE RANGEMENT (chantiers C1/C2 du plan de parité
+     * Kotlin) : le POIDS D'APPELABLE (membre du récepteur < extension du
+     * projet < extension de bibliothèque < portée universelle) et la
+     * DISTANCE AU RÉCEPTEUR (déclaré par SA classe < hérité d'un
+     * supertype).
      *
      * @param recepteur le type du récepteur (projet ou classpath) ;
      * @return les propositions détaillées ; liste vide si rien.
@@ -769,9 +774,21 @@ internal class UniversPreuves(
     internal fun proposalsMembersDetaillees(receiver: TypeValue): List<ProposalDetaillee> {
         val proposals = LinkedHashMap<String, ProposalDetaillee>()
 
-        fun place(name: String, nature: NatureProposalKotlin, detail: String? = null) {
+        fun place(
+            name: String,
+            nature: NatureProposalKotlin,
+            detail: String? = null,
+            poidsAppelable: Int = 0,
+            distanceReceveur: Int = 0,
+        ) {
             if (name.isNotEmpty() && name !in proposals) {
-                proposals[name] = ProposalDetaillee(name, nature, detail)
+                proposals[name] = ProposalDetaillee(
+                    name,
+                    nature,
+                    detail,
+                    poidsAppelable,
+                    distanceReceveur,
+                )
             }
         }
 
@@ -787,15 +804,20 @@ internal class UniversPreuves(
         if (receiver is TypeValue.Project) {
             // La clôture d'abord : les DÉCLARÉS puis les HÉRITÉS de la
             // chaîne mixte — une chaîne ouverte retombe sur les déclarés
-            // seuls (miroir exact de propositionsMembres).
+            // seuls (miroir exact de propositionsMembres). CHANTIER C2 :
+            // le membre déclaré par SA classe (ownerFqcn == le FQCN du
+            // récepteur) porte distance 0, l'hérité d'un supertype 1.
             val cloture = if (receiver.type.absenceFiable) null else clotureOf(receiver.type)
             if (cloture != null) {
                 for ((name, member) in cloture.members) {
+                    val distance = if (member.ownerFqcn == receiver.type.fqcn) 0 else 1
                     when (member.kind) {
-                        KindMemberInherited.FUNCTION -> place(name, NatureProposalKotlin.FUNCTION)
+                        KindMemberInherited.FUNCTION ->
+                            place(name, NatureProposalKotlin.FUNCTION, distanceReceveur = distance)
                         KindMemberInherited.PROPERTY ->
-                            place(name, NatureProposalKotlin.PROPERTY, member.typeEcrit)
-                        KindMemberInherited.TYPE_NESTED -> place(name, NatureProposalKotlin.CLASSE)
+                            place(name, NatureProposalKotlin.PROPERTY, member.typeEcrit, distanceReceveur = distance)
+                        KindMemberInherited.TYPE_NESTED ->
+                            place(name, NatureProposalKotlin.CLASSE, distanceReceveur = distance)
                     }
                 }
             } else {
@@ -806,15 +828,30 @@ internal class UniversPreuves(
                     place(entry, NatureProposalKotlin.ENUM, receiver.type.nameSimple)
                 }
             }
-            MEMBERS_IMPLICITS.forEach { place(it, NatureProposalKotlin.FUNCTION) }
+            // CHANTIER C1 : les implicites sont la PORTÉE UNIVERSELLE (le
+            // socle commun d'`Any`) — elles rangent SOUS les extensions.
+            MEMBERS_IMPLICITS.forEach { place(it, NatureProposalKotlin.FUNCTION, poidsAppelable = 3) }
             // Les membres du COMPAGNON (portée STATIQUE du conteneur).
             for (member in receiver.type.membersCompagnon) placeMemberProject(member)
+            // CHANTIER C1 : l'extension DU PROJET (poids 1) précède
+            // l'extension de BIBLIOTHÈQUE (poids 2) — le membre du
+            // récepteur reste devant (poids 0).
             for (extension in model.extensionsOn(receiver.type.fqcn)) {
-                place(extension.name, NatureProposalKotlin.FUNCTION, extension.typeResultNomme)
+                place(
+                    extension.name,
+                    NatureProposalKotlin.FUNCTION,
+                    extension.typeResultNomme,
+                    poidsAppelable = 1,
+                )
             }
             if (index != null) {
                 for (extension in index.extensionsOn(receiver.type.fqcn)) {
-                    place(extension.name, NatureProposalKotlin.FUNCTION, extension.typeResult)
+                    place(
+                        extension.name,
+                        NatureProposalKotlin.FUNCTION,
+                        extension.typeResult,
+                        poidsAppelable = 2,
+                    )
                 }
             }
             return proposals.values.toList()
@@ -847,7 +884,8 @@ internal class UniversPreuves(
         }
         // Les IMBRIQUÉES `$` du conteneur et de sa chaîne (vague 2c).
         viewJvm?.imbriquesOf(mappes)?.forEach { place(it, NatureProposalKotlin.CLASSE) }
-        MEMBERS_IMPLICITS.forEach { place(it, NatureProposalKotlin.FUNCTION) }
+        // CHANTIER C1 : la portée UNIVERSELLE après les extensions.
+        MEMBERS_IMPLICITS.forEach { place(it, NatureProposalKotlin.FUNCTION, poidsAppelable = 3) }
         // Les membres du COMPAGNON du classpath — l'illisible ne propose
         // RIEN (D3) ; les natures se lisent du jeu détaillé du compagnon.
         val compagnon = viewJvm?.compagnonOf(fqcn)
@@ -866,7 +904,12 @@ internal class UniversPreuves(
         }
         if (index != null) {
             for (extension in index.extensionsOn(fqcn)) {
-                place(extension.name, NatureProposalKotlin.FUNCTION, extension.typeResult)
+                place(
+                    extension.name,
+                    NatureProposalKotlin.FUNCTION,
+                    extension.typeResult,
+                    poidsAppelable = 2,
+                )
             }
         }
         return proposals.values.toList()
@@ -1318,4 +1361,6 @@ internal class ProposalDetaillee(
     internal val name: String,
     internal val nature: NatureProposalKotlin,
     internal val detail: String?,
+    internal val poidsAppelable: Int = 0,
+    internal val distanceReceveur: Int = 0,
 )

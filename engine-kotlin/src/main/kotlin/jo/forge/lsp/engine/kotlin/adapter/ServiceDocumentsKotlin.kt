@@ -548,7 +548,14 @@ public class ServiceDocumentsKotlin(
             session?.completionArrangee(uri, offsetOf(text, params.position))
         }
         val list = CompletionList()
-        list.setIsIncomplete(false)
+        // L'HONNÊTETÉ DU PLAFOND (chantier A du plan de parité Kotlin) : la
+        // réponse du moteur dit SI la liste fut RACCOURCIE par le plafond
+        // d'affichage (`tronquee` = totalDisponible > propositions). Un
+        // client générique qui lit « complète » rétrécit localement une
+        // liste qui manquait des candidats — le drapeau dit la vérité, le
+        // client RE-QUESTIONNE à la frappe suivante. Une réponse nulle
+        // (document inconnu) reste « complète et vide » : rien à rétrécir.
+        list.setIsIncomplete(response?.tronquee == true)
         list.items = response?.proposals.orEmpty().map { proposal ->
             val item = CompletionItem()
             item.label = proposal.label

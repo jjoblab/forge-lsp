@@ -72,7 +72,18 @@ public enum class NatureProposalKotlin {
  * `null` = l'insertion remplace le préfixe seul ;
  * @property fqcnImport le FQCN à IMPORTER côté hôte quand la proposition
  * exige un import auto-éditable (`android.widget.TextView`) ; `null`
- * sinon.
+ * sinon ;
+ * @property poidsAppelable le POIDS D'APPELABLE (chantier C1 du plan de
+ * parité Kotlin) : 0 = membre du récepteur (ou sans signal — les autres
+ * régimes), 1 = extension DU PROJET, 2 = extension de BIBLIOTHÈQUE,
+ * 3 = portée universelle (méthodes implicites d'`Any`) ; plus petit =
+ * plus proche du récepteur, plus prioritaire au classement. Ne classe
+ * RIEN quand toutes les candidates portent le même poids (les autres
+ * régimes de collecte) ;
+ * @property distanceReceveur la DISTANCE AU RÉCEPTEUR (chantier C2) : 0 =
+ * membre déclaré par SA PROPRE classe (ou sans signal), 1 = membre
+ * hérité d'un supertype — « le membre de sa classe avant celui du
+ * parent » à égalité de poids d'appelable.
  */
 public class ProposalKotlin(
     public val label: String,
@@ -81,6 +92,8 @@ public class ProposalKotlin(
     public val textInsertion: String? = null,
     public val rangeReplacement: RangeText? = null,
     public val fqcnImport: String? = null,
+    public val poidsAppelable: Int = 0,
+    public val distanceReceveur: Int = 0,
 )
 
 /**

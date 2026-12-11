@@ -205,6 +205,15 @@ public class ChainRankingKotlin(
             ScorerMappingKotlin(),
             ScorerTypeAttenduKotlin(),
             ScorerNatureKotlin(),
+            // CHANTIERS C1/C2 (plan de parité Kotlin) : à égalité de
+            // nature, le POIDS D'APPELABLE décide (membre du récepteur <
+            // extension du projet < extension de bibliothèque < portée
+            // universelle), puis la DISTANCE AU RÉCEPTEUR (le membre de SA
+            // classe avant celui du parent). Les deux se TAISENT quand tout
+            // porte le même poids (les autres régimes de collecte ne
+            // bougent PAS).
+            ScorerAppelableKotlin(),
+            ScorerDistanceReceveurKotlin(),
             ScorerLengthKotlin(),
             ScorerAlphabetiqueKotlin(),
             statistics?.let { ScorerStatisticsKotlin(it) },
@@ -429,6 +438,36 @@ public class ScorerLengthKotlin : ScorerKotlin {
 
     override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
         proposal.label.length
+}
+
+/**
+ * Le peseur d'APPELABLE (chantier C1 du plan de parité Kotlin — le
+ * `callableWeight` de l'atelier de référence) : parmi les candidats du
+ * régime MEMBRE, le membre DU RÉCEPTEUR (0) précède l'extension DU
+ * PROJET (1), l'extension de BIBLIOTHÈQUE (2) puis la PORTÉE UNIVERSELLE
+ * (3 — les méthodes implicites d'`Any`). Un espace où tout porte le même
+ * poids (le régime de NOM, les imports) ne se réordonne PAS : le peseur
+ * est CONSTANT dessus, sans effet.
+ */
+public class ScorerAppelableKotlin : ScorerKotlin {
+    override val name: String = "appelable"
+
+    override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
+        proposal.poidsAppelable
+}
+
+/**
+ * Le peseur de DISTANCE AU RÉCEPTEUR (chantier C2 — le
+ * `receiverDistance` de l'atelier de référence) : à égalité de poids
+ * d'appelable, le membre que SA PROPRE CLASSE déclare (0) précède celui
+ * du SUPERTYPE (1). Sans signal (les autres régimes), le poids est
+ * constant — jamais de réordonnancement mensonger.
+ */
+public class ScorerDistanceReceveurKotlin : ScorerKotlin {
+    override val name: String = "distanceReceveur"
+
+    override fun weight(proposal: ProposalKotlin, context: ContextRankingKotlin): Comparable<*> =
+        proposal.distanceReceveur
 }
 
 /** Le peseur ALPHABÉTIQUE : départage déterministe (jamais de classement instable). */
