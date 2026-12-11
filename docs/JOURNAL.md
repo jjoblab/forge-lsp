@@ -1348,3 +1348,41 @@ Object avec déprécié et pas-en-portée à leurs places ; la
 NON-RÉGRESSION à signal constant — l'ordre antérieur liftShorter
 puis alphabétique) ; la suite du module ET du serveur VERTE ;
 `checkArchitecture` vert (16 modules).
+
+## Lot L33 — le chantier B du plan de parité Java : la table de popularité Android (2026-12-12)
+
+**Le fil** : le second chantier CRITIQUE du rangement (§5-B) — l'écart
+le plus VISIBLE consigné par l'analyse (§2.2) : la référence embarque
+une TABLE d'environ 180 chaînes de récepteurs qui dit les membres les
+plus attendus ; notre chaîne n'en avait AUCUN signal. La réponse est
+DÉTERMINISTE (pas le ML rejeté G-018) : une table écrite à la main,
+auditable, diffable.
+
+- **B1 LA TABLE** ([PopulariteAndroid]) : 246 chaînes de récepteurs —
+  les vues (TextView, EditText, RecyclerView…), l'Android quotidien
+  (Intent, Bundle, SharedPreferences, Log, Context, Activity,
+  Fragment…), les média (ViewModel, LiveData, Flow…), le réseau
+  (OkHttp, Retrofit, JSONObject…) et le JDK (String, collections,
+  Optional, Stream, fichiers, temps) ; les membres du plus attendu au
+  moins attendu, l'ordre des GUIDES OFFICIELS Android.
+- **B2 LE PESEUR** ([PeseurPopularite]) : inséré après compatibilité,
+  AVANT les signaux du chantier A — TOP = 100, −1 par rang, plancher 1,
+  la première chaîne qui mentionne le nom gagne ; le score naît à la
+  collecte des membres (nom simple du récepteur, tamponné PAR APPEL —
+  le mémo binaire reste intact) et voyage sur l'item.
+- **B3 LE SILENCE SANS TABLE** : récepteur inconnu, membre inconnu de
+  la chaîne, récepteur null → score 0, le peseur rend un poids
+  CONSTANT — la chaîne est l'ancienne à l'identique (non-régression
+  par construction).
+
+La chaîne standard passe de 10 à 11 peseurs : correspondance,
+compatibilité, POPULARITÉ, appelable, distance, déprécié, portée,
+nature, longueur, alphabétique, statistiques.
+
+Preuves : ChantierBPopulariteTest (8 — TOP au premier rang, −1 par
+rang sur TextView et Intent, le plancher, le silence sur récepteur et
+membre inconnus, le poids négatif du peseur, la session : « length »
+populaire DEVANT toString/equals sur un récepteur String, le rang 1
+après le rang 0) ; la table auditée (246 clés uniques, aucun membre
+dupliqué) ; la suite du module ET du serveur VERTES ;
+`checkArchitecture` vert (16 modules).

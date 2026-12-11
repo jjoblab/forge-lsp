@@ -160,6 +160,10 @@ public enum class NatureItem {
  * @property enPortee l'item est DÉJÀ VISIBLE SANS IMPORT (chantier A) :
  *   vrai par défaut (membres, locales, mots-clés) ; un item d'auto-import
  *   porte `false` et se classe APRÈS le type déjà visible à égalité.
+ * @property popularite le score de POPULARITÉ du membre pour son récepteur
+ *   (chantier B du plan de parité Java : la table déterministe
+ *   [PopulariteAndroid] — TOP 100, −1 par rang, plancher 1) ; 0 par défaut :
+ *   récepteur inconnu de la table, le peseur se TAIT.
  */
 public data class ItemCompletion(
     public val label: String,
@@ -179,6 +183,7 @@ public data class ItemCompletion(
     public val distanceRecepteur: Int = 0,
     public val deprecie: Boolean = false,
     public val enPortee: Boolean = true,
+    public val popularite: Int = 0,
 )
 
 /**
