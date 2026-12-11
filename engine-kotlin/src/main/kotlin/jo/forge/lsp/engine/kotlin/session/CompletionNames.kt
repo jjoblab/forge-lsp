@@ -31,9 +31,11 @@ import org.jetbrains.kotlin.kmp.parser.KtNodeTypes
  *  5. les APPELABLES de premier niveau de l'index (par préfixe, bornés) ;
  *  6. les TYPES du classpath par préfixe (auto-import : FQCN en détail et
  *     en import éditable) ;
- *  7. les MOTS-CLÉ du langage (liste finie — toujours proposés, même à
- *     préfixe vide : c'est le témoin visible du régime de repli, fiche
- *     043).
+ *  7. les MOTS-CLÉS du langage PAR POSITION (chantier D du plan de
+ *     parité Kotlin — [CompletionKeywords] : la grammaire seule décide
+ *     du jeu, l'arbre dit la position — racine, membre, instruction,
+ *     expression ; le témoin du repli reste visible à préfixe vide,
+ *     honnête sur SA position, fiche 043).
  *
  * Les sources INFINIES (index, classpath) ne se consultent qu'à préfixe
  * NON VIDE (le germe 2e est resté honnête : jamais l'avalanche du préfixe
@@ -52,19 +54,12 @@ internal object CompletionNames {
     private const val LIMIT_CATALOG_VIDE: Int = 80
 
     /**
-     * Les MOTS-CLÉ proposés au régime de nom : le vocabulaire STATEMENT et
-     * DÉCLARATION du langage (mots durs et modificateurs utiles à une
-     * position d'identifiant — liste FINIE, jamais l'avalanche).
+     * Les MOTS-CLÉS PAR POSITION (chantier D du plan de parité Kotlin —
+     * [CompletionKeywords] : la table des positions vit là, la grammaire
+     * seule décide des jeux).
      */
-    private val WORDS_KEYS: List<String> = listOf(
-        "as", "break", "by", "class", "companion", "const", "continue", "data",
-        "do", "else", "enum", "expect", "actual", "false", "final", "for",
-        "fun", "if", "import", "in", "init", "interface", "internal", "is",
-        "lateinit", "null", "object", "open", "override", "package",
-        "private", "protected", "public", "return", "sealed", "super",
-        "suspend", "this", "throw", "true", "try", "typealias", "val",
-        "var", "when", "while",
-    )
+    private fun wordsKeysAt(tree: KtFile, move: Int): List<String> =
+        CompletionKeywords.wordsAtPosition(tree, move)
 
     /**
      * Collecte les propositions du régime de NOM au point.
@@ -189,9 +184,10 @@ internal object CompletionNames {
             }
         }
 
-        // 7. Les mots-clés (toujours proposés — le témoin du régime de
-        // repli, fiche 043 : « le régime de nom reprend (mots-clés) »).
-        WORDS_KEYS.forEach { place(it, NatureProposalKotlin.WORD_KEY) }
+        // 7. Les mots-clés PAR POSITION (le témoin du repli reste visible
+        // à préfixe vide — le jeu dépend de la position : racine, membre,
+        // instruction, expression ; fiche 043 + chantier D).
+        wordsKeysAt(tree, move).forEach { place(it, NatureProposalKotlin.WORD_KEY) }
 
         return proposals.values.toList()
     }

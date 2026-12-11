@@ -83,12 +83,13 @@ class Fiche045SessionLanguageKotlinK3Test {
     // ── Complétion de noms ─────────────────────────────────────────────
 
     @Test
-    fun `completion-name---locales,-members,-words-keys-per-préfixe`() {
+    fun `completion-name---locales,-members,-words-keys-par-position`() {
         val session = session()
         val source =
             """
             class Vue {
               val titre: String = "a"
+              co
               fun demo(nom: String) {
                 val compte = 1
                 co
@@ -97,14 +98,28 @@ class Fiche045SessionLanguageKotlinK3Test {
             """.trimIndent()
         val uri = "file:///vue.kt"
         session.open(uri, source)
-        val point = source.indexOf("co\n") + 2
-        val proposals = session.completionArrangee(uri, point)
+        // La position de MEMBRE (le premier « co », dans le corps de la
+        // classe) : companion s'y propose (chantier D — mots-clés par
+        // position).
+        val pointMembre = source.indexOf("co\n") + 2
+        val proposalsMembre = session.completionArrangee(uri, pointMembre)
+        assertEquals(KindContextKotlin.NAME, proposalsMembre.kind, "le contexte est le régime de nom")
+        val perLabelMembre = proposalsMembre.proposals.associateBy { it.label }
+        assertNotNull(
+            perLabelMembre["companion"],
+            "le mot-clé companion se propose au préfixe co EN CORPS DE CLASSE",
+        )
+        // La position d'INSTRUCTION (le second « co », dans le corps de la
+        // fonction) : companion est ILLEGAL là — le jeu de position ne
+        // l'embarque PAS (l'ancien régime uniforme le proposait : le
+        // chantier D corrige ce faux ami).
+        val pointInstruction = source.lastIndexOf("co\n") + 2
+        val proposals = session.completionArrangee(uri, pointInstruction)
         assertEquals(KindContextKotlin.NAME, proposals.kind, "le contexte est le régime de nom")
         val perLabel = proposals.proposals.associateBy { it.label }
         // Locale en portée (nature VARIABLE, type écrit en détail).
         assertEquals(NatureProposalKotlin.VARIABLE, perLabel["compte"]?.nature, "la locale en portée")
-        // Mot-clé du langage.
-        assertNotNull(perLabel["companion"], "le mot-clé companion se propose au préfixe co")
+        assertNull(perLabel["companion"], "companion est illegal en corps de fonction (position)")
         // Le membre `titre` de l'englobante n'apparaît pas sous « co »
         // (filtré par le préfixe).
         assertTrue(perLabel.keys.none { it == "titre" }, "titre ne porte pas le préfixe co")
