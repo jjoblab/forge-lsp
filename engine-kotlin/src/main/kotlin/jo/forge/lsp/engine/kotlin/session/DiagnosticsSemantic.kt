@@ -208,7 +208,11 @@ internal object DiagnosticsSemantic {
      * @param nomsZone les noms en portée dans la ZONE DE CONSTRUCTION
      * courante (paramètres nus du primaire de la classe englobante) ;
      * @param enteteBrisee l'en-tête de la classe englobante est-elle brisée
-     * (absence muette dans les membres — fiche 017).
+     * (absence muette dans les membres — fiche 017) ;
+     * @param suspendEnglobant la déclaration englobante est-elle
+     * `suspend` (le contexte rouvre à chaque fonction locale) ;
+     * @param composableEnglobant la déclaration englobante est-elle
+     * `@Composable` du runtime (chantier H2 — même régime que `suspend`).
      */
     internal fun visitDeclaration(
         node: NodeTree,
@@ -219,6 +223,7 @@ internal object DiagnosticsSemantic {
         namesZone: Set<String>,
         enteteBrisee: Boolean,
         suspendEnglobant: Boolean = false,
+        composableEnglobant: Boolean = false,
     ) {
         when (node.kind) {
             KtNodeTypes.CLASS, KtNodeTypes.OBJECT_DECLARATION -> {
@@ -274,6 +279,7 @@ internal object DiagnosticsSemantic {
                             zoneMember,
                             !enteteSaine,
                             suspendEnglobant,
+                            composableEnglobant,
                         )
                     }
                 }
@@ -283,7 +289,7 @@ internal object DiagnosticsSemantic {
                 // si le sous-arbre est propre (les déclarations cassées ne
                 // diagnostiquent RIEN — leurs noms restent des gardes).
                 if (subTreePropre(node)) {
-                    visitRegion(node, contexts, diagnostics, stack, namesZone, enteteBrisee, suspendEnglobant)
+                    visitRegion(node, contexts, diagnostics, stack, namesZone, enteteBrisee, suspendEnglobant, composableEnglobant)
                 }
             }
         }
@@ -339,6 +345,7 @@ internal object DiagnosticsSemantic {
         namesZone: Set<String>,
         enteteBrisee: Boolean,
         suspendEnglobant: Boolean = false,
+        composableEnglobant: Boolean = false,
     ) {
         if (node.kind == KtNodeTypes.FUN) {
             verifyResultMissing(node, diagnostics)
@@ -356,7 +363,7 @@ internal object DiagnosticsSemantic {
         DiagnosticsTyping.verify(node, contexts.univers, link, diagnostics)
         // V-C — les familles ÉLARGIES par décidabilité (ADR 0125 : le
         // `when` non exhaustif, l'appel suspend hors contexte).
-        DiagnosticsElargis.verify(node, contexts.univers, link, suspendEnglobant, diagnostics)
+        DiagnosticsElargis.verify(node, contexts.univers, link, suspendEnglobant, composableEnglobant, diagnostics)
         // Chantier B4 (plan de parité) : la famille FLUX DE CONTRÔLE
         // (locale lue avant sa déclaration, break/continue hors boucle).
         DiagnosticsFlow.verify(node, contexts.document, diagnostics)

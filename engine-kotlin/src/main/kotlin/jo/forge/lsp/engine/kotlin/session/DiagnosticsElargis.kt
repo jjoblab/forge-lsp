@@ -31,7 +31,12 @@ import org.jetbrains.kotlin.kmp.lexer.KtTokens
  *   sont pas toutes couvertes et sans branche `else` ;
  * - `kt.suspendHorsContexte` : l'appel nu d'une fonction `suspend`
  *   PROUVÉE du projet (le modificateur est écrit) hors d'une fonction
- *   `suspend` englobante.
+ *   `suspend` englobante ;
+ * - `kt.composableInvocation` (chantier H2 du plan de parité Kotlin) :
+ *   l'appel nu d'une fonction `@Composable` PROUVÉE du document courant
+ *   hors d'une fonction composable — le CORPS DIRECT de la porteuse (une
+ *   frontière de LAMBDA coupe la preuve : le contexte d'un trailing
+ *   lambda est une inférence, jamais un fait d'arbre).
  */
 internal object DiagnosticsElargis {
 
@@ -41,6 +46,8 @@ internal object DiagnosticsElargis {
      * @param region la déclaration propre visitée ;
      * @param univers l'univers des preuves ;
      * @param suspendEnglobant la déclaration englobante est-elle `suspend` ;
+     * @param composableEnglobant la déclaration englobante est-elle
+     * `@Composable` du runtime (chantier H2) ;
      * @param diagnostics l'accumulateur des émissions.
      */
     internal fun verify(
@@ -48,23 +55,37 @@ internal object DiagnosticsElargis {
         univers: UniversPreuves,
         link: MarcheTypee.Link,
         suspendEnglobant: Boolean,
+        composableEnglobant: Boolean,
         diagnostics: MutableList<DiagnosticKotlin>,
     ) {
         val suspendLocal = suspendEnglobant || holderSuspend(region)
-        walk(region, univers, link, suspendLocal, diagnostics)
+        val composableLocal = composableEnglobant ||
+            ComposeContext.holderComposable(region, univers.tree)
+        walk(region, univers, link, suspendLocal, composableLocal, false, diagnostics)
     }
 
-    /** La marche des deux familles (mutuellement indépendantes). */
+    /** La marche des familles (mutuellement indépendantes). */
     private fun walk(
         node: NodeTree,
         univers: UniversPreuves,
         link: MarcheTypee.Link,
         suspendEnglobant: Boolean,
+        composableEnglobant: Boolean,
+        limiteLambda: Boolean,
         diagnostics: MutableList<DiagnosticKotlin>,
     ) {
         when (node.kind) {
             KtNodeTypes.WHEN -> verifyWhen(node, univers, link, diagnostics)
-            KtNodeTypes.CALL_EXPRESSION -> verifySuspend(node, univers, suspendEnglobant, diagnostics)
+            KtNodeTypes.CALL_EXPRESSION -> {
+                verifySuspend(node, univers, suspendEnglobant, diagnostics)
+                // H2 — la frontière de LAMBDA coupe la preuve composable
+                // (le contexte d'un trailing lambda est une inférence du
+                // type attendu, jamais un fait d'arbre — le geste
+                // `setContent { Ecran() }` ne se signe JAMAIS, D3).
+                if (!limiteLambda) {
+                    verifyComposable(node, univers, composableEnglobant, diagnostics)
+                }
+            }
             else -> Unit
         }
         for (child in node.children) {
@@ -74,7 +95,16 @@ internal object DiagnosticsElargis {
             } else {
                 suspendEnglobant
             }
-            walk(child, univers, link, childSuspend, diagnostics)
+            // H2 — une fonction LOCALE `@Composable` rouvre pareillement le
+            // contexte composable ; une LAMBDA le rend INDÉMONTRABLE (la
+            // preuve se tait au-delà).
+            val childComposable = if (child.kind == KtNodeTypes.FUN) {
+                composableEnglobant || ComposeContext.holderComposable(child, univers.tree)
+            } else {
+                composableEnglobant
+            }
+            val childLimiteLambda = limiteLambda || child.kind == KtNodeTypes.FUNCTION_LITERAL
+            walk(child, univers, link, childSuspend, childComposable, childLimiteLambda, diagnostics)
         }
     }
 
@@ -239,6 +269,46 @@ internal object DiagnosticsElargis {
         return declaration.children
             .filter { it.kind == KtNodeTypes.MODIFIER_LIST }
             .any { list -> list.children.any { it.kind == KtTokens.SUSPEND_MODIFIER } }
+    }
+
+    // ── kt.composableInvocation (chantier H2) ──────────────────────────
+
+    /**
+     * La preuve d'appel COMPOSABLE hors contexte (chantier H2) : la
+     * callee est une fonction `@Composable` PROUVÉE du document courant
+     * (l'annotation résolue par import exact du runtime —
+     * [ComposeContext.estComposable]) et la fonction englobante n'est
+     * PAS composable. Une surcharge NON composable du même nom rend la
+     * preuve muette (conservateur — le résolveur d'appel n'est pas de
+     * ce palier) ; une callee d'un AUTRE document reste muette (ses
+     * imports sont inconnus — D3).
+     */
+    private fun verifyComposable(
+        call: NodeTree,
+        univers: UniversPreuves,
+        composableEnglobant: Boolean,
+        diagnostics: MutableList<DiagnosticKotlin>,
+    ) {
+        if (composableEnglobant) return
+        val name = call.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION }
+            ?: return
+        val text = name.textCanonique
+        if (text.isEmpty()) return
+        val candidates = univers.model.callables(text, univers.pkg)
+        if (candidates.isEmpty()) return
+        if (candidates.any { !ComposeContext.estComposable(it, univers) }) return
+        diagnostics.add(
+            DiagnosticKotlin(
+                code = CodeDiagnosticKotlin.COMPOSABLE_INVOCATION,
+                severity = SeverityKotlin.ERROR,
+                range = RangeText(name.start, name.end),
+                message = "Appel composable hors contexte : « $text » est « @Composable » — " +
+                    "l'appelant doit être « @Composable »",
+                tags = emptyList(),
+                informationsLiees = emptyList(),
+            ),
+        )
     }
 
     // ── @Suppress servi (GK-021) ────────────────────────────────────────
