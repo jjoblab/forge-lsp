@@ -193,8 +193,15 @@ class Fiche016QuickfixesTextTest {
         val uri = "file:///acces-garde.kt"
         session.open(uri, source)
         // L'accès SÛR et la GARDE de nullité : la passe n'émet pas, le
-        // correctif non plus (D3 — liste vide honnête).
-        assertTrue(session.quickfixesText(uri).isEmpty(), "aucun correctif sur accès sûr ou gardé")
+        // correctif non plus (D3). Chantier B2 : la famille INUTILISÉ
+        // propose désormais SES correctifs (le local `a` n'est pas lu)
+        // — le silence éprouvé ici est celui des familles nullabilité
+        // (accès sûr / assertion / entourage), l'intention du test.
+        val titles = session.quickfixesText(uri).map { it.title }
+        assertTrue(
+            titles.none { it.startsWith("Accès sûr") || it.startsWith("Assertion non nulle") || it.startsWith("Entourer") },
+            "aucun correctif de nullité sur accès sûr ou gardé : $titles",
+        )
         session.close()
     }
 
@@ -291,8 +298,15 @@ class Fiche016QuickfixesTextTest {
         val uri = "file:///conversion-legale.kt"
         session.open(uri, source)
         // Le type NULLABLE et la conversion numérique LÉGITIME : la passe
-        // n'émet pas, le correctif non plus.
-        assertTrue(session.quickfixesText(uri).isEmpty(), "aucun correctif sur nullable ou légal")
+        // n'émet pas, le correctif non plus (D3). Chantier B2 : la famille
+        // INUTILISÉ propose désormais SES correctifs (les locaux `a`/`b`
+        // ne sont pas lus) — le silence éprouvé ici est celui des
+        // familles CONVERSION, l'intention du test.
+        val titles = session.quickfixesText(uri).map { it.title }
+        assertTrue(
+            titles.none { it.startsWith("Changer le type") || it.startsWith("Convertir") },
+            "aucun correctif de conversion sur nullable ou légal : $titles",
+        )
         session.close()
     }
 
