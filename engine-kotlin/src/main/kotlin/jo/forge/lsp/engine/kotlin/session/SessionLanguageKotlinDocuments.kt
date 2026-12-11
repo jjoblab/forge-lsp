@@ -34,10 +34,11 @@ import jo.forge.lsp.engine.kotlin.api.HoverKotlin
 import jo.forge.lsp.engine.kotlin.api.SymbolSpaceKotlin
 import jo.forge.lsp.engine.kotlin.format.FormatterKotlin
 import jo.forge.lsp.engine.kotlin.index.IndexCallablesKotlin
+import jo.forge.lsp.engine.kotlin.parse.IncrementalParse
 import jo.forge.lsp.engine.kotlin.parse.ParseurKotlin
 import jo.forge.lsp.engine.kotlin.parse.kt.KtDirectiveImport
-import jo.forge.lsp.engine.kotlin.parse.kt.RangeText
 import jo.forge.lsp.engine.kotlin.parse.kt.KtFile
+import jo.forge.lsp.engine.kotlin.parse.kt.RangeText
 import jo.forge.lsp.engine.kotlin.preview.PreviewsDocumentKotlin
 import jo.forge.lsp.engine.kotlin.resolve.ModelProject
 import jo.forge.lsp.engine.kotlin.plis.PlisDocumentKotlin
@@ -49,13 +50,40 @@ import kotlin.concurrent.write
  * Un document ouvert d'une session (interne) : son texte complet et la
  * façade d'arbre analysée (immuable — chaque mutation ré-analyse).
  *
+ * ## Chantier E — la mémoire des deux derniers reparse (E3)
+ *
+ * Le document retient les DEUX reparse PRÉCÉDENTS (texte → arbre) : une
+ * oscillation undo/redo qui REVIENT à un texte récent ne re-parse RIEN —
+ * l'arbre mémoïsé est resservi tel quel. La mémoire vit et se lit SOUS le
+ * verrou d'écriture de la session (le document lui-même reste une valeur
+ * de données : texte et arbre ne muent jamais).
+ *
  * @property texte le contenu complet courant du document ;
  * @property arbre la racine de la façade `Kt*` du texte courant.
  */
 internal class DocumentOpened(
     internal val text: String,
     internal val tree: KtFile,
-)
+) {
+
+    /**
+     * Les deux derniers reparse (E3) : paires (texte, arbre) des états
+     * PRÉCÉDENTS du document, du plus récent au plus ancien — jamais
+     * l'état courant (il vit dans [texte]/[arbre]).
+     */
+    internal val memo: ArrayDeque<Pair<String, KtFile>> = ArrayDeque()
+
+    /**
+     * Cherche un texte dans la mémoire des reparse (E3) : l'oscillation
+     * resservira l'arbre MÉMOÏSÉ — aucune re-parse.
+     *
+     * @param candidat le texte cherché ;
+     * @return l'arbre mémoïsé, ou `null` si le texte n'y est pas.
+     */
+    internal fun memoizedTree(candidate: String): KtFile? {
+        return memo.firstOrNull { it.first == candidate }?.second
+    }
+}
 
 /**
  * La session de langage Kotlin du noyau — implémentation du contrat
@@ -189,11 +217,24 @@ internal class SessionLanguageKotlinDocuments(
     /**
      * Modifie un document (synchronisation intégrale) : vaut une ouverture
      * si le document est inconnu. Une session fermée ignore l'appel.
+     *
+     * Chantier E : un document CONNU n'est plus ré-analysé EN ENTIER —
+     * l'édition qui tient dans UNE déclaration de premier niveau ne
+     * re-parse que cette déclaration ([IncrementalParse] choisit seul,
+     * le reste de l'arbre est reporté), et l'oscillation undo/redo
+     * retombe sur la mémoire des deux derniers reparse (E3) sans rien
+     * re-parser.
      */
     override fun modifier(uri: String, text: CharSequence) {
         lock.write {
             if (closed) return@write
-            documents[uri] = analyze(uri, text)
+            val current = documents[uri]
+            documents[uri] =
+                if (current == null) {
+                    analyze(uri, text)
+                } else {
+                    reanalyze(uri, current, text)
+                }
         }
     }
 
@@ -1791,6 +1832,56 @@ internal class SessionLanguageKotlinDocuments(
     private fun analyze(uri: String, text: CharSequence): DocumentOpened {
         val script = uri.endsWith(".kts")
         return DocumentOpened(text = text.toString(), tree = parseur.tree(text, script))
+    }
+
+    /**
+     * Ré-analyse un document CONNU après mutation (chantier E) : la
+     * re-parse INCRÉMENTALE d'abord (la fenêtre de déclaration, puis le
+     * repli honnête — [IncrementalParse] choisit seul), la mémoire des
+     * deux derniers reparse pour l'oscillation (E3), le texte INTACT ne
+     * re-parse rien.
+     *
+     * @param uri l'identifiant du document (le mode script s'en déduit) ;
+     * @param current le document AVANT la mutation ;
+     * @param texte le contenu complet NOUVEAU ;
+     * @return le document ouvert prêt à servir les requêtes.
+     */
+    private fun reanalyze(uri: String, current: DocumentOpened, text: CharSequence): DocumentOpened {
+        val newText = text.toString()
+        // Le texte INTACT : rien à faire — le document courant resert tel quel.
+        if (newText == current.text) return current
+
+        // E3 — l'oscillation : un texte RÉCENT resservi sans re-parse.
+        val memoized = current.memoizedTree(newText)
+        val script = uri.endsWith(".kts")
+        val newTree =
+            if (memoized != null) {
+                memoized
+            } else {
+                val node = IncrementalParse.reparse(
+                    oldText = current.text,
+                    oldTree = current.tree.node,
+                    newText = newText,
+                    script = script,
+                ) { content, isScript ->
+                    parseur.tree(content, isScript).node
+                }
+                KtFile(node, newText)
+            }
+        val document = DocumentOpened(text = newText, tree = newTree)
+
+        // La mémoire avance : l'état courant devient le plus récent des
+        // deux derniers — les requêtes (diagnostics, complétion) retombent
+        // toutes sur [document] (le calcul frais reste le contrat ADR 0117).
+        document.memo.addLast(current.text to current.tree)
+        while (document.memo.size > 2) document.memo.removeFirst()
+        for ((pastText, pastTree) in current.memo) {
+            if (document.memo.size >= 2) break
+            if (document.memo.none { it.first == pastText }) {
+                document.memo.addLast(pastText to pastTree)
+            }
+        }
+        return document
     }
 
     internal companion object {
