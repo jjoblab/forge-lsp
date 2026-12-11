@@ -337,6 +337,9 @@ internal object DiagnosticsSemantic {
         // V-C — les familles ÉLARGIES par décidabilité (ADR 0125 : le
         // `when` non exhaustif, l'appel suspend hors contexte).
         DiagnosticsElargis.verify(node, contexts.univers, link, suspendEnglobant, diagnostics)
+        // Chantier B4 (plan de parité) : la famille FLUX DE CONTRÔLE
+        // (locale lue avant sa déclaration, break/continue hors boucle).
+        DiagnosticsFlow.verify(node, contexts.document, diagnostics)
     }
 
     /**
@@ -1254,7 +1257,7 @@ internal object DiagnosticsSemantic {
      * documentaire (noms déclarés) et la garde des directives brisées.
      */
     private class Contexts(
-        private val document: DocumentOpened,
+        internal val document: DocumentOpened,
         internal val univers: UniversPreuves,
         internal val namesDeclares: Set<String>,
         internal val directivesBruisees: Boolean,
