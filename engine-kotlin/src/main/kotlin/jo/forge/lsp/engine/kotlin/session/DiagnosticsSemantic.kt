@@ -219,6 +219,11 @@ internal object DiagnosticsSemantic {
                     // nus du PRIMAIRE DE LA CLASSE (fiche 028 — l'oubli
                     // fabriquait les faux positifs de la famille « source »).
                     visitZone(node, body, contexts, diagnostics, stack, zone)
+                    // Chantier B3 (plan de parité) : les familles
+                    // d'HÉRITAGE (override sans cible, abstraits non
+                    // implémentés) — l'en-tête saine suffit (les clauses
+                    // de supertypes y vivent).
+                    DiagnosticsHeritage.verify(node, contexts.univers, diagnostics)
                 }
 
                 // La COUCHE de la déclaration : nommée (modèle + clôture)

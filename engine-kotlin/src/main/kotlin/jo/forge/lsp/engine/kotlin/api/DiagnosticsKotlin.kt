@@ -174,6 +174,27 @@ public enum class CodeDiagnosticKotlin(public val code: String) {
      * famille (D3).
      */
     UNUSED_PRIVATE("kt.unusedPrivate"),
+
+    /**
+     * `override` SANS CIBLE (famille héritage — plan de parité Kotlin,
+     * chantier B3) : un membre marqué `override` dont le nom ne se
+     * retrouve CHEZ AUCUN supertype (la clôture des supertypes SEULS,
+     * socle implicite `Any` compris) — la chaîne doit être FERMÉE
+     * (chaque clause résout), sinon silence (D3) ; l'appariement est au
+     * NOM (un homonyme éteint la preuve — faux négatif de bon aloi).
+     */
+    NOTHING_TO_OVERRIDE("kt.nothingToOverride"),
+
+    /**
+     * ABSTRAIT NON IMPLÉMENTÉ (famille héritage — plan de parité Kotlin,
+     * chantier B3) : une classe CONCRÈTE (ni interface, ni abstraite, ni
+     * enum) ou un objet dont la chaîne de supertypes FERMÉE déclare un
+     * membre ABSTRAIT que ni son corps ni aucun maillon
+     * intermédiaire n'implémente ; le correctif « implémenter les
+     * membres manquants » (fiche 020) existe déjà — le diagnostic le
+     * signale désormais à la frappe.
+     */
+    OVERRIDE_REQUIRED("kt.overrideRequired"),
 }
 
 /**

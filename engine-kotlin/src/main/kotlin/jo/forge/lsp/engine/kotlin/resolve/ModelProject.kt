@@ -647,9 +647,18 @@ internal class ModelProject private constructor(
                                     n, KindMemberProject.FUNCTION, typeResultEcrit(member),
                                     parametersDeclares(member),
                                     receiverNomme = receiverEcritMember(member),
+                                    // Chantier B3 (plan de parité) : le prédicat
+                                    // blanchissait BLOCK par ERREUR LATENTE — un
+                                    // `fun` à CORPS DE BLOC (même vide) est
+                                    // CONCRET. Seuls les enfants hors {type,
+                                    // modificateurs, paramètres, paramètres de
+                                    // type} témoignent d'un corps (bloc OU
+                                    // expression) : la collection de membres
+                                    // abstraits (le correctif « implémenter les
+                                    // membres manquants ») ne propose plus de
+                                    // stub pour une méthode DÉJÀ implémentée.
                                     isAbstrait = member.children.none {
-                                        it.kind != KtNodeTypes.BLOCK &&
-                                            it.kind != KtNodeTypes.TYPE_REFERENCE &&
+                                        it.kind != KtNodeTypes.TYPE_REFERENCE &&
                                             it.kind != KtNodeTypes.MODIFIER_LIST &&
                                             it.kind != KtNodeTypes.VALUE_PARAMETER_LIST &&
                                             it.kind != KtNodeTypes.TYPE_PARAMETER_LIST
