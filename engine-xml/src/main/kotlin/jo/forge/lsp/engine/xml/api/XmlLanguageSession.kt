@@ -152,6 +152,22 @@ public interface XmlLanguageSession : AutoCloseable {
     public fun rangesPliables(uri: String): List<RangePliableXml> = emptyList()
 
     /**
+     * Les JETONS SÉMANTIQUES (`textDocument/semanticTokens/full`,
+     * chantier H du plan de parité XML) : la coloration par la PREUVE —
+     * PRÉFIXE DE NAMESPACE (déclaration `xmlns:…` et usages du préfixe
+     * DÉCLARÉ) et RÉFÉRENCE DE RESSOURCE (`@type/nom`, `?attr/nom`,
+     * `@+id/` — la machine de résolution de références).
+     *
+     * Un document cassé rend la PARTIE parsable (le parseur tolérant
+     * rend toujours un arbre partiel) ; document inconnu/fermé : liste
+     * VIDE (jamais d'exception).
+     *
+     * @param uri identité du document.
+     * @return les jetons TRIÉS par offset croissant.
+     */
+    public fun tokensSemantic(uri: String): List<TokenSemanticXml> = emptyList()
+
+    /**
      * Plage renommable à [decalage] (`textDocument/prepareRename`, S3
      * — plan de stabilisation LSP §3.3 « rename borné des entrées
      * values ») : le nom d'une RESSOURCE projet, sous deux formes

@@ -719,6 +719,44 @@ public class ServiceDocumentsXml(
         }
     }
 
+    /**
+     * Chantier H du plan de parité XML — la coloration SÉMANTIQUE
+     * (`textDocument/semanticTokens/full`) : la réponse est le VECTEUR
+     * ENCODÉ EN DELTAS RELATIFS (5 entiers par jeton : deltaLigne,
+     * deltaColonne, longueur, type, modificateurs — miroir du vecteur
+     * Kotlin V-I2). Document absent : data VIDE (jamais null, jamais
+     * d'exception).
+     */
+    override fun semanticTokensFull(params: org.eclipse.lsp4j.SemanticTokensParams): CompletableFuture<org.eclipse.lsp4j.SemanticTokens> {
+        val uri = params.textDocument.uri
+        val tokens = session?.tokensSemantic(uri).orEmpty()
+        val legendTypes = listOf("namespace", "resource")
+        val data = ArrayList<Int>(tokens.size * 5)
+        var previousLine = 0
+        var previousColumn = 0
+        for (token in tokens) {
+            val position = positionOf(uri, token.offset)
+            val line = position.line
+            val column = position.character
+            data.add(line - previousLine)
+            data.add(if (line == previousLine) column - previousColumn else column)
+            data.add(token.length)
+            data.add(legendTypes.indexOf(nameTypeLsp(token.kind)).let { if (it < 0) 0 else it })
+            // Le bitfield : `declaration` est le bit 0.
+            data.add(if (token.declaration) 1 else 0)
+            previousLine = line
+            previousColumn = column
+        }
+        return CompletableFuture.completedFuture(org.eclipse.lsp4j.SemanticTokens(data))
+    }
+
+    /** Le nom LSP d'un genre de jeton (l'index de la légende). */
+    private fun nameTypeLsp(kind: jo.forge.lsp.engine.xml.api.KindTokenSemanticXml): String =
+        when (kind) {
+            jo.forge.lsp.engine.xml.api.KindTokenSemanticXml.NAMESPACE -> "namespace"
+            jo.forge.lsp.engine.xml.api.KindTokenSemanticXml.RESOURCE -> "resource"
+        }
+
     // ----------------------------------------------------------------- //
     // Diagnostics : publication débouncée
     // ----------------------------------------------------------------- //
@@ -821,6 +859,18 @@ public class ServiceDocumentsXml(
             colorProvider = Either.forLeft(true)
             selectionRangeProvider = Either.forLeft(true)
             linkedEditingRangeProvider = Either.forLeft(true)
+            // Chantier H du plan de parité XML — la coloration
+            // SÉMANTIQUE : la légende (namespace, resource ; le
+            // modificateur `declaration`) et le mode PLEIN document.
+            semanticTokensProvider =
+                org.eclipse.lsp4j.SemanticTokensWithRegistrationOptions(
+                    org.eclipse.lsp4j.SemanticTokensLegend(
+                        listOf("namespace", "resource"),
+                        listOf("declaration"),
+                    ),
+                ).apply {
+                    full = Either.forLeft(true)
+                }
         }
     }
 }
