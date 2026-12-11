@@ -26,6 +26,7 @@ import jo.forge.lsp.engine.xml.completion.CompletionAnimationsXml
 import jo.forge.lsp.engine.xml.completion.CompletionCouleursXml
 import jo.forge.lsp.engine.xml.completion.CompletionDrawablesXml
 import jo.forge.lsp.engine.xml.completion.CompletionEntriesXml
+import jo.forge.lsp.engine.xml.completion.CompletionManifesteXml
 import jo.forge.lsp.engine.xml.completion.CompletionMenusXml
 import jo.forge.lsp.engine.xml.completion.CompletionNavigationXml
 import jo.forge.lsp.engine.xml.completion.CompletionPolicesXml
@@ -225,10 +226,11 @@ internal class SessionLanguageXmlImpl(
     private fun catalogCurrent() = catalogues.catalog(classpath?.directoryPlateforme)
 
     /**
-     * Complétion à [decalage] (XE2/XE3/XE4/XE5) — le scanner de contexte
-     * tranche la ZONE, les contributeurs fusionnent PAR GENRE (chacun
-     * délégué à sa méthode privée : LAYOUT, VALUES, DRAWABLE, MENU) ;
-     * le manifest reste sans complétion (règles seules).
+     * Complétion à [decalage] (XE2/XE3/XE4/XE5 + chantier D du plan de
+     * parité XML : le MANIFESTE par catalogue curé) — le scanner de
+     * contexte tranche la ZONE, les contributeurs fusionnent PAR GENRE
+     * (chacun délégué à sa méthode privée : LAYOUT, VALUES, DRAWABLE,
+     * MENU, MANIFEST…).
      *
      * Exemption detekt ciblée (règle 16) : ReturnCount — les sorties
      * sont les RÉGIMES distincts (session fermée, document inconnu,
@@ -248,9 +250,10 @@ internal class SessionLanguageXmlImpl(
     }
 
     /**
-     * Dispatch PAR GENRE de complétion (le manifest : règles seules,
-     * jamais complété) — scindé en DEUX générations pour garder le
-     * couplage lisible : XE2-XE5 (v0.118-0.121) puis XP12 (v0.134.10).
+     * Dispatch PAR GENRE de complétion — scindé en DEUX générations
+     * pour garder le couplage lisible : XE2-XE5 (v0.118-0.121) puis
+     * XP12 (v0.134.10) ; le MANIFESTE rejoint les genres complétés au
+     * chantier D du plan de parité XML (catalogue curé par table).
      */
     private fun completionPerKind(
         kind: KindDocument,
@@ -264,6 +267,8 @@ internal class SessionLanguageXmlImpl(
             KindDocument.DRAWABLE -> completionDrawable(context)
 
             KindDocument.MENU -> completionMenu(context)
+
+            KindDocument.MANIFEST -> completionManifeste(context)
 
             else -> completionKindExtended(kind, context)
         }
@@ -291,7 +296,7 @@ internal class SessionLanguageXmlImpl(
             else -> emptyList()
         }
 
-    /** Genres dont la complétion est branchée (le manifest : règles seules). */
+    /** Genres dont la complétion est branchée. */
     private companion object {
         /** Nombre maximum de vues projet proposées en complétion de balise (XP5). */
         private const val LIMIT_VIEWS_PROJECT: Int = 50
@@ -302,6 +307,7 @@ internal class SessionLanguageXmlImpl(
                 KindDocument.VALUES,
                 KindDocument.DRAWABLE,
                 KindDocument.MENU,
+                KindDocument.MANIFEST,
                 KindDocument.COULEUR,
                 KindDocument.ANIMATION,
                 KindDocument.ANIMATEUR,
@@ -311,6 +317,22 @@ internal class SessionLanguageXmlImpl(
                 KindDocument.POLICE,
             )
     }
+
+    /**
+     * Complétion MANIFESTE (chantier D du plan de parité XML) — le
+     * catalogue CURÉ : balises enfants admissibles du parent, attributs
+     * de la balise, valeurs fermées connues.
+     */
+    private fun completionManifeste(context: Context): List<ProposalCompletionXml> =
+        when (context) {
+            is Context.NameOfBalise -> CompletionManifesteXml.balises(context)
+
+            is Context.NameAttribute -> CompletionManifesteXml.attributes(context)
+
+            is Context.Value -> CompletionManifesteXml.values(context)
+
+            Context.Muet -> emptyList()
+        }
 
     /** Complétion VALUES (XE4) — entrées nommées, styles du parent. */
     private fun completionValues(context: Context): List<ProposalCompletionXml> =
