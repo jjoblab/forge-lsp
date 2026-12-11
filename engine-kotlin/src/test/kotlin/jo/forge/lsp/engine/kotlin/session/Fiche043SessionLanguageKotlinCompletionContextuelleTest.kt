@@ -141,7 +141,7 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
         // Une valeur en cours de frappe n'offre AUCUN argument nommé (le
         // régime de nom reprend — mots-clés visibles, préfixe vide).
         assertTrue(
-            response.proposals.none { it.textInsertion != null },
+            response.proposals.none { it.label.endsWith(" =") },
             "aucun argument nommé ne s'offre en position de valeur",
         )
         // Chantier D (plan de parité) : les mots-clés sont PAR POSITION —
@@ -182,7 +182,7 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
         val offset = source.indexOf("inconnu( ") + "inconnu(".length
         val response = session.completionArrangee(uri, offset)
         assertTrue(
-            response.proposals.none { it.textInsertion != null },
+            response.proposals.none { it.label.endsWith(" =") },
             "un appel inconnu n'invente AUCUN argument nommé",
         )
         // Chantier D : la liste d'arguments est une position
@@ -349,7 +349,7 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
         val offset = source.indexOf("= \nclass") + 2
         val response = session.completionArrangee(uri, offset)
         assertTrue(
-            response.proposals.none { it.textInsertion != null },
+            response.proposals.none { it.label.endsWith(" =") },
             "une valeur en cours de frappe n'offre AUCUN attribut",
         )
         // Chantier D : la valeur d'attribut d'annotation est une

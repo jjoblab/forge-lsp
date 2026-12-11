@@ -1059,3 +1059,32 @@ positions, le projet par nom simple et sa nature, le blanc après le
 deux-points, les preuves négatives : l'initialiseur et l'argument
 d'appel restent le régime de nom avec leur jeu d'expression) ; la
 suite du module VERTE.
+
+## Lot L25 — le chantier H5 du plan de parité : les modèles vivants (2026-12-12)
+
+**Le fil** : le plan §5-H5 — la référence de l'atelier sert des
+SQUELETTES DE FRAPPE (`fun`, `main`, `ifn`…), nous ne servions que des
+mots-clés NUS. Les MODÈLES VIVANTS naissent dans le régime de nom :
+une proposition à INSERTION MULTI-LIGNES au format snippet LSP (`$0`
+marque le caret — la plomberie existait depuis les postfixes du
+chantier C).
+
+- **LA TABLE PAR POSITION** (miroir du chantier D) : `fun` vit
+  partout où une déclaration est légale (racine, corps de classe,
+  instruction), `main` au PREMIER NIVEAU seul, `ifn`/`inn` dans les
+  instructions et les expressions — la grammaire seule décide, le
+  modèle OMBRE le mot-clé nu de son libellé (accepter `fun` rend le
+  SQUELETTE : le nom, les parenthèses, le corps, le caret au nom).
+- **LA DISCIPLINE TIENT** : le préfixe frappé filtre le déclencheur
+  (un préfixe cassé ne propose rien), une position hors jeu ne
+  propose PAS (`ifn` muet à la racine, `main` muet dans un corps).
+- **LES PREUVES DE LA FICHE 043 PRÉCISÉES** : leurs assertions
+  prenaient « une insertion existe » pour « un argument nommé existe »
+  — les modèles vivants portent AUSSI une insertion. Les trois
+  assertions tiennent maintenant le VRAI fait (aucun libellé
+  d'argument nommé — les libellés `nom =`), la preuve est plus
+  serrée qu'avant.
+
+Preuves : ChantierH5LiveTemplatesTest (6 — les squelettes et leurs
+insertions exactes, le jeu de positions en positif et négatif, le
+préfixe cassé) ; la suite du module VERTE.
