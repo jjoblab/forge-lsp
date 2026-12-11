@@ -195,6 +195,26 @@ public enum class CodeDiagnosticKotlin(public val code: String) {
      * signale désormais à la frappe.
      */
     OVERRIDE_REQUIRED("kt.overrideRequired"),
+
+    /**
+     * Variable NON INITIALISÉE (famille flux de contrôle — plan de parité
+     * Kotlin, chantier B4) : une référence à une LOCALE qui précède
+     * TEXTUELLEMENT sa déclaration dans le même bloc (la portée hisse le
+     * nom, seule l'initialisation est positionnelle) — les noms qui
+     * pourraient lier un membre du document ou un paramètre restent
+     * muets (D3 : jamais un faux positif).
+     */
+    VARIABLE_NOT_INITIALIZED("kt.uninitializedVariable"),
+
+    /**
+     * `break`/`continue` HORS BOUCLE (famille flux de contrôle — plan de
+     * parité Kotlin, chantier B4) : un saut nu sans boucle
+     * `for`/`while`/`do-while` englobante — la profondeur se
+     * réinitialise aux frontières qui ne transmettent pas le saut
+     * (lambda, fonction locale) ; un saut ÉTIQUETÉ reste muet (sa cible
+     * peut être un bloc étiqueté légal).
+     */
+    JUMP_OUTSIDE_LOOP("kt.breakOrContinueOutsideLoop"),
 }
 
 /**
