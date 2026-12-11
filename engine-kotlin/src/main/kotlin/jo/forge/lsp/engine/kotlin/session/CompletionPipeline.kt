@@ -199,6 +199,20 @@ internal object CompletionPipeline {
                     index = index,
                     viewJvm = viewJvm,
                 )
+            } else if (context.kind == KindContextKotlin.INFIX) {
+                // H3 — le régime INFIX : le caret vit dans le SEGMENT
+                // OPÉRATEUR d'une expression binaire NOMMÉE (`1 sh|`) —
+                // la position attend un OPÉRATEUR, les extensions
+                // INFIXES du récepteur typé seules (projet puis index)
+                // et les mots-clés opérateurs binaires du langage.
+                kindEffectif = KindContextKotlin.INFIX
+                candidates = CompletionInfixe.collect(
+                    tree = tree,
+                    univers = univers,
+                    link = link,
+                    stack = stack,
+                    move = move,
+                )
             } else {
                 kindEffectif = KindContextKotlin.NAME
                 candidates = CompletionNames.collect(
@@ -216,9 +230,12 @@ internal object CompletionPipeline {
         // L'ARRANGEMENT : classement en chaîne + gel des têtes + plafond
         // honnête. Le plafond suit le RÉGIME : l'espace de membre est BORNÉ
         // par la chaîne du récepteur (le re-filtrage local du client,
-        // frontière RPC, y travaille sur l'espace complet) ; les espaces
-        // non bornés (noms, imports) plafonnent à l'affichage.
-        val limit = if (kindEffectif == KindContextKotlin.MEMBER) {
+        // frontière RPC, y travaille sur l'espace complet) ; l'espace INFIX
+        // l'est PAREIL (les extensions infixes du récepteur, un espace court) ;
+        // les espaces non bornés (noms, imports) plafonnent à l'affichage.
+        val limit = if (kindEffectif == KindContextKotlin.MEMBER ||
+            kindEffectif == KindContextKotlin.INFIX
+        ) {
             ArrangementListKotlin.LIMIT_MEMBER
         } else {
             ArrangementListKotlin.LIMIT_DISPLAY

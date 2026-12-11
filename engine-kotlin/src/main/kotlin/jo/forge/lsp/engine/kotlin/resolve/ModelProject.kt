@@ -247,6 +247,10 @@ internal class TypeFunctionEcrit(
  * @property estFonction `true` pour une FUN, `false` pour une PROPRIÉTÉ
  * (étage 5 vague 5c — reprise R3 preview : la candidate d'inline est une
  * FONCTION top-level) ;
+ * @property estInfixe CHANTIER H3 (plan de parité Kotlin §5-H3) — la
+ * fonction porte le modificateur `infix` écrit (la preuve de la
+ * MODIFIER_LIST, jamais inférée : seule une extension INFIXE se propose
+ * à la position d'opérateur d'une expression binaire) ;
  * @property debutNom l'offset du JETON NOM de la déclaration (étage 5
  * vague 5c — reprise R3 preview : la candidate s'ouvre à sa fonction par
  * la position du nom, pas par homonymie).
@@ -261,6 +265,8 @@ internal class CallableProject(
     internal val isFunction: Boolean = true,
     /** V-C — la fonction porte le modificateur `suspend` (preuve écrite, jamais inférée). */
     internal val isSuspend: Boolean = false,
+    /** CHANTIER H3 — la fonction porte le modificateur `infix` écrit. */
+    internal val isInfix: Boolean = false,
     /**
      * V-E3 (ADR 0128 palier 1) — les FQCN des ANNOTATIONS ÉCRITES de la
      * déclaration (`@Composable` → `androidx.compose.runtime.Composable`
@@ -555,6 +561,9 @@ internal class ModelProject private constructor(
                         parametersDeclares(node),
                         isFunction = true,
                         isSuspend = holderModifierSuspend(node),
+                        // CHANTIER H3 — le modificateur `infix` écrit (la
+                        // MODIFIER_LIST seule fait foi, jamais d'inférence).
+                        isInfix = holderModifier(node, KtTokens.INFIX_MODIFIER),
                         annotationsFqcn = annotationsEcrites(node),
                         startName = startNameDeclaration(node),
                     )

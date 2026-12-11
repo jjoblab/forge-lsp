@@ -449,6 +449,10 @@ internal class IndexCallablesKotlin : ViewCallables {
             }
         }
         stream.writeUTF(callable.container)
+        // CHANTIER H3 — le drapeau INFIXE (v2 du format) : en FIN de
+        // fiche, les segments v1 (sans l'octet) se rejettent à la
+        // lecture et se re-décodent (auto-guérison).
+        stream.writeBoolean(callable.infix)
     }
 
     /** Relecture symétrique (toute incohérence lève → segment rejeté). */
@@ -466,7 +470,8 @@ internal class IndexCallablesKotlin : ViewCallables {
                 )
             }
         val container = stream.readUTF()
-        return CallableKotlin(kind, name, pkg, receiver, typeResult, parameters, container)
+        val infix = stream.readBoolean()
+        return CallableKotlin(kind, name, pkg, receiver, typeResult, parameters, container, infix)
     }
 
     /** Le snapshot immuable publié par [definir] (vide avant définition). */
@@ -487,13 +492,14 @@ internal class IndexCallablesKotlin : ViewCallables {
         internal const val MAGIE: Int = 0x4B434944
 
         /**
-         * Version du format — v1 du module (alias portés d'origine).
-         * Toute incompatibilité de lecture incrémente : les segments
-         * périmés sont rejetés puis re-décodés (auto-guérison). L'espace
-         * de clés ([PREFIXE_CLE]) isole les noms de segment de toute
-         * autre ère du moteur.
+         * Version du format — v2 du module (chantier H3 du plan de
+         * parité Kotlin : le drapeau INFIXE des fonctions, porté en FIN
+         * de fiche). Toute incompatibilité de lecture incrémente : les
+         * segments périmés sont rejetés puis re-décodés (auto-guérison).
+         * L'espace de clés ([PREFIXE_CLE]) isole les noms de segment de
+         * toute autre ère du moteur.
          */
-        internal const val VERSION_FORMAT: Int = 1
+        internal const val VERSION_FORMAT: Int = 2
 
         /** Sous-répertoire dédié de l'index partagé. */
         internal const val DIRECTORY_SEGMENTS: String = "kotlin-appelables"

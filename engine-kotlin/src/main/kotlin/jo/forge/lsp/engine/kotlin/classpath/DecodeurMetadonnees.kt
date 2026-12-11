@@ -14,6 +14,7 @@ import jo.forge.lsp.engine.kotlin.api.KindEntryKotlin
 import jo.forge.lsp.engine.kotlin.index.CallableKotlin
 import jo.forge.lsp.engine.kotlin.index.KindCallable
 import jo.forge.lsp.engine.kotlin.index.ParameterCallable
+import kotlin.metadata.isInfix
 import kotlin.metadata.visibility
 import kotlin.metadata.KmClassifier
 import kotlin.metadata.KmFunction
@@ -170,6 +171,8 @@ internal object DecodeurMetadonnees {
                     ParameterCallable(it.name, rendreType(it.type, function.typeParameters))
                 },
             container = container,
+            // CHANTIER H3 — le modificateur `infix` des métadonnées.
+            infix = function.isInfix,
         )
     }
 
