@@ -1512,3 +1512,29 @@ leur modificateur, le document cassé qui rend sa partie parsable, le
 tri par offset dédoublonné) et le test d'assemblage serveur ÉTENDU
 (la légende et le mode plein annoncés) ; `checkArchitecture` vert
 (16 modules) ; la suite du module ET des serveurs VERTE.
+
+## Lot L37 — le chantier I du plan de parité XML : les plis de commentaires (2026-12-12)
+
+**Le fil** : le plan XML §5-I — le DOM ne modélisait pas les
+commentaires (le parseur les consommait SANS les garder), les plis
+s'arrêtaient aux corps de balises. Deux pièces naissent :
+
+- **LE NŒUD COMMENTAIRE LÉGER** : le parseur note la PLAGE de chaque
+  `<!--…-->` ([DocumentXml.commentaires]) — SANS contenu et SANS
+  entrer dans la structure (les enfants d'un élément n'ont pas
+  changé, les golden de parsing aussi : le test le prouve sur
+  `<a><!-- c --><b/></a>` — l'enfant reste `<b>` SEUL, aucune
+  reprise). Un commentaire non refermé vit jusqu'à la fin du texte
+  (frappe en cours, tolérant).
+- **LE PLIEUR ÉTENDU** : un commentaire MULTI-LIGNES refermé est une
+  plage pliable (de `<!--` à la fin du `-->`) ; un MONO-LIGNE jamais
+  (rien à replier), un NON REFERMÉ jamais (la fin du pli ne serait
+  pas prouvée). Les plis vivent en ORDRE DU DOCUMENT — ceux des
+  commentaires s'y entrelacent par offset avec ceux des balises.
+
+Preuves : ChantierIPlisCommentairesTest (6 — le multi-lignes plié
+aux bornes exactes, le mono-ligne jamais, le non refermé jamais,
+l'ordre du document avec les trois plis entrelacés, la STRUCTURE
+inchangée (l'enfant reste `<b>` seul, aucune reprise, la plage notée),
+les deux commentaires notés) ; `checkArchitecture` vert (16 modules) ;
+la suite du module ET des serveurs VERTE.

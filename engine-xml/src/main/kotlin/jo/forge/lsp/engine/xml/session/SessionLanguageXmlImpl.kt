@@ -755,16 +755,17 @@ internal class SessionLanguageXmlImpl(
         }
 
     /**
-     * Plages pliables (XP11) — miroir DOM → foldingRange LSP. Le travail
-     * de collecte vit dans [jo.forge.lsp.engine.xml.plis.PlisDocumentXml] ; la session
-     * ne fait que piocher le document courant. Document inconnu/fermé :
-     * liste VIDE.
+     * Plages pliables (XP11 + chantier I du plan de parité XML) —
+     * miroir DOM → foldingRange LSP. Le travail de collecte vit dans
+     * [jo.forge.lsp.engine.xml.plis.PlisDocumentXml] (les balises
+     * fermées ET les commentaires multi-lignes) ; la session pioche le
+     * document courant. Document inconnu/fermé : liste VIDE.
      */
     override fun rangesPliables(uri: String): List<RangePliableXml> =
         if (closed) {
             emptyList()
         } else {
-            documents[uri]?.let { PlisDocumentXml.since(it.document) } ?: emptyList()
+            documents[uri]?.let { PlisDocumentXml.since(it.document, it.text) } ?: emptyList()
         }
 
     /**
