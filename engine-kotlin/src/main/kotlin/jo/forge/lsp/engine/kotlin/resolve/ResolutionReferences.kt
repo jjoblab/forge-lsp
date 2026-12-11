@@ -99,15 +99,29 @@ internal class UniversPreuves(
      * PAS à un FQCN : honnête, elle ne se propose pas (limite documentée
      * de l'index, jamais un faux positif).
      *
+     * CHANTIER H6 (§5-H6) — le PRÉFIXE et la LIMITE POUSSÉS dans la
+     * requête d'index (les DEUX dimensions — récepteur ET préfixe —
+     * filtrées à la requête, recherche binaire par maillon de chaîne) :
+     * le régime INFIX ne filtre plus après lecture ; la limite borne la
+     * chaîne ENTIÈRE (les maillons les plus dérivés d'abord — la marche
+     * s'arrête au compte).
+     *
      * @param fqcn le FQCN Kotlin du récepteur ;
+     * @param prefix le préfixe frappé (vide = tout le maillon) ;
+     * @param limit la garde anti-déluge de la chaîne ;
      * @return les extensions infixées (le premier porté par nom — la plus
      * dérivée de la chaîne) ; liste vide sans candidate.
      */
-    internal fun extensionsInfixesOn(fqcn: String): List<jo.forge.lsp.engine.kotlin.index.CallableKotlin> {
+    internal fun extensionsInfixesOn(
+        fqcn: String,
+        prefix: String,
+        limit: Int,
+    ): List<jo.forge.lsp.engine.kotlin.index.CallableKotlin> {
         if (index == null) return emptyList()
         val trouvees = LinkedHashMap<String, jo.forge.lsp.engine.kotlin.index.CallableKotlin>()
         for (receiver in receiversExtension(fqcn)) {
-            for (extension in index.extensionsOn(receiver)) {
+            if (trouvees.size >= limit) break
+            for (extension in index.extensionsPerPrefix(receiver, prefix, limit)) {
                 if (!extension.infix) continue
                 trouvees.putIfAbsent(extension.name, extension)
             }

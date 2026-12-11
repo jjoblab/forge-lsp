@@ -1196,3 +1196,31 @@ le type absent —, un récepteur `String` honnêtement VIDE, le SIGNE
 `+` jamais infixe, l'opérande droite retombe au nom, le récepteur non
 résolu VIDE honnête) ; `checkArchitecture` vert (16 modules) ; la
 suite du module VERTE.
+
+## Lot L29 — le chantier H6 du plan de parité : le préfixe poussé dans la requête d'index (2026-12-12)
+
+**Le fil** : le plan §5-H6 (analyse §2.6) — la référence filtre les
+DEUX dimensions de la requête d'extensions (`ext:<receveur>
+<préfixe>`), nous lisions TOUT le récepteur puis filtrions le préfixe
+en mémoire après lecture. Deux pièces naissent :
+
+- **LA REQUÊTE [ViewCallables.extensionsPerPrefix]** (récepteur,
+  préfixe, garde anti-déluge) : chaque liste de récepteur vit TRIÉE
+  PAR NOM à la définition (tri STABLE — les surcharges homonymes
+  restent dans l'ordre de décodage, ADJACENTES ; les consommateurs par
+  NOM EXACT sont insensibles au tri), la requête y marche en
+  RECHERCHE BINAIRE (premier nom >= préfixe) puis s'arrête à la
+  première rupture ET au compte — miroir exact de namesTopPerPrefix.
+- **LE RÉGIME INFIX RACCORDE** : [extensionsInfixesOn] pousse le
+  PRÉFIXE et la LIMITE jusqu'à la requête (par maillon de la chaîne
+  de supertypes, la marche s'arrête au compte global) — le régime du
+  chantier H3 ne filtre plus après lecture.
+
+Preuves : ChantierH6RequetePrefixeTest (4 — l'ÉQUIVALENCE requête
+poussée ≡ filtrage après lecture sur trois récepteurs × cinq
+préfixes, la garde anti-déluge arrête la marche au compte (les trois
+premiers en ordre trié), les surcharges homonymes sortent ENTIÈRES
+et adjacentes (`toCharArray` ×3), la session INFIX file sur la
+requête poussée (`downTo` au préfixe `d`, `until` absent)) ;
+`checkArchitecture` vert (16 modules) ; la suite du module ET du
+serveur VERTE.

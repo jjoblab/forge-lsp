@@ -184,6 +184,13 @@ internal class IndexCallablesKotlin : ViewCallables {
                     extensions.getOrPut(receiver) { mutableListOf() }.add(callable)
                 }
             }
+            // CHANTIER H6 — chaque liste de récepteur vit TRIÉE PAR NOM
+            // (tri STABLE : les surcharges homonymes restent dans l'ordre
+            // de décodage, ADJACENTES) : la requête préfixe-poussée
+            // [extensionsPerPrefix] y marche en RECHERCHE BINAIRE. Les
+            // consommateurs par NOM EXACT sont INSENSIBLES au tri (filtre
+            // par égalité, dédoublonnage par nom — jamais d'ordre inter-noms).
+            extensions.values.forEach { it.sortBy(CallableKotlin::name) }
             chargees.add(entry.fingerprint)
         }
         snapshot =
@@ -236,6 +243,36 @@ internal class IndexCallablesKotlin : ViewCallables {
     /** Extensions dont le récepteur EST ce FQCN. */
     override fun extensionsOn(receiver: String): List<CallableKotlin> =
         snapshot.extensions[receiver] ?: emptyList()
+
+    /**
+     * CHANTIER H6 (plan de parité Kotlin §5-H6) — le préfixe POUSSÉ
+     * dans la requête : les DEUX dimensions (récepteur ET préfixe)
+     * filtrées à la requête, miroir de [namesTopPerPrefix] — recherche
+     * binaire du premier nom >= préfixe puis marche bornée par la
+     * rupture de préfixe ET la limite (garde anti-déluge). Les
+     * SURCHARGES homonymes vivent ADJACENTES (tri par nom) : elles
+     * sortent ENTIÈRES, dans l'ordre de décodage.
+     */
+    override fun extensionsPerPrefix(
+        receiver: String,
+        prefix: String,
+        limit: Int,
+    ): List<CallableKotlin> {
+        val names = snapshot.extensions[receiver] ?: return emptyList()
+        var low = 0
+        var high = names.size
+        while (low < high) {
+            val milieu = (low + high) ushr 1
+            if (names[milieu].name < prefix) low = milieu + 1 else high = milieu
+        }
+        val rendered = mutableListOf<CallableKotlin>()
+        while (low < names.size && rendered.size < limit) {
+            if (!names[low].name.startsWith(prefix)) break
+            rendered.add(names[low])
+            low++
+        }
+        return rendered
+    }
 
     /** TYPEALIAS publics de premier niveau portant EXACTEMENT ce nom. */
     override fun aliasTopPerName(name: String): List<CallableKotlin> =

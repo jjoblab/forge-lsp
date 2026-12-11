@@ -45,6 +45,13 @@ internal object CompletionInfixe {
     private val WORDS_KEYS_OPERATEURS: List<String> = listOf("as", "in", "is")
 
     /**
+     * CHANTIER H6 — la garde anti-déluge POUSSÉE dans la requête
+     * d'index : elle COUVRE le plafond du régime (le membre — l'espace
+     * infixe est né court, le total rendu reste la vérité).
+     */
+    private const val LIMIT_QUERY: Int = jo.forge.lsp.engine.kotlin.api.ArrangementListKotlin.LIMIT_MEMBER
+
+    /**
      * Collecte les propositions du régime INFIX au point.
      *
      * @param arbre l'arbre du document ;
@@ -103,12 +110,15 @@ internal object CompletionInfixe {
             place(extension.name, NatureProposalKotlin.FUNCTION, extension.typeResultNomme, poidsAppelable = 1)
         }
 
-        // 2. Les extensions INFIXES de l'INDEX (récepteur exact + chaîne
-        // de supertypes — `kotlin.Int` y porte `until` et `downTo` ; les
-        // infixées MEMBRES (`shl`, `shr`) ne se proposent PAS ici : la
-        // position d'opérateur écrit attend un IDENTIFIEUR, les membres
-        // vivent au sélecteur pointé, jamais un faux positif).
-        for (extension in univers.extensionsInfixesOn(fqcn)) {
+        // 2. Les extensions INFIXES de l'INDEX — CHANTIER H6 : le PRÉFIXE
+        // et la garde anti-déluge POUSSÉS dans la requête (récepteur ET
+        // préfixe, les DEUX dimensions filtrées — recherche binaire par
+        // maillon de la chaîne, plus de filtrage après lecture) ;
+        // récepteur exact + supertypes (`kotlin.Int` y porte `until` et
+        // `downTo` ; les infixées MEMBRES (`shl`, `shr`) ne se proposent
+        // PAS ici : la position d'opérateur écrit attend un IDENTIFIEUR,
+        // les membres vivent au sélecteur pointé, jamais un faux positif).
+        for (extension in univers.extensionsInfixesOn(fqcn, prefix, LIMIT_QUERY)) {
             place(extension.name, NatureProposalKotlin.FUNCTION, extension.typeResult, poidsAppelable = 2)
         }
 
