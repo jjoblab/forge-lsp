@@ -129,7 +129,11 @@ public open class OracleK2 public constructor() {
             ?: return ResultatK2.Indisponible(
                 "jar du compilateur Kotlin absent du classpath du serveur"
             )
-        val java = Path.of(System.getProperty("java.home"), "bin", "java")
+        val java = javaExecutable()
+            ?: return ResultatK2.Indisponible(
+                "exécutable java introuvable (runtime ART sans bin/java — " +
+                    "posez la propriété ${PROP_JAVA_HOME} ou JAVA_HOME vers un JDK)"
+            )
         // Le contrat -no-stdlib : l'ORACLE fournit la stdlib (le miroir
         // exact du germe ModeProfondK2 — l'ancre du classpath du serveur,
         // déjà présente si l'appelant l'a passée).
@@ -192,6 +196,50 @@ public open class OracleK2 public constructor() {
         listOf(Path.of(classe.protectionDomain.codeSource.location.toURI()))
     } catch (_: Throwable) {
         emptyList()
+    }
+
+    /**
+     * L'exécutable `java` du sous-processus (v0.1.5 — le rapport
+     * d'appareil du 2026-12-11 : l'hôte EMBARQUÉ tourne sur ART, son
+     * `java.home` est l'apex `/apex/com.android.art` SANS `bin/java` —
+     * l'oracle y rendait « lancement impossible » à CHAQUE consultation).
+     * L'ordre de priorité :
+     *  1. la propriété système `forge.lsp.java.home` (l'hôte in-process
+     *     la pose — JoIDE y met le JDK du terminal) ;
+     *  2. la variable d'environnement `JAVA_HOME` (le lanceur CLI) ;
+     *  3. le runtime courant (`java.home` — le régime d'avant).
+     * Null quand AUCUN candidat n'a de `bin/java` exécutable (la
+     * dégradation honnête le DIT, jamais un crash).
+     */
+    public fun javaExecutable(): Path? = javaExecutable(
+        propriete = System.getProperty(PROP_JAVA_HOME),
+        javaHomeEnv = System.getenv("JAVA_HOME"),
+        javaHomeSystem = System.getProperty("java.home"),
+    )
+
+    /** La résolution PURE (testée) : la propriété PRIME, puis l'env, puis le runtime. */
+    internal fun javaExecutable(
+        propriete: String?,
+        javaHomeEnv: String?,
+        javaHomeSystem: String?,
+    ): Path? {
+        for (maison in listOfNotNull(propriete?.takeIf { it.isNotBlank() }, javaHomeEnv?.takeIf { it.isNotBlank() })) {
+            runCatching { Path.of(maison).resolve("bin").resolve(executableJava()) }.getOrNull()
+                ?.takeIf { Files.isRegularFile(it) }
+                ?.let { return it }
+        }
+        return javaHomeSystem?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Path.of(it, "bin", executableJava()) }.getOrNull() }
+            ?.takeIf { Files.isRegularFile(it) }
+    }
+
+    /** `java` sur cet hôte (`java.exe` sur Windows — la seule divergence). */
+    private fun executableJava(): String =
+        if (System.getProperty("os.name", "").lowercase().contains("windows")) "java.exe" else "java"
+
+    public companion object {
+        /** La propriété système du home JDK explicite (l'hôte embarqué la pose) — miroir de [jo.forge.lsp.core.ServerOptions.PROP_JAVA_HOME]. */
+        public const val PROP_JAVA_HOME: String = jo.forge.lsp.core.ServerOptions.PROP_JAVA_HOME
     }
 
     /**

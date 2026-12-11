@@ -141,11 +141,29 @@ public class EngineKotlin public constructor() : LanguageEngine {
         val racines = mutableListOf<String>()
 
         for (module in modele.modules) {
-            // Les RACINES : le répertoire du module (le scanneur exclut
-            // `build/` en sortie — les sources GÉNÉRÉES qui y vivent suivent
-            // la fiche 035 ; les classes synthétiques y lisent `res/`).
-            val dossier = Path.of(module.dir).toAbsolutePath().normalize()
-            if (Files.isDirectory(dossier)) racines += dossier.toString()
+            // Les RACINES : les racines DÉCLARÉES des source sets
+            // (`src/main/java`, `src/main/kotlin`…) — les classes
+            // synthétiques (R, BuildConfig, ViewBinding) y lisent le
+            // `res/` et le manifeste FRÈRES par la convention AGP de
+            // `srcMainOf` (rapport d'appareil du 2026-12-11 : la racine
+            // RÉPERTOIRE DU MODULE échouait `srcMainOf` — les groupes
+            // synthétiques restaient VIDES, « binding. » ne complétait
+            // jamais) ; le répertoire du module reste le REPLI du mode
+            // conventions (un modèle sans source sets déclarés).
+            val racinesDeclarees = module.sourceSets.asSequence()
+                .flatMap { ensemble -> ensemble.javaRoots.asSequence() + ensemble.kotlinRoots.asSequence() }
+                .mapNotNull { racine ->
+                    runCatching { Path.of(racine).toAbsolutePath().normalize() }.getOrNull()
+                }
+                .filter { Files.isDirectory(it) }
+                .map { it.toString() }
+                .toList()
+            if (racinesDeclarees.isNotEmpty()) {
+                racines += racinesDeclarees
+            } else {
+                val dossier = Path.of(module.dir).toAbsolutePath().normalize()
+                if (Files.isDirectory(dossier)) racines += dossier.toString()
+            }
 
             // LES FAITS ANDROID D'ABORD (la plateforme en tête du classpath —
             // le régime pré-plateforme éprouvé : android.jar avant les

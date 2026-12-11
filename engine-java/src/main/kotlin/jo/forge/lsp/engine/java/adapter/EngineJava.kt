@@ -184,6 +184,17 @@ public class EngineJava public constructor() : LanguageEngine {
         environnement.routerFileModule = ::moduleDuFichier
         adaptateur.poserRacines(listOf(Path.of(modele.workspaceRoot)))
 
+        // Le HOME du JDK du MODÈLE (v0.1.5) : un hôte EMBARQUÉ (JoIDE sur
+        // ART) n'a pas de jrt lisible — le modèle porte le JDK du terminal
+        // (`jdk.home` avec `lib/modules`) et les moteurs y lisent la
+        // plateforme java.* complète + `lib/src.zip` (sources attachées).
+        // Tolérant : un home absent ou incomplet est ignoré (le régime
+        // android.jar d'avant tient la plateforme, v1.1.4).
+        modele.jdk?.home?.takeIf { it.isNotBlank() }?.let { maison ->
+            runCatching { Path.of(maison).toAbsolutePath().normalize() }.getOrNull()
+                ?.let { environnement.remplacerJdkHome(it) }
+        }
+
         // L'index persistant des dépendances (§7.2) : reconstruit si et
         // seulement si l'ensemble des jars du modèle a changé. Le scan des
         // jars inconnus de l'empreinte est le seul coût (le cache disque

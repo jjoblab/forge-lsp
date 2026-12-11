@@ -29,11 +29,27 @@ public data class ServerOptions(
     public val logLevel: String = "info",
     /** Désactive l'étage 2 Kotlin (réservé L9 — l'option est mémorisée). */
     public val noK2: Boolean = false,
+    /**
+     * Le home JDK explicite du sous-processus K2 (v0.1.5 — l'oracle y
+     * cherche `bin/java` AVANT le `java.home` du runtime courant : un
+     * hôte embarqué sur ART n'a PAS d'exécutable java, un terminal
+     * embarqué en a UN) ; posé en propriété système `forge.lsp.java.home`
+     * au démarrage du serveur.
+     */
+    public val javaHome: Path? = null,
 ) {
     /** Le transport choisi. */
     public enum class Transport { STDIO, SOCKET, PIPE }
 
     public companion object {
+        /**
+         * La propriété système du home JDK explicite (v0.1.5 — la voie de
+         * l'oracle K2 et du moteur Java embarqué : le `java.home` du
+         * runtime courant peut être un apex ART sans `bin/java`). Posée
+         * par l'hôte in-process ou par `--java-home` du lanceur.
+         */
+        public const val PROP_JAVA_HOME: String = "forge.lsp.java.home"
+
         /** Analyse la ligne de commande ; rend les options OU l'erreur d'usage. */
         public fun parse(args: List<String>): Pair<ServerOptions?, String?> {
             var workspace: Path? = null
@@ -45,6 +61,7 @@ public data class ServerOptions(
             var cacheDir: Path? = null
             var logLevel = "info"
             var noK2 = false
+            var javaHome: Path? = null
             var index = 0
             while (index < args.size) {
                 when (val arg = args[index]) {
@@ -104,6 +121,12 @@ public data class ServerOptions(
                         noK2 = true
                         index++
                     }
+                    "--java-home" -> {
+                        val value = args.getOrNull(index + 1)
+                            ?: return Pair(null, "--java-home exige un répertoire JDK")
+                        javaHome = Path.of(value)
+                        index += 2
+                    }
                     else -> return Pair(null, "option inconnue « $arg »")
                 }
             }
@@ -114,7 +137,7 @@ public data class ServerOptions(
                 return Pair(null, "transports contradictoires : --pipe et ${if (transport == Transport.SOCKET) "--socket" else "--stdio"} — un seul transport par processus")
             }
             return Pair(
-                ServerOptions(workspace, transport, port, pipePath, maxHeap, lowMemory, cacheDir, logLevel, noK2),
+                ServerOptions(workspace, transport, port, pipePath, maxHeap, lowMemory, cacheDir, logLevel, noK2, javaHome),
                 null,
             )
         }
