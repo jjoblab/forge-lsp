@@ -8,7 +8,6 @@
 016e30e96a0b0e620ef684f6fff0c1fdcc7640c6e907a9d000061022453b7456  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/adapter/SymbolsDocument.kt
 01d84ce7bc1134e9df8156ec230b2017e21530252262ce51b7325b498a1d1e42  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/resources/IndexResources.kt
 01fe73b3905fe9774741bbff4fb0a57caa77efa227fbb8b8c1f1e31b1c145e14  server-kotlin/src/test/kotlin/jo/forge/lsp/server/kotlin/AssemblageKotlinK2Test.kt
-023424d60075076153e370e0bf62a737677c2ab347e16875cb7d22d14fd34474  lsp-core/src/main/kotlin/jo/forge/lsp/core/ServerOptions.kt
 0275b3470ea2547ffeaeb110c41f6dac597c8683780b6072fac96e9b3bfe50ef  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/resolve/ClotureInheritance.kt
 029c88626de688ce7fcd5d8149b8ab235406d1f3a0c01361ba025f93946523e8  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/navigation/IndexWordsSources.kt
 02b96917f637ce5fdc4bde593c74f99ac7cf592b2ca200fb922d2812c1a6b72b  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/session/XmlEngineInHouse.kt
@@ -133,8 +132,6 @@
 3486b5a66f2663302aff60e4e91237b64575aec9a75db89f83d456398e9b0b35  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/ComplementCatalogTest.kt
 352e4371056a5eeb88ca4685cfb60fad1881759e6052e49d7fcf5b05faa48c2f  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/tools/LexerJava.kt
 371ec4e62eff577caa8b1851de5ce5efdedd061774fcfe4626cb35c634df45ca  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/completion/CompletionXmlTest.kt
-379524bcb3b4f82a2441bf3111438fa3597d15b07bc2b9106a53eaaee8870710  engine-kotlin-k2/src/main/kotlin/jo/forge/lsp/engine/kotlin/k2/OracleK2.kt
-37986475feffff0ffa0f2f94219313d0d7da777ba528a60fe716fef3c9fc9788  server-common/src/main/kotlin/jo/forge/lsp/server/common/LanceurServeur.kt
 3851bb0832fbbdbf585d9fdc6a4871c422e05fd0a2f32602c331e76de634b8a0  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/coherence/P3ZeroFalsePositiveTest.kt
 38d7e61612f2faa6edb8e825e6e51a1f75f2fe9f2233bc3d18cf859439e500ee  lsp-core/src/main/kotlin/jo/forge/lsp/core/model/WorkspaceSnapshot.kt
 39028b76d0f3563e1d0a62c22a23a998cecdd5efdd80ac72fe6c22377d9d793d  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/parse/ParseurXmlTest.kt
@@ -149,6 +146,7 @@
 3d818b9663635cab20ddfe649f10788373088383a7dd6546ab7b614ebeb62b49  provider-gradle/src/test/kotlin/jo/forge/lsp/provider/gradle/CacheConfigurationTest.kt
 3df7511a642833549695969132be25c99595547f053926e862f274bf03077cd9  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/completion/CompletionAnimationsXml.kt
 3e172f8ee4b5fda707245170e643a2db18a3042a3eab33b656a8f3dbbac32486  engine-kotlin/src/main/vendor/org/jetbrains/kotlin/kmp/parser/utils/KotlinWhitespaceAndCommentsBinders.kt
+3e70cd7ad1c6835d209e38e37ef268e017dfeb7b73b94cd6418855d9b0174c28  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/CompilationEnvironmentJdkHomeTest.kt
 3f48fee951d65ea242619d1a07c0d97e2d7fcda9d180d1df7efa66cd53e90dd9  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/hierarchy/ServiceHierarchies.kt
 3f65079cb054d735afd679346f67d09b933e5936784ff8b9cdc4468fd3dae415  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/session/FeedingIndex.kt
 3f9f10a154de0cb30fa2956905d233c7370a4fb24a6b840535b6c109da650769  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/resolve/ViewJvm.kt
@@ -190,7 +188,6 @@
 4f8d6717b9a696d73857b915b1df51c9c344473e211673f61a2b7be53c59d6d6  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/completion/RankingXml.kt
 501e5846668a8a54315fe249108ff8c06008e2c577471258cbd9b8cefd13b364  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/Fiche048SchedulerTest.kt
 507f231522579e57296857cf8ae1ed260b4c09143587fbbe5593f20e98a0677c  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/IndexNames.kt
-50ce0a1a7342695e4fc96f343578a632d40e3effde884deff107182640e67f77  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/adapter/EngineKotlinModeleTest.kt
 5134aaa475c1074ea0bde5eb4a76a24d6adb9e8f8bccf9206bccc8d1efb37dd7  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/inlay/Fiche002ChainedLambdaHintsTest.kt
 518bcc6c441f8c709e48ce44718ae6e457527b33985d5ca96a4a14acf469bb2c  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/session/CarteTypeClasspath.kt
 51a52e65df7d16ff7f9cc33cfda077d2f18e3341e635704344d1bd03bdbedd5f  provider-file/src/test/kotlin/jo/forge/lsp/provider/file/FileModelProviderTest.kt
@@ -257,6 +254,7 @@
 6bb0d2c45982ac917c523b87e28b2f08276c6faf7bcbe20bc87c0d9b7251fb8d  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/imports/ImportsDifferes.kt
 6c796abf63733de81c09fa968b5effcfd4dffd8b76aaf004d2c308cc2af44d2b  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/session/SessionP3Test.kt
 6d6fe0473cb366ce5dbfba3ec745d8fec1e28498680a5e1b70fa4b34f72460ce  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/TypingPalier2KotlinTest.kt
+6dca6fbd420274d573f8219a922d9b95eedf7e1eaaf6830812ce5650cd30b6c0  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/adapter/EngineJava.kt
 6e119fc6f06254113806f3e6a4b329e656ae8b3d0b10df7985734c46d5f20d59  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche023ReproductionCallablesBuiltinTest.kt
 6e473c0c5127aa9662afc33a017c706c9ecf6b9f104f88804c6367bbf220c885  server-kotlin/src/test/resources/modele-forge/projet/app/src/main/kotlin/demo/app/MainActivity.kt
 6e6c7967a794ec8bd6f399761308bbee1310ac22ce5964d8fa4ee52eb18f53ed  provider-api/src/main/kotlin/jo/forge/lsp/provider/ModelProvider.kt
@@ -317,6 +315,7 @@
 86b37dc795b6cc80a0f2ef972d9ef92cf0d55507c8bf7d9c4521393f90b9d515  lsp-core/src/test/kotlin/jo/forge/lsp/core/RepriseRequeteTest.kt
 86f3692a00f45a27f79ce7ea1bf2dfa9530f3a9de932d93c5eef9de7141a798e  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/androidproject/RepositoryResources.kt
 878023bb0d80986c0cbbac699db85f37fe7d93026d6c67ddcbabfb8bb96b40de  workspace-model/src/main/kotlin/jo/forge/lsp/model/ModelWriter.kt
+87987a2d51993cf89c36fa6740e5dcc5ab6b4ddfb192c0cf09978fd7b091918a  server-common/src/main/kotlin/jo/forge/lsp/server/common/LanceurServeur.kt
 87c7d28bb3c11b2e3f899c26062212d5e9c6bc0d95c705509ece4581eed2cf00  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/LatencyRefactoringsVd3Test.kt
 8858d9422336d9f4f4ef465a8e1d7a24b7ac6614b9f714836c999a8a0e02b40b  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/androidproject/ContractAndroidEngine.kt
 885dd1df5c6cff2583d3b430274eef3eb1f195f86afb53182a86acc5ab9a7909  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/Fiche034EnginePerModuleTest.kt
@@ -327,7 +326,6 @@
 89b1de1995859f3512c70eab2e004dfef684d84c121d1cb58f719c7c4501a497  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/completion/BoundaryRpc.kt
 89de89ac610a87887b198a73c488e7bd19236aead7ad7ff89dd11246a262dc4e  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/inspections/OutilSegmentBaseApi.kt
 8a80decf7569e781eff4bea39d85eed841851cd9e88722006ada76ee41aee2c5  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/resolution/CouleursDocumentXml.kt
-8ae5f34eaa754a3f943bbfe029161fac7e6394228ffdf1d46f0c619107b42c6f  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/adapter/EngineKotlin.kt
 8b8587e3e3bb0d7364c86ee039161004d779f9fa0637e8cdad09e13f3bfa388d  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/session/CapabilitiesTree.kt
 8c05e07b20fcd1aae7e3467829d5f89c5e8cd80db76593054931718e325a4fda  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/coherence/P4EquivalencePathsTest.kt
 8c3f324c33133fdf7f0bfc1c956c1d1618d95bf8b6a1a88e27d9369bc94c4877  lsp-core/src/main/kotlin/jo/forge/lsp/core/EngineSpi.kt
@@ -346,6 +344,7 @@
 93e7f20234b4bb7caa6102aeeda6d2f7555775bcb4635188f5adbda2c0b73acb  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/coherence/P3VraisPositifsPerMutationTest.kt
 942819cbe51ec8cad486c6d629aa5c5dd39e2aaf42e2f59c81773a53d95e40aa  lsp-core/src/test/kotlin/jo/forge/lsp/core/EngineRoutingTest.kt
 943d172eccf4ed020d73d8fa421f6ef7361637d4d185560f600a9ecefb20a304  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/androidproject/DeclarationsKotlin.kt
+94616a2963f2a39a209c9ab6651368c0baff802d7e34fa1fd67a6f85948653e2  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/adapter/EngineKotlinModeleTest.kt
 95b133b7ff7654b5472c07277c5ec85218d1d48bd4d943c256fa3237b534bdcd  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/CatalogLintTest.kt
 9658aaf764283e64ed309c0f506c2ae55813146cf7cd69244394956aacbcf46a  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/api/QuickfixesKotlin.kt
 965c33e24b99c5a036026fca2044806151a290a8f5d65b55719e14756e175f92  engine-kotlin/src/test/resources/projetreel/src/main/kotlin/biblio/service/CatalogueMemoire.kt
@@ -368,7 +367,6 @@
 99f400ec76e886fffaa5684fff9cd71d46735f313ff62ea07cfcd2880f852a55  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/completion/Fiche044SubpackageGoldenRulesTest.kt
 9a02dd31b618f37c1f1d28b10d3a418a89b0b7906dc32527f8783893b3fc5ee4  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/IntentsAndGeneratedTest.kt
 9a0b72e8b825d817f4e2c2cf785bf13ae6e9d3e3932fe227dce97b54830e724a  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/diagnostics/ServiceDiagnostics.kt
-9a4a72071431dcc4e10625b40f8b21d8f9ae17baf7b5ced63451f83d70bffc41  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/adapter/EngineJava.kt
 9ab2b2b9a1c59a6bc3bcec1bc6e2c7c45630a2810c9a4fa7f8e7bd09479ca064  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/parse/kt/KtDeclarations.kt
 9af30ca134a860510d0eec8165df4346353aeb99dd969bee182677bf48a78707  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche022PreuveAbsenceProjectTest.kt
 9babd49de5c959c02c0052afba255fe493ff9a751dce68c2658152216752b7ee  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/ChantierHExtractFunctionTest.kt
@@ -405,7 +403,6 @@ a60b8148fff337d07f9d78682cd4fa1032773863029d8f7c68ff5e24f91f2884  engine-kotlin/
 a62768fa8f185d866b6a78d8f7cd2e1626575c922f02185cf16cbc4ee9215abe  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/api/ComfortKotlin.kt
 a629bf0088c893c2f23891a6af8eb219a1b9733b72d8466fe934a8d61fcc8195  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/resolution/ReferencesOccurrencesXml.kt
 a66de85c16d7fa5e5f62bcae4ca256261414c617ecf6223d32d5040cb806be03  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/adapter/ServerCapabilityCatalog.kt
-a76dfb872c129086cd073a219ceeb8b0d2425e61f6bf2d06bb82ce4749625556  engine-kotlin-k2/src/test/kotlin/jo/forge/lsp/engine/kotlin/k2/OracleK2Test.kt
 a80e666d8acaffdcdee540ec665f9264977bd119106d1d9aea20bd91237f8e78  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/Fiche039ClasspathRealTest.kt
 a8352713644a8ca3f1f8ece6b9bfa6e1894e1c6cdf865fe1c526ff2a4ae1891f  engine-kotlin/src/main/vendor/org/jetbrains/kotlin/kmp/parser/KotlinParser.kt
 a8ab198ee6ce614f56a57b388bb6aaec2438bca5f6915b7c1cdbbb84c53a145e  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/inlay/Fiche003InlayHintTest.kt
@@ -454,6 +451,7 @@ bd00d9987484b6b378ba5283c49c37f8bc29f4ddd22f1d096be4e242331cd361  engine-kotlin/
 bdb24295ea4d5099c042a908d1e080744a5813c727e9c4f2d8e2b96641908e00  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/session/LoaderEngineXmlTest.kt
 bdcca26e2ea6f7ec0c38a05bb569e6bdcd5c5827b7cf24807033bacb42ffa231  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/ChantierDMutabiliteTest.kt
 be2f45fe7d64171d24155a57b75244b64fce71dce1a4a9c86bd4165a2a49051b  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/templates/ChantierFGCataloguesExtendedTest.kt
+be436975b2acde2c7169f61076a3894e10976ce2e6ad2618d4c5c2e0b86aca70  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/CompilationEnvironment.kt
 bea96fd79986bd65ae32db2c0b6474231d8f853f501137f55e07b2795c501d5a  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/classpath/CachePresenceSource.kt
 bef93ec831255da39426b90ea0a9d2f59125b266063411e0a7a1e112f8015b55  lsp-core/src/test/kotlin/jo/forge/lsp/core/RepriseMoteurTest.kt
 bf373ae3bb5393b42e39cf02dea066d15c8017e5eb1c4299bef8028f8ee2b641  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche021MeasuresPerfDiagnosticsTest.kt
@@ -467,6 +465,7 @@ c31001a6d549252a6a9e66603ba2f20965f39cd5d8d5a2420136c1661d6305fb  engine-java/sr
 c361ee170ae8117b69abf80dcbf087e7a8af557a5e42747f0763e8115a455f9a  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/api/IndexationXml.kt
 c3dd369be48e98ac02851ccb704e20be9418a020b264c797e8fd6c2aa170c0e3  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/context/ContextCursorTest.kt
 c4c073fd98e60c802c8686094a55bf1b3ff62783b25bce2cc7c0d598e1df7016  workspace-model/src/main/kotlin/jo/forge/lsp/model/Migrations.kt
+c4d80813433b90bf6782c7f943539f54c7a8b0e6691b162b72c9813c7bbdc4c4  engine-kotlin-k2/src/test/kotlin/jo/forge/lsp/engine/kotlin/k2/OracleK2Test.kt
 c5513ad09a1fd9ae62962c0a5d28003e0bc22cc791ada2e8c2af36cff97b30c2  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/synthetics/AnalysisResourcesAndroid.kt
 c644ac09bfb5fe7dd980c412b449c487b8f8d98fd27abafaf9e4f1600b8df24d  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/formatting/FormatterSource.kt
 c649d933d63d2a762b928a2a457e13c0889c145f426ca72947a1de909dac70a2  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/internal/CacheParse.kt
@@ -476,6 +475,7 @@ c6635d2917d39558b0c7b258f9318d8a2e882ac2735db13381b19174eeec1e0e  engine-kotlin/
 c6dfdb92a83bd0670d32f692c163208ccd3621799cef7943f3983e6ed328f0f0  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/format/FormatXmlTest.kt
 c71460fe381e60386050c146931c20d0293f7274810ade02c36971d8b6c220d9  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche049SessionLanguageKotlinParseTest.kt
 c72a13589b897aedbaca30f0e48e1d806c0767e9ed845515db728bde0155a11a  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/completion/CompletionEntriesXml.kt
+c74be0b6984349b443ba6c423be74e0bfdc595c51a71e1788c96e914bfc2abf4  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/adapter/EngineKotlin.kt
 c76b3876bdde5c52e6fb6a6a3b66deab27e0ea9610a2e41e103d363fba62beb7  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/adapter/ServiceExperimental.kt
 c7a2d9aec25bf93a3157cbe673c8002c2e9c48298caff48d83bf2838acc3bd73  provider-gradle/src/test/kotlin/jo/forge/lsp/provider/gradle/KotlinJvmTest.kt
 c80907fa96c4fe612fd7ee888c7c1f0e9df338a50898cf2c933ebdb141c97407  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/session/QuickfixesText.kt
@@ -484,6 +484,7 @@ c84cea0ef25390c7b2f7fc747fda790ac3706b15037f032ca1120d55bb961c0e  server-kotlin/
 c8c0f5eb154164dab151abcb9c510a5f9a070c58c8cc7d27f6b8d526455b8af0  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/adapter/ServiceDocumentsJava.kt
 c964d0503f8b77faaeeead64d41f829c7b9948b66ae154bef4c14939b2124fbf  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/completion/CompletionDrawablesXmlTest.kt
 c9c767b53f5661ba4b177b1580fa767547a22b075a19a73d6428445bd9b2cae6  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/preview/PreviewsDocumentKotlin.kt
+ca11e81c3a5c53a4d38ab7624252bfa5d7587f2169e207bafa6f8e7f08ee6579  engine-kotlin-k2/src/main/kotlin/jo/forge/lsp/engine/kotlin/k2/OracleK2.kt
 ca3d060edac2c0fffdcd6e0addc20d721b4e1a0f022fe351cc8d1479cce07487  engine-kotlin/src/main/vendor/org/jetbrains/kotlin/kmp/parser/KDocParseNodes.kt
 cae5cf2f307391deaa84a300433c2eb6641282dbff53de5d653932e3fd8895fb  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/adapter/PublisherDiagnostics.kt
 cafcec40dc1ebdbe252fbd5fd77b286ff69b8bc0d454cd41244431bf5c0290dc  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/session/Fiche053TypesKotlinTest.kt
@@ -545,7 +546,6 @@ df6f3dfb454ff8404ff1afdd3583820e76cab56e3878f7bbc7d1af7cc4c2bb90  engine-java/sr
 dfd75939950bdfdc55dedb2de314cf819c6da5adab5266a0baad5a5d43d082a6  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/adapter/LspConverter.kt
 dfe9430e001311b7c3826771f924c826b8eea320b3ee1cc27021774796c69f67  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/Fiche040FormesAstTest.kt
 e00f9e4619fe32d29bf88aa04d82d708cb73edacbf4a2060456ae423183ac008  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/codeactions/Fiche063ServiceActionsCodeTest.kt
-e0cd6b27cd8a7f56fde30fa226ac3d0a5e5821427d7d3faad4018823e25a28ba  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/CompilationEnvironment.kt
 e1481b2821b88600f77079a0678ff1d0eb7cc745eb32c93433ecda92d4bc9664  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/comfort/Fiche057ComfortS2Test.kt
 e2364195ab8885a920e9181cb9e1ad3dbc278e3d05890286c940225738045483  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/resolve/MarcheTypee.kt
 e23c88bc44cdf3d73f26b8238bc618c376c2e5773eced9a4268c365aa09ff82f  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/index/Fiche009PasseurIndexationKotlinTest.kt
@@ -590,16 +590,17 @@ f06c043bd6672323576ca91d4d89eca0b666094b1ba2eb71358d958992110b1c  lsp-core/src/m
 f07369da31eb746392a9bbbcde929da7a8d2a26ad9ee36699d52dd9af8d7e7ee  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/resolution/ReferencesXml.kt
 f07fc4bbb0ffe93203d2d844e98c302a1b051ae50c07e98817d3b9340bd93e3b  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/FamillesExtendedTest.kt
 f153d092bcf96f7d22b2ffb1047523f1013a05704c11f84830e125423f8b4189  engine-kotlin/src/main/vendor/org/jetbrains/kotlin/kmp/parser/KDocLinkParser.kt
-f2096f63f88a1b13fab663f9c79330a0ee215bba66221002b7f49a9ab09bd308  server-common/src/test/kotlin/jo/forge/lsp/server/common/LanceurCliTest.kt
 f2f139c14fa5b2f98009657023225e788dd0deeb8f115e88e2b7cd959e74aba1  engine-xml/src/main/kotlin/jo/forge/lsp/engine/xml/format/FormatXml.kt
 f39546573f1236558a04a52398e3166db33dd3257d5346e9d630006b02f292a4  engine-kotlin-k2/src/main/kotlin/jo/forge/lsp/engine/kotlin/k2/adapter/EngineKotlinK2.kt
 f411f72b364e6507211eee592f5bc82d8269be6423ed5eaec8380d995b8cc280  engine-kotlin/src/main/kotlin/jo/forge/lsp/engine/kotlin/api/CapabilitiesPalier2.kt
+f4aa0adaddfd0757b8cf9c76ef7e8b8f30750fe376be70032b3cf47519ef0cc5  lsp-core/src/main/kotlin/jo/forge/lsp/core/ServerOptions.kt
 f5239c2d91ed549e795408821091f2c57d1e2304b5ae888665c93238d1edc178  engine-kotlin/src/test/kotlin/jo/forge/lsp/engine/kotlin/coherence/P1FideliteDifferentielleTest.kt
 f52ba017838207c7f62cdc9fc95f946f72d6881b014b28f2509a59bcf293b643  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/completion/ArrangementList.kt
 f563e58537a1dbd026d9df52b37a49f26a13a0387ed60d6d607692af35ad6afc  engine-xml/src/test/kotlin/jo/forge/lsp/engine/xml/catalog/CatalogPlateformeTest.kt
 f5d24c30a23e9780439d5de004fcd08f9bec0cb8f105737a710a625fd0200623  lsp-core/src/main/kotlin/jo/forge/lsp/core/model/ModelManager.kt
 f7ac3e5c11914305ab373b899231d2e44040a6f2af6c0becc0e8584fbc8f73b3  engine-java/src/test/kotlin/jo/forge/lsp/engine/java/folding/Fiche011FoldingTest.kt
 f7bd101499d4ccdcb1bff1259d35dff72b3d91316b740a9e58ba5f913c401b70  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/completion/TypeAttendu.kt
+f831ac25bb5a650edb6984dca67a97e4fea5ab42b2a1538417facc54c1f1411d  server-common/src/test/kotlin/jo/forge/lsp/server/common/LanceurCliTest.kt
 f93168afd3b2889ed13489b5db9719964da3da793910ea5e649ed5e3a4702881  testing/src/main/kotlin/jo/forge/lsp/testing/LspTestHarness.kt
 f93cc9816e6fa3264e1a43497dc5af4564d434cacca4b176f4023a8c74e38c51  engine-java/src/main/kotlin/jo/forge/lsp/engine/java/rename/ServiceRename.kt
 f9aa539966e5b44470b0dc4f86471f7c83e9d2504f58742a8d5890536c387fa6  provider-static/src/test/kotlin/jo/forge/lsp/provider/static/StaticModelProviderTest.kt

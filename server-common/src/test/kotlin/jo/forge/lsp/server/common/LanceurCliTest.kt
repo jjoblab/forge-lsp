@@ -65,4 +65,22 @@ class LanceurCliTest {
         assertTrue(demarrage.options.socketPort == 2089)
         assertTrue(demarrage.options.logLevel == "debug")
     }
+
+    /** v0.1.5 : le home JDK du sous-processus K2 se choisit (l'hôte sans JAVA_HOME). */
+    @Test
+    fun `le home jdk du sous-processus se choisit`() {
+        val issue = LanceurServeur.analyser(listOf("--java-home", "/data/data/app/files/usr/lib/jvm/java-17-openjdk"))
+        val demarrage = assertIs<LanceurServeur.Issue.Demarrage>(issue)
+        assertTrue(
+            demarrage.options.javaHome == Path.of("/data/data/app/files/usr/lib/jvm/java-17-openjdk"),
+        )
+        assertTrue(demarrage.options.noK2.not(), "sans --no-k2 l'étage 2 reste assemblé")
+    }
+
+    @Test
+    fun `le home jdk sans valeur est une erreur d'usage`() {
+        val issue = LanceurServeur.analyser(listOf("--java-home"))
+        val erreur = assertIs<LanceurServeur.Issue.ErreurUsage>(issue)
+        assertTrue("--java-home exige un répertoire JDK" in erreur.message)
+    }
 }

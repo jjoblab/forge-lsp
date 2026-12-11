@@ -79,7 +79,7 @@ import jo.forge.lsp.engine.java.memory.ReportPressureMemory
  * transmis par héritage aux modules sans niveau posé).
  */
 public class CompilationEnvironment(
-    private val jdkHome: Path? = null,
+    private var jdkHome: Path? = null,
     private val complianceDefaut: String = "17",
 ) {
 
@@ -442,6 +442,42 @@ public class CompilationEnvironment(
         }
         return Prise(key, engine, generations[key] ?: 0L)
     }
+
+    /**
+     * Remplace le home JDK des moteurs À VENIR (v0.1.5 — le modèle porte
+     * le JDK de l'hôte embarqué : JoIDE tourne sur ART, son runtime n'a
+     * ni `lib/modules` ni fournisseur jrt instanciable ; le JDK du
+     * terminal, lui, porte la plateforme java.* complète et son
+     * `lib/src.zip` les sources). Les moteurs vivants sont LIBÉRÉS — ils
+     * se reconstruisent à la prochaine prise avec le home neuf (le même
+     * régime que [setIndexNames], l'épuration fait avancer les époques).
+     *
+     * Tolérant : un home sans `lib/modules` est IGNORÉ (le régime reste
+     * celui d'avant — android.jar porte la plateforme) ; un home ÉGAL à
+     * l'actuel est un no-op chaud.
+     *
+     * @param nouveau le home JDK (`bin/java`, `lib/modules`), null = runtime courant.
+     */
+    public fun remplacerJdkHome(nouveau: Path?) {
+        lock.withLock {
+            if (nouveau == jdkHome) return
+            if (nouveau != null &&
+                (!Files.isRegularFile(nouveau.resolve("bin").resolve("java")) ||
+                    !Files.isRegularFile(nouveau.resolve("lib").resolve("modules")))
+            ) {
+                return
+            }
+            jdkHome = nouveau
+            invalidateAllEpoques()
+            for ((_, engine) in engines) {
+                engine.dispose()
+            }
+            engines.clear()
+        }
+    }
+
+    /** Le home JDK courant (miroir de test — la garde du remplacement). */
+    internal val jdkHomeCourant: Path? get() = jdkHome
 
     /**
      * Remplace le contexte d'un module — surcharge IGNORANT le niveau : le

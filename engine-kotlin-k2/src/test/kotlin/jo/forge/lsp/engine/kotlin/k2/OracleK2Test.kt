@@ -182,4 +182,56 @@ class OracleK2Test {
         assertNotNull(version, "le manifeste du jar porte sa version")
         assertTrue(version.startsWith("2."), "une version 2.x : $version")
     }
+
+    /**
+     * Le correctif du rapport d'appareil du 2026-12-11 : l'hôte EMBARQUÉ
+     * tourne sur ART — son `java.home` est l'apex `/apex/com.android.art`
+     * SANS `bin/java`. La résolution PURE PRIME la propriété
+     * `forge.lsp.java.home` (l'hôte in-process la pose), puis `JAVA_HOME`,
+     * puis le runtime courant ; un candidat sans `bin/java` est SAUTÉ
+     * (jamais un ProcessBuilder mort au lancement).
+     */
+    @Test
+    fun `la propriete forge prime puis l'environnement puis le runtime`() {
+        val oracle = OracleK2()
+        val jdkTermine = root.resolve("jdk")
+        Files.createDirectories(jdkTermine.resolve("bin"))
+        Files.createDirectories(root.resolve("jdk-vide/bin"))
+        Files.writeString(jdkTermine.resolve("bin").resolve(executableTest()), "#!/bin/sh\n")
+
+        // La propriété PRIME même quand l'env et le runtime existent.
+        assertEquals(
+            jdkTermine.resolve("bin").resolve(executableTest()),
+            oracle.javaExecutable(
+                propriete = jdkTermine.toString(),
+                javaHomeEnv = root.resolve("jdk-env").toString(),
+                javaHomeSystem = root.resolve("jdk-art").toString(),
+            ),
+            "forge.lsp.java.home prime la résolution",
+        )
+        // Sans propriété : JAVA_HOME (l'env du lanceur CLI).
+        assertEquals(
+            jdkTermine.resolve("bin").resolve(executableTest()),
+            oracle.javaExecutable(
+                propriete = null,
+                javaHomeEnv = jdkTermine.toString(),
+                javaHomeSystem = root.resolve("jdk-art").toString(),
+            ),
+            "JAVA_HOME suit la propriété",
+        )
+        // Un candidat sans bin/java est SAUTÉ honnêtement.
+        assertEquals(
+            jdkTermine.resolve("bin").resolve(executableTest()),
+            oracle.javaExecutable(
+                propriete = root.resolve("jdk-vide").toString(),
+                javaHomeEnv = jdkTermine.toString(),
+                javaHomeSystem = null,
+            ),
+            "un home sans bin/java est écarté, le suivant sert",
+        )
+    }
+
+    /** Le nom de l'exécutable attendu sur CE hôte (miroir privé d'OracleK2). */
+    private fun executableTest(): String =
+        if (System.getProperty("os.name", "").lowercase().contains("windows")) "java.exe" else "java"
 }

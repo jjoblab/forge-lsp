@@ -104,6 +104,15 @@ public object LanceurServeur {
     private fun demarrer(options: ServerOptions, nom: String, moteurs: Map<String, () -> LanguageEngine>) {
         configurerJournal(options.logLevel)
 
+        // Le home JDK du sous-processus K2 (--java-home, v0.1.5) : la
+        // propriété système `forge.lsp.java.home` est LA voix de l'oracle
+        // (un serveur CLI lancé sur une machine sans JAVA_HOME y pose son
+        // JDK explicite — le miroir de l'hôte embarqué qui la pose avant
+        // l'assemblage in-process).
+        options.javaHome?.let { maison ->
+            System.setProperty(ServerOptions.PROP_JAVA_HOME, maison.toString())
+        }
+
         // La racine de découverte : --workspace PRIME, sinon le rootUri que
         // le client annoncera à initialize (capturé par le serveur) —
         // l'adaptateur résout paresseusement, après initialize.
@@ -185,6 +194,8 @@ OPTIONS
   --log-level <niveau> trace|debug|info|warning|error (défaut : info)
   --no-k2              désactive l'étage 2 Kotlin (le compilateur K2
                        consulté à la sauvegarde — lot L9)
+  --java-home <rép>    home JDK du sous-processus K2 (bin/java explicite —
+                       un hôte sans JAVA_HOME y pose son JDK)
   --version, -V        afficher la version puis sortir
   --aide, --help, -h   cette aide
 

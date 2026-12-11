@@ -114,6 +114,19 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.1.5 — le JDK du modèle nourrit le moteur Java et l'oracle K2
+// (rapport d'appareil du 2026-12-11 : « les LSP ne sont pas nourris —
+// java.io/java.lang n'ont aucune suggestion sous Forge ») :
+// EngineKotlin nourrit les RACINES DÉCLARÉES des source sets (la
+// racine RÉPERTOIRE DU MODULE échouait srcMainOf — R, BuildConfig et
+// les ViewBinding synthétiques restaient VIDE, « binding. » ne
+// complétait jamais) ; CompilationEnvironment.remplacerJdkHome +
+// EngineJava consomment modele.jdk.home (la plateforme java.* du JDK
+// du terminal + lib/src.zip des sources, un hôte ART n'a pas de jrt) ;
+// OracleK2 résout bin/java par forge.lsp.java.home puis JAVA_HOME
+// (le java.home d'ART est un apex SANS bin/java — « lancement
+// impossible » à chaque consultation) ; ServerOptions gagne
+// --java-home.
 // 0.1.4 — la garde du registre vide (rapport du terrain du
 // 2026-12-11) : LspServerFactory instancie ELLE-MÊME les moteurs
 // des fabriques quand la liste `engines` est vide — un hôte qui ne
@@ -130,7 +143,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.1.4"
+    version = "0.1.5"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
