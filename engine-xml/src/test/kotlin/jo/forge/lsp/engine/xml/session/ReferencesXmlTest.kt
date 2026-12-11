@@ -53,12 +53,16 @@ class ReferencesXmlTest {
             file.parentFile.mkdirs()
             file.writeText(contenu)
         }
+        rootLast = root
         val session = ServiceEngineLanguageXml.unique().createSession()
         session.definirClasspath(
             ClasspathXml(directoryPlateforme = null, rootsSources = listOf(root), viewNames = null),
         )
         return session
     }
+
+    /** La racine du dernier [sessionWithRoots] (l'uri file:// réelle). */
+    private var rootLast: File = File(".")
 
     @Test
     fun `references d'un string - declaration of l'index then usages some documents opened`() {
@@ -77,16 +81,21 @@ class ReferencesXmlTest {
             </LinearLayout>
             """.trimIndent()
         val session = sessionWithRoots("values/strings.xml" to strings, "layout/main.xml" to layout)
-        session.openDocument("fixture://main.xml", layout)
+        // Le document est ouvert à sa VRAIE uri file:// (le client ouvre
+        // le fichier réel) : la passe DISQUE du chantier F2 voit le même
+        // fichier — sa version OUVERTE fait foi, le document ne compte
+        // PAS deux fois.
+        val uriReel = "file://" + File(rootLast, "res/layout/main.xml").absolutePath
+        session.openDocument(uriReel, layout)
         val references =
-            session.references("fixture://main.xml", offsetOf(layout, "app_nom"), includeDeclaration = true)
+            session.references(uriReel, offsetOf(layout, "app_nom"), includeDeclaration = true)
         // La DÉCLARATION (fichier values, disque) en tête, puis les
         // DEUX usages du document ouvert ; l'autre string n'apparaît pas.
         assertEquals(3, references.size)
         val declaration = references.first()
         assertTrue(declaration.uri.endsWith("strings.xml"))
         assertEquals(offsetOf(strings, "app_nom"), declaration.start)
-        assertTrue(references.drop(1).all { it.uri == "fixture://main.xml" })
+        assertTrue(references.drop(1).all { it.uri == uriReel })
         // Les usages portent la plage du SEGMENT NOM (après « @string/ »).
         assertEquals(
             listOf(
@@ -98,7 +107,7 @@ class ReferencesXmlTest {
         // Sans la déclaration : les deux usages seulement.
         assertEquals(
             2,
-            session.references("fixture://main.xml", offsetOf(layout, "app_nom"), includeDeclaration = false).size,
+            session.references(uriReel, offsetOf(layout, "app_nom"), includeDeclaration = false).size,
         )
         session.close()
     }

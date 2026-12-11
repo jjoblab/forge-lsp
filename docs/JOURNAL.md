@@ -1625,3 +1625,53 @@ des documents ouverts, `tools:context`) reste le SEUL ouvert : il
 exige une passe d'indexation dédiée des références (res/ + racines
 Java/Kotlin) et la lecture ZIP des AAR — la session suivante le
 prend en premier.
+
+## Lot L41 — le chantier F du plan de parité XML : la navigation au-delà du projet (2026-12-12)
+
+**Le fil** : le plan XML §5-F — le DERNIER chantier ouvert : la
+navigation s'arrêtait aux documents OUVERTS et au projet. TROIS pièces
+naissent :
+
+- **F1 LES DÉFINITIONS BIBLIOTHÈQUES** : chaque entrée d'AAR enregistrée
+  porte désormais sa DÉCLARATION POSITIONNÉE ([IndexResources] : l'entrée
+  zip + la plage du nom DÉCOMPRESSÉ — même loi incrémentale, la purge
+  suit les AAR disparus). [ReferencesXml.definitions] sert d'abord le
+  PROJET, puis — à défaut — mène DANS l'archive : URI composite
+  `jar:file:…!/res/values/values.xml`, plage RÉELLE (le nom de balise
+  déclarant, convention de l'index ; une ressource de dossier mène à
+  l'entrée zip entière). L'ancien refus D3 (« jamais d'URI factice »)
+  est REMPLACÉ par un saut HONNÊTE : l'entrée existe, la plage aussi.
+- **F2 L'INDEX DES RÉFÉRENCES** ([IndexReferences] — la passe dédiée
+  du plan) : `res/` XML fermé (`@type/nom`, `?attr/nom`, `@+id/` par
+  la machine de résolution) + code Java/Kotlin fermé (`R.type.name` en
+  frontière de mot, SANS point devant le R — `android.R.…` est un
+  framework, pas une référence projet) ; mtime par fichier, deltas
+  seuls, purge des disparus. Les RÉFÉRENCES fusionnent en TROIS phases
+  ([ReferencesOccurrencesXml]) : déclarants de l'index, références des
+  documents OUVERTS, puis les références du DISQUE — un document
+  ouvert ne compte JAMAIS deux fois (sa version vive fait foi).
+- **F3 LA COUTURE DE CLASSES** ([ClassLocationsXml]) : la définition
+  d'une valeur de CLASSE (`tools:context`, `app:layoutManager`) mène
+  au fichier déclarant — la résolution appartient aux moteurs
+  Java/Kotlin, la PASSERELLE vit côté serveur (l'hôte adapte son
+  index en cette couture, miroir de `ViewNamesXml` ; `android:onClick`
+  porte une MÉTHODE : hors périmètre, la couture se tait).
+
+Deux tests existants incarnent l'ANCIEN contrat et suivent la nouvelle
+donne : `SessionP3Test` (le saut AAR devient le comportement ÉPROUVÉ)
+et `ReferencesXmlTest` (le document ouvert vit à sa VRAIE uri `file://`
+— le monde de production — la déduplication ouvert/disque y est
+prouvée).
+
+Preuves : ChantierFNavigationTest (9 — la définition mène à l'entrée
+values de l'AAR à la plage exacte, la ressource de dossier à l'entrée
+zip entière, le projet GAGNE sur la bibliothèque et le framework reste
+muet, les références voient le `R.string.hello` d'un Java fermé à la
+plage du NOM, le document ouvert ne compte pas deux fois,
+`android.R.string` ne compte pas, `tools:context` mène à la classe,
+`app:layoutManager` aussi et `onClick` jamais, sans couture la
+ressource suit son cours) ; `checkArchitecture` vert (16 modules) ; la
+suite du module ET des serveurs VERTE.
+
+**Le plan de parité XML est TERME : les neuf chantiers A-I sont
+livrés** (Lots L32-L41, branche `parite/xml`).

@@ -56,7 +56,24 @@ public data class ClasspathXml(
     public val viewNames: ViewNamesXml?,
     public val rootsAar: List<File> = emptyList(),
     public val filesRTxt: List<File> = emptyList(),
+    public val classLocations: ClassLocationsXml? = null,
 )
+
+/**
+ * Couture neutre des LOCALISATIONS de classes (chantier F3 du plan de
+ * parité XML) : la DÉFINITION d'une valeur de CLASSE d'un document XML
+ * (`tools:context`, `app:layoutManager`) mène au fichier déclarant —
+ * la résolution des classes appartient aux moteurs Java/Kotlin, la
+ * PASSERELLE vit côté serveur (l'hôte adapte son index en cette
+ * couture ; miroir de [ViewNamesXml]).
+ */
+public interface ClassLocationsXml {
+    /**
+     * L'URI du fichier DÉCLARANT la classe [fqcn] (`null` : classe
+     * inconnue ou index non prêt — JAMAIS d'exception vers le moteur).
+     */
+    public fun locationPerName(fqcn: String): String?
+}
 
 /**
  * Couture neutre de noms du classpath (XE4, garde « balise inconnue ») :
