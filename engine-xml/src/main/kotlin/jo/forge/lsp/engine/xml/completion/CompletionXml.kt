@@ -27,9 +27,13 @@ public object CompletionXml {
         listOf("ViewGroup_Layout", "ViewGroup_MarginLayout")
 
     /**
-     * Balises SPÉCIALES d'un layout (hors classes de vues — le gonfleur
-     * les connaît, le catalogue ne les porte pas) — EXPOSÉES aux règles
-     * (garde « balise inconnue » X4 : jamais signalées).
+     * Balises SPÉCIALES d'un layout PROPOSÉES par la complétion (hors
+     * classes de vues — le gonfleur les connaît, le catalogue ne les
+     * porte pas). Liste de PROPOSITIONS distincte de la liste de GARDE
+     * des règles ([jo.forge.lsp.engine.xml.rules.ReglesLayout.BALISES_SPECIALES]
+     * — l'exemption de tailles et la garde « balise inconnue » y
+     * tolèrent AUSSI le data-binding `<layout>`/`<data>`/`<variable>`/
+     * `<import>`, qu'on ne propose pas à la frappe).
      */
     internal val BALISES_SPECIALES_NAMES: Set<String> =
         setOf(

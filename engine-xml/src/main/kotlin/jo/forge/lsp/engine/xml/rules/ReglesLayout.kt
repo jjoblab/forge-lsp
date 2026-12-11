@@ -18,8 +18,17 @@ internal object ReglesLayout {
      * tailles exigées) : `<merge>` (fusion), `<include>` (inclusion),
      * `<fragment>` (support), `<requestFocus>`, et la racine de
      * data-binding `<layout>` avec `<variable>`/`<import>`/`<data>`.
+     *
+     * UNE SEULE liste fait foi pour TOUTES les règles du layout :
+     * l'exemption de tailles (ci-dessous) ET la garde « balise inconnue »
+     * ([ReglesTagUnknown]) — deux listes parallèles finiraient par
+     * diverger (l'asymétrie data-binding d'avant le chantier A : une
+     * balise exemptée de tailles mais signalée inconnue). La liste de
+     * PROPOSITIONS de la complétion ([CompletionXml.BALISES_SPECIALES_NAMES])
+     * reste DISTINCTE : elle ne propose que ce qu'un utilisateur tape,
+     * pas ce que les règles tolèrent.
      */
-    private val BALISES_SPECIALES: Set<String> =
+    internal val BALISES_SPECIALES: Set<String> =
         setOf(
             "merge", "include", "fragment", "requestFocus",
             "layout", "variable", "import", "data",
