@@ -21,7 +21,12 @@ dependencyResolutionManagement {
         maven(url = "https://jitpack.io") {
             content { includeGroup("com.github.jjoblab"); includeGroup("com.github.jjoblab.forge") }
         }
-        mavenCentral()
+        // LE MIROIR CENTRAL DE GOOGLE (le terrain du 2026-12-10, le remède
+        // du dépôt frère joide : Maven Central répond 429 aux adresses des
+        // runners comme à celles du bac à sable). Son miroir officiel sert
+        // LE MÊME dépôt sous une autre adresse — la résolution y respire
+        // quand Central s'essouffle.
+        maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
         // syntax-api (lot L6) : la grammaire Kotlin vendorée est écrite
         // CONTRE cette API — publiée dans intellij-dependencies (pas sur
         // Central, avec ses transitifs lang-syntax/annotations), épinglée
