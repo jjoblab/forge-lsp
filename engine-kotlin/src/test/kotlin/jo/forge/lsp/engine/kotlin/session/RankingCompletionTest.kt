@@ -415,4 +415,50 @@ class RankingCompletionTest {
             "la chaîne naïve trie alphabétiquement SEULE (la baseline du banc)",
         )
     }
+
+    // ── Chantier C3 (plan de parité Kotlin) : la candidate EN PORTÉE
+    // (aucun import à ajouter) précède celle qui en exige un. ─────────
+
+    @Test
+    fun `chantier-c3---in-scope-precedes-the-import-requiring-candidate`() {
+        val arrangement = ArrangementListKotlin(ChainRankingKotlin())
+        // Même nature, même longueur (le plus court ne peut pas gagner
+        // par la longueur) : seule la PORTÉE départage — la classe déjà
+        // importée devant la classe qui exige une directive.
+        val candidates = listOf(
+            ProposalKotlin("ZzzExigee", NatureProposalKotlin.CLASSE, fqcnImport = "demo.ZzzExigee", inScope = false),
+            ProposalKotlin("AaaImportee", NatureProposalKotlin.CLASSE, fqcnImport = "demo.AaaImportee", inScope = true),
+        )
+        val list = arrangement.arranger(
+            keyContext = "cle",
+            candidates = candidates,
+            context = ContextRankingKotlin(KindContextKotlin.NAME, prefix = ""),
+        )
+        assertEquals(
+            listOf("AaaImportee", "ZzzExigee"),
+            list.proposals.map { it.label },
+            "la candidate EN PORTÉE précède celle qui exige un import (C3 bat la longueur)",
+        )
+    }
+
+    @Test
+    fun `chantier-c3---without-import-candidates-the-chain-does-not-move`() {
+        val arrangement = ArrangementListKotlin(ChainRankingKotlin())
+        // Toutes en portée (le défaut — membres, locales, mots-clés) : la
+        // chaîne d'avant (longueur, alphabétique) décide seule.
+        val candidates = listOf(
+            proposal("zanzibar"),
+            proposal("alphabet"),
+        )
+        val list = arrangement.arranger(
+            keyContext = "cle",
+            candidates = candidates,
+            context = ContextRankingKotlin(KindContextKotlin.NAME, prefix = ""),
+        )
+        assertEquals(
+            listOf("alphabet", "zanzibar"),
+            list.proposals.map { it.label },
+            "sans candidat à importer, la dimension en-portée est CONSTANTE (aucun réordonnancement)",
+        )
+    }
 }

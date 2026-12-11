@@ -83,7 +83,13 @@ public enum class NatureProposalKotlin {
  * @property distanceReceveur la DISTANCE AU RÉCEPTEUR (chantier C2) : 0 =
  * membre déclaré par SA PROPRE classe (ou sans signal), 1 = membre
  * hérité d'un supertype — « le membre de sa classe avant celui du
- * parent » à égalité de poids d'appelable.
+ * parent » à égalité de poids d'appelable ;
+ * @property inScope la proposition est-elle DÉJÀ EN PORTÉE (chantier C3
+ * du plan de parité Kotlin) : `true` (défaut) quand son acceptation
+ * n'ajoute AUCUN import — pas de FQCN à importer, FQCN déjà importé,
+ * paquet par défaut ou paquet du document ; `false` quand accepter
+ * ajouterait une directive d'import. À poids d'appelable et distance
+ * égaux, la candidate EN PORTÉE précède celle qui exige un import.
  */
 public class ProposalKotlin(
     public val label: String,
@@ -94,6 +100,7 @@ public class ProposalKotlin(
     public val fqcnImport: String? = null,
     public val poidsAppelable: Int = 0,
     public val distanceReceveur: Int = 0,
+    public val inScope: Boolean = true,
 )
 
 /**
