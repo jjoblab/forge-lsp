@@ -120,6 +120,98 @@ class RankingCompletionTest {
         )
     }
 
+    // ── Chantiers C1/C2 (plan de parité Kotlin) : le poids d'appelable
+    // et la distance au récepteur rangent le régime MEMBRE. ────────────
+
+    @Test
+    fun `chantier-c1---le-poids-d-appelable-rangre-membre-avant-extensions`() {
+        val arrangement = ArrangementListKotlin(ChainRankingKotlin())
+        // Même nature (FONCTION), même grade de correspondance : seul le
+        // POIDS D'APPELABLE départage — membre du récepteur (0), extension
+        // du projet (1), extension de bibliothèque (2), portée
+        // universelle (3).
+        val candidates = listOf(
+            ProposalKotlin("let", NatureProposalKotlin.FUNCTION, poidsAppelable = 1),
+            ProposalKotlin("toString", NatureProposalKotlin.FUNCTION, poidsAppelable = 3),
+            ProposalKotlin("demarrer", NatureProposalKotlin.FUNCTION, poidsAppelable = 0),
+            ProposalKotlin("map", NatureProposalKotlin.FUNCTION, poidsAppelable = 2),
+        )
+        val list = arrangement.arranger(
+            keyContext = "cle",
+            candidates = candidates,
+            context = ContextRankingKotlin(KindContextKotlin.MEMBER, prefix = ""),
+        )
+        assertEquals(
+            listOf("demarrer", "let", "map", "toString"),
+            list.proposals.map { it.label },
+            "membre du récepteur < extension du projet < extension de bibliothèque < portée universelle",
+        )
+    }
+
+    @Test
+    fun `chantier-c1---sans-signal-la-chaine-ne-bouge-pas`() {
+        val arrangement = ArrangementListKotlin(ChainRankingKotlin())
+        // Toutes au même poids (le régime de NOM : aucun signal) : la
+        // chaîne d'avant (nature, longueur, alphabétique) décide seule.
+        val candidates = listOf(
+            proposal("zanzibar"),
+            proposal("alphabet"),
+        )
+        val list = arrangement.arranger(
+            keyContext = "cle",
+            candidates = candidates,
+            context = ContextRankingKotlin(KindContextKotlin.NAME, prefix = ""),
+        )
+        assertEquals(
+            listOf("alphabet", "zanzibar"),
+            list.proposals.map { it.label },
+            "un poids constant ne réordonne RIEN",
+        )
+    }
+
+    @Test
+    fun `chantier-c2---la-distance-au-recepteur-met-sa-classe-avant-le-parent`() {
+        val arrangement = ArrangementListKotlin(ChainRankingKotlin())
+        // Même nature, même poids d'appelable : la DISTANCE départage —
+        // le membre déclaré par SA classe (0) avant celui du supertype (1).
+        val candidates = listOf(
+            ProposalKotlin("heritage", NatureProposalKotlin.PROPERTY, distanceReceveur = 1),
+            ProposalKotlin("propre", NatureProposalKotlin.PROPERTY, distanceReceveur = 0),
+        )
+        val list = arrangement.arranger(
+            keyContext = "cle",
+            candidates = candidates,
+            context = ContextRankingKotlin(KindContextKotlin.MEMBER, prefix = ""),
+        )
+        assertEquals(
+            listOf("propre", "heritage"),
+            list.proposals.map { it.label },
+            "le membre de SA classe précède celui du supertype",
+        )
+    }
+
+    @Test
+    fun `chantier-c1---le-poids-prime-sur-la-distance`() {
+        val arrangement = ArrangementListKotlin(ChainRankingKotlin())
+        // Un membre HÉRITÉ (distance 1) reste DEVANT une extension du
+        // projet (poids 1) : la dimension appelable précède la dimension
+        // distance dans la chaîne.
+        val candidates = listOf(
+            ProposalKotlin("extensionProjet", NatureProposalKotlin.FUNCTION, poidsAppelable = 1, distanceReceveur = 0),
+            ProposalKotlin("membreHerite", NatureProposalKotlin.FUNCTION, poidsAppelable = 0, distanceReceveur = 1),
+        )
+        val list = arrangement.arranger(
+            keyContext = "cle",
+            candidates = candidates,
+            context = ContextRankingKotlin(KindContextKotlin.MEMBER, prefix = ""),
+        )
+        assertEquals(
+            listOf("membreHerite", "extensionProjet"),
+            list.proposals.map { it.label },
+            "l'appelable (dimension antérieure) prime sur la distance",
+        )
+    }
+
     @Test
     fun `chain-standard---nature-dependante-of-context-import`() {
         val arrangement = ArrangementListKotlin(ChainRankingKotlin())

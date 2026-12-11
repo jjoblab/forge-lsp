@@ -142,6 +142,24 @@ class AssemblageKotlinTest {
     }
 
     /**
+     * CHANTIER A (plan de parité Kotlin) — les DÉCLENCHEURS annoncés : le
+     * `@` des annotations rejoint le point et la parenthèse. Un éditeur qui
+     * interroge au caractère déclencheur ouvre l'ensemble des annotations
+     * dès le `@` tapé.
+     */
+    @Test
+    fun `les caracteres declencheurs de completion portent le arobase`() {
+        val harnais = assembler(null)
+        val capacites = harnais.server.initialize(org.eclipse.lsp4j.InitializeParams())
+            .get(10, TimeUnit.SECONDS).capabilities
+        val declencheurs = capacites.completionProvider.triggerCharacters
+        assertNotNull(declencheurs, "triggerCharacters annoncés")
+        assertTrue("." in declencheurs, "le point déclenche (membres) : $declencheurs")
+        assertTrue("(" in declencheurs, "la parenthèse déclenche (arguments) : $declencheurs")
+        assertTrue("@" in declencheurs, "l'arobase déclenche (annotations) : $declencheurs")
+    }
+
+    /**
      * La PARTICIPATION À LA SAUVEGARDE traverse la fusion (ADR 0009) : le
      * genre reste Incremental (le serveur est maître), mais les options du
      * moteur — save includeText, willSaveWaitUntil (organize imports) —
@@ -247,6 +265,97 @@ class AssemblageKotlinTest {
         }
         assertTrue("nom" in labels, "la propriété déclarée se propose : $labels")
         assertTrue("afficher" in labels, "la méthode déclarée se propose : $labels")
+    }
+
+    /**
+     * CHANTIER A (plan de parité Kotlin) — L'HONNÊTETÉ DU PLAFOND au
+     * protocole : le régime de NOM plafonne l'affichage (120) ; quand
+     * l'espace de candidats le DÉPASSE, le `isIncomplete` de la liste LSP
+     * dit VRAI (un client générique doit RE-QUESTIONNER à la frappe
+     * suivante au lieu de rétrécir localement une liste qui manquait des
+     * candidats). Le miroir : un espace qui TIENT dans le plafond reste
+     * « complète ».
+     */
+    @Test
+    fun `la completion plafonnee avoue son incomplete au protocole`() {
+        val fixture = FixtureProjet()
+        val harnais = assembler(fixture.modele())
+        // 150 fonctions de premier niveau : l'espace de NOM (les appelables
+        // du projet + les locaux + les mots-clés du repli) dépasse le
+        // plafond d'affichage du régime.
+        val declarations = (0 until 150).joinToString("\n") {
+            "fun fonction%03d(): Int = %d".format(it, it)
+        }
+        val source = (
+            "package demo\n" +
+                "\n" +
+                "$declarations\n" +
+                "\n" +
+                "fun demo(): Int {\n" +
+                "    \n" +
+                "}\n"
+            )
+        val fichier = fixture.module.resolve("src/main/kotlin/Grand.kt")
+        Files.writeString(fichier, source)
+        val uri = fichier.toUri().toString()
+        ouvrir(uri, source)
+        // Le caret au début du corps de demo() : préfixe VIDE (l'univers
+        // entier du régime de NOM), sur LA MÊME LIGNE que le corps.
+        val ancre = source.indexOf("    \n")
+        val ligne = source.substring(0, ancre).count { it == '\n' }
+        val colonne = 4
+        val echeance = System.currentTimeMillis() + 60_000
+        var labels: List<String> = emptyList()
+        var incomplete = false
+        while (System.currentTimeMillis() < echeance) {
+            val liste = harnais.proxy.textDocumentService
+                .completion(CompletionParams(TextDocumentIdentifier(uri), Position(ligne, colonne)))
+                .get(10, TimeUnit.SECONDS).getRight()
+            labels = liste?.items?.map { it.label } ?: emptyList()
+            incomplete = liste?.isIncomplete == true
+            if ("fonction000" in labels && (incomplete || labels.isNotEmpty())) break
+            Thread.sleep(200)
+        }
+        assertTrue("fonction000" in labels, "les appelables du projet se proposent : ${labels.size} items")
+        assertTrue(incomplete, "la liste plafonnée avoue incomplete (l'espace dépasse 120)")
+
+        // Le MIROIR : un espace qui TIENT dans le plafond reste complet —
+        // dans UN AUTRE espace de travail (l'univers du régime de NOM se
+        // construit à l'échelle du MODULE : le petit fichier partagerait
+        // sinon les 150 appelables du grand).
+        val fixturePetite = FixtureProjet()
+        // Le premier harnais se FERME ici : assembler() replace le champ
+        // que @AfterTest ferme (le premier ne doit pas fuir ses fils).
+        harnais.close()
+        val harnaisPetit = assembler(fixturePetite.modele())
+        val petit = (
+            "package demo\n" +
+                "\n" +
+                "fun seule(): Int = 1\n" +
+                "\n" +
+                "fun demo(): Int {\n" +
+                "    se\n" +
+                "}\n"
+            )
+        val fichierPetit = fixturePetite.module.resolve("src/main/kotlin/Petit.kt")
+        Files.writeString(fichierPetit, petit)
+        val uriPetit = fichierPetit.toUri().toString()
+        harnaisPetit.proxy.textDocumentService.didOpen(
+            DidOpenTextDocumentParams(TextDocumentItem(uriPetit, "kotlin", 1, petit))
+        )
+        // Préfixe « se » : l'espace (la locale seules par préfixe + les
+        // mots-clés « sealed/super/suspend » + les types « se… ») TIENT
+        // dans le plafond — à préfixe VIDE le catalogue (80) + les
+        // mots-clés (44) le dépassent déjà à eux seuls.
+        val ancrePetit = petit.indexOf("se\n")
+        val lignePetit = petit.substring(0, ancrePetit).count { it == '\n' }
+        val listePetite = harnaisPetit.proxy.textDocumentService
+            .completion(CompletionParams(TextDocumentIdentifier(uriPetit), Position(lignePetit, 6)))
+            .get(10, TimeUnit.SECONDS).getRight()
+        assertTrue(
+            listePetite?.isIncomplete != true,
+            "l'espace qui tient dans le plafond reste complet (${listePetite?.items?.size} items)",
+        )
     }
 
     // ------------------------------------------------------------------ //

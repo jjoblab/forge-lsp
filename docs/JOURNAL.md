@@ -723,3 +723,99 @@ moteurs des fabriques quand la liste est vide : le piège ne se
 referme plus, pour AUCUN hôte. `checkArchitecture` vert, les tests de
 lsp-core et server-common verts ; les neuf bibliothèques repartent sur
 la branche `maven`.
+
+## Lot L17 — le JDK du modèle nourrit les moteurs (2026-12-11)
+
+**Le fil** : le rapport d'appareil du 2026-12-11 (« les LSP ne sont pas
+nourris — java.io/java.lang n'ont aucune suggestion sous Forge ») tenait
+en trois maladies. Le moteur Kotlin nourrissait la racine
+RÉPERTOIRE DU MODULE à la place des RACINES DÉCLARÉES des source sets
+(`srcMainOf` échouait — R, BuildConfig et les ViewBinding synthétiques
+restaient vides, « binding. » ne complétait jamais). Le moteur Java
+n'avait AUCUNE plateforme quand le modèle portait un JDK (un hôte ART
+n'a ni `lib/modules` ni fournisseur jrt — le JDK du TERMINAL, lui,
+porte java.* en entier et son `lib/src.zip` les sources). Et l'oracle
+K2 cherchait `bin/java` dans le `java.home` d'ART (un apex SANS
+binaire — « lancement impossible » à chaque consultation).
+
+- **EngineKotlin** nourrit les RACINES DÉCLARÉES des source sets (la
+  preuve : un modèle à racines nommées rend les synthétiques).
+- **`CompilationEnvironment.remplacerJdkHome`** + EngineJava
+  consomment `modele.jdk.home` (la plateforme `java.*` du JDK du
+  terminal + `lib/src.zip` en sources) ; les moteurs vivants se
+  LIBÈRENT — ils se reconstruisent à la prochaine prise (le régime de
+  `setIndexNames`, l'épuration fait avancer les époques). Tolérant : un
+  home sans `lib/modules` est IGNORÉ.
+- **OracleK2** résout `bin/java` par `forge.lsp.java.home` puis
+  `JAVA_HOME` ; `ServerOptions` gagne `--java-home`.
+- **Les preuves** : `EngineKotlinModeleTest` (les racines déclarées
+  nourrissent le scan), `OracleK2Test` +2 (la résolution du binaire par
+  propriété puis environnement), `LanceurCliTest` (`--java-home`).
+- Version 0.1.5.
+
+## Lot L18 — le plan de parité Kotlin, les chantiers A, B1 et C (2026-12-11)
+
+**Le fil** : l'analyse en profondeur du serveur Kotlin de l'atelier
+concurrent (le document complet vit dans
+`docs/plan-parite-kotlin.md` — la SEULE place où la référence est
+nommée, la règle du propriétaire) a comparé les fonctionnalités UNE
+PAR UNE à notre moteur : 267 codes `kt.*` contre nos 13, quatre
+dimensions de rangement manquantes (type attendu excepté — V-D
+l'avait), le parsing incrémental (corps paresseux + mémoïsation du
+reparse), les diagnostics PAR DÉCLARATION, le catalogue de mots-clés
+par position, les modèles vivants, le contexte Compose. Le plan
+classe huit chantiers par rentabilité ; cette session ouvre les trois
+premiers. Nos TROIS avantages structurels demeurent (le VRAI serveur
+LSP multi-hôtes, l'oracle K2 — la référence ASSUME diverger du
+compilateur, le modèle Gradle ÉMIS — la référence ne fait pas tourner
+Gradle).
+
+- **CHANTIER A — l'honnêteté de la complétion LSP** :
+  `ServiceDocumentsKotlin.completion` écrivait `isIncomplete=false` EN
+  DUR alors que la réponse est plafonnée à 120 : un client générique
+  croyait la liste complète et rétrécissait localement une liste qui
+  manquait des candidats. Le drapeau dit désormais la vérité
+  (`tronquee` du moteur — l'espace réel voyageait déjà). Le
+  DÉCLENCHEUR `@` rejoint `.` et `(` dans les capacités (l'éditeur qui
+  interroge au caractère déclencheur ouvre les annotations dès le
+  `@`). Preuves protocole : `AssemblageKotlinTest` +2 (le
+  `triggerCharacters` porte l'arobase ; la liste plafonnée AVoue
+  `isIncomplete` quand l'espace dépasse 120 — et le miroir : un
+  espace qui tient reste complet).
+- **CHANTIER B1 — la famille nullabilité REDONDANTE** : les trois
+  MIROIRS de `kt.unsafeNullable` sur le MÊME type écrit, à l'envers :
+  `kt.redundantNotNull` (un `!!` sur un récepteur au type écrit NON
+  NULLABLE CONNU — l'assertion ne peut jamais échouer),
+  `kt.redundantSafeCall` (un `?.` pareil — la branche nulle ne peut
+  jamais être prise), `kt.uselessElvis` (un `?:` dont la gauche est
+  pareillement non nullable — la droite ne sert jamais). La preuve
+  partagée `typeEcritNonNullConnu` : catalogue KP8 ou type du projet,
+  jamais un paramètre de type (`T` s'instancie nullable — D3) ni un
+  type non écrit. Les trois CORRECTIFS texte miroirs : retirer le
+  `!!`, remplacer le `?.` par un point, retirer l'elvis (l'opération
+  ET la droite — le binaire reste sa gauche seule). Preuves :
+  `ChantierB1NullabiliteTest` (8 — chaque code : sa positive, sa
+  négative légitime, ses bornes conservatrices, les plages exactes des
+  correctifs).
+- **CHANTIERS C1/C2 — le rangement du régime MEMBRE** : la proposition
+  porte DEUX signaux qui voyagent de la collecte
+  (`proposalsMembersDetaillees`) jusqu'au peseur. Le POIDS D'APPELABLE
+  (membre du récepteur < extension du projet < extension de
+  bibliothèque < portée universelle — les implicites d'`Any` rangent
+  SOUS les extensions) et la DISTANCE AU RÉCEPTEUR (le membre déclaré
+  par SA classe — `ownerFqcn` de la clôture — avant celui du
+  supertype). Deux peseurs neufs (`ScorerAppelableKotlin`,
+  `ScorerDistanceReceveurKotlin`) s'insèrent après la nature ; à
+  signal CONSTANT (les autres régimes), ils ne réordonnent RIEN.
+  Preuves : `RankingCompletionTest` +4 (les quatre ordres, la
+  neutralité sans signal, la primauté de l'appelable sur la distance)
+  et `ChantierCRangementSessionTest` (2 — la SESSION de bout en bout :
+  le membre précède l'extension qui précède l'universel, le propre
+  précède l'hérité).
+- **La suite** (le plan §5, par rentabilité) : B2-B5 (inutilisé,
+  override/héritage, flux de contrôle, génériques), D (mots-clés par
+  position), E (parsing incrémental), F (le popup Pigma : `@`,
+  anti-rebond, coalescence), G (diagnostics par déclaration), H (smart
+  casts, Compose, infix, types). PUIS les analyses Java et XML du même
+  plan. Le corpus de parité re-signé (les 621 fichiers du jour).
+  `checkArchitecture` vert, moteur + serveur + oracle + noyau verts.

@@ -10,6 +10,7 @@ package jo.forge.lsp.engine.kotlin.session
 import jo.forge.lsp.engine.kotlin.api.CodeDiagnosticKotlin
 import jo.forge.lsp.engine.kotlin.api.DiagnosticKotlin
 import jo.forge.lsp.engine.kotlin.api.SeverityKotlin
+import jo.forge.lsp.engine.kotlin.api.TagDiagnosticKotlin
 import jo.forge.lsp.engine.kotlin.parse.NodeTree
 import jo.forge.lsp.engine.kotlin.parse.kt.RangeText
 import jo.forge.lsp.engine.kotlin.resolve.MarcheTypee
@@ -42,7 +43,13 @@ import org.jetbrains.kotlin.kmp.parser.KtNodeTypes
  *   terminal — sous-rapport assumé) ;
  * - `kt.valReassign` : une affectation (`=`) dont la cible est un nom lié
  *   à un `val` PROPRE (locale, paramètre, propriété) ; `var` et cibles
- *   introuvables restent muets.
+ *   introuvables restent muets ;
+ * - les trois MIROIRS de `kt.unsafeNullable` (plan de parité Kotlin,
+ *   chantier B1) : `kt.redundantNotNull` (un `!!` sur un récepteur au
+ *   type écrit NON NULLABLE CONNU), `kt.redundantSafeCall` (un `?.` pareil)
+ *   et `kt.uselessElvis` (un `?:` dont la gauche est pareillement non
+ *   nullable) — la redondance se prouve sur le MÊME type écrit que
+ *   l'accès non sûr, à l'envers.
  */
 internal object DiagnosticsTyping {
 
@@ -77,9 +84,13 @@ internal object DiagnosticsTyping {
             KtNodeTypes.BINARY_EXPRESSION -> {
                 verifyValReaffectation(node, univers, region, link, diagnostics)
                 verifyAccesNonOn(node, univers, link, diagnostics)
+                verifyElvisInutile(node, univers, link, diagnostics)
             }
+            KtNodeTypes.POSTFIX_EXPRESSION ->
+                verifyAssertionRedondante(node, univers, link, diagnostics)
             KtNodeTypes.DOT_QUALIFIED_EXPRESSION, KtNodeTypes.SAFE_ACCESS_EXPRESSION -> {
                 verifyAccesNonOn(node, univers, link, diagnostics)
+                verifyAppelSurRedondant(node, univers, link, diagnostics)
                 // Le RÉCEPTEUR marche seul ; le SÉLECTEUR qualifié n'est pas
                 // un appel NU (ses arités relèvent des membres — sous-rapport)
                 // mais ses ARGUMENTS marchent (les preuves y vivent).
@@ -376,6 +387,137 @@ internal object DiagnosticsTyping {
                 message = "Accès non sûr : « $name » est de type nullable « $typeEcrit » — " +
                     "utilisez l'accès sûr « ?. » ou une garde de nullité",
                 tags = emptyList(),
+                informationsLiees = emptyList(),
+            ),
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // Les trois MIROIRS de nullabilité (chantier B1 du plan de parité) :
+    // kt.redundantNotNull, kt.redundantSafeCall, kt.uselessElvis.
+    // ------------------------------------------------------------------
+
+    /**
+     * La preuve partagée de NON-NULLITÉ ÉCRITE : le récepteur NOMINAL dont
+     * le type ÉCRIT (consulté positionnellement, ombres internes
+     * respectées) est une classe CONNUE NON NULLABLE — le `?` d'écriture
+     * absent, le nom de base au catalogue KP8 ou au modèle du projet. Un
+     * type NON ÉCRIT rend `null` (rien à prouver) ; un type INCONNU du
+     * modèle rend `null` aussi — un paramètre de type `T` s'y déguise
+     * toujours (`T` s'instancie nullable à l'appel), preuve ou silence
+     * (D3).
+     *
+     * @param receiver le récepteur candidat (une référence simple) ;
+     * @param univers l'univers des preuves (le modèle du projet) ;
+     * @param link la liaison nom → type écrit de la région ;
+     * @return le type écrit NON NULLABLE CONNU (le message le porte), ou
+     * `null` sans preuve.
+     */
+    internal fun typeEcritNonNullConnu(
+        receiver: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+    ): String? {
+        if (receiver.kind != KtNodeTypes.REFERENCE_EXPRESSION) return null
+        val name = receiver.textCanonique
+        if (name.isEmpty()) return null
+        val typeEcrit = link(name, receiver.start)?.trim() ?: return null
+        val base = typeEcrit.substringBefore('<').trimEnd()
+        if (base.isEmpty() || base.endsWith("?")) return null
+        if (base !in UniversPreuves.CATALOG_TYPES_DEFAUT &&
+            base !in univers.model.typesPerNameSimple()
+        ) {
+            return null
+        }
+        return typeEcrit
+    }
+
+    /**
+     * La preuve d'ASSERTION REDONDANTE : un `!!` (opération EXCLEXCL)
+     * dont le récepteur est au type écrit NON NULLABLE CONNU —
+     * l'assertion ne peut jamais échouer. La plage vise l'OPÉRATION
+     * seule : le correctif texte la retire sans toucher le récepteur.
+     */
+    private fun verifyAssertionRedondante(
+        node: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+        diagnostics: MutableList<DiagnosticKotlin>,
+    ) {
+        val operation = node.children
+            .firstOrNull { it.kind == KtNodeTypes.OPERATION_REFERENCE } ?: return
+        if (operation.children.none { it.kind == KtTokens.EXCLEXCL }) return
+        val receiver = node.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val typeEcrit = typeEcritNonNullConnu(receiver, univers, link) ?: return
+        diagnostics.add(
+            DiagnosticKotlin(
+                code = CodeDiagnosticKotlin.ASSERTION_NON_ON_REDONDANTE,
+                severity = SeverityKotlin.WARNING,
+                range = RangeText(operation.start, operation.end),
+                message = "Assertion non nulle redondante : « ${receiver.textCanonique} » est de type " +
+                    "non nullable « $typeEcrit » — le « !! » ne peut jamais échouer",
+                tags = listOf(TagDiagnosticKotlin.USELESS),
+                informationsLiees = emptyList(),
+            ),
+        )
+    }
+
+    /**
+     * La preuve d'APPEL SÛR REDONDANT : un `?.` (jeton SAFE_ACCESS) dont
+     * le récepteur est au type écrit NON NULLABLE CONNU — la branche
+     * nulle ne peut jamais être prise. La plage vise le JETON `?.` seul.
+     */
+    private fun verifyAppelSurRedondant(
+        node: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+        diagnostics: MutableList<DiagnosticKotlin>,
+    ) {
+        if (node.kind != KtNodeTypes.SAFE_ACCESS_EXPRESSION) return
+        val sur = node.children.firstOrNull { it.kind == KtTokens.SAFE_ACCESS } ?: return
+        val receiver = node.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val typeEcrit = typeEcritNonNullConnu(receiver, univers, link) ?: return
+        diagnostics.add(
+            DiagnosticKotlin(
+                code = CodeDiagnosticKotlin.APPEL_SUR_REDONDANT,
+                severity = SeverityKotlin.WARNING,
+                range = RangeText(sur.start, sur.end),
+                message = "Appel sûr redondant : « ${receiver.textCanonique} » est de type " +
+                    "non nullable « $typeEcrit » — un « . » suffit",
+                tags = listOf(TagDiagnosticKotlin.USELESS),
+                informationsLiees = emptyList(),
+            ),
+        )
+    }
+
+    /**
+     * La preuve d'ELVIS INUTILE : un `?:` (opération ELVIS) dont le côté
+     * GAUCHE est au type écrit NON NULLABLE CONNU — la valeur de droite ne
+     * peut jamais servir. La plage vise l'OPÉRATION seule.
+     */
+    private fun verifyElvisInutile(
+        node: NodeTree,
+        univers: UniversPreuves,
+        link: MarcheTypee.Link,
+        diagnostics: MutableList<DiagnosticKotlin>,
+    ) {
+        if (node.kind != KtNodeTypes.BINARY_EXPRESSION) return
+        val operation = node.children
+            .firstOrNull { it.kind == KtNodeTypes.OPERATION_REFERENCE } ?: return
+        if (operation.children.none { it.kind == KtTokens.ELVIS }) return
+        val gauche = node.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val typeEcrit = typeEcritNonNullConnu(gauche, univers, link) ?: return
+        diagnostics.add(
+            DiagnosticKotlin(
+                code = CodeDiagnosticKotlin.ELVIS_INUTILE,
+                severity = SeverityKotlin.WARNING,
+                range = RangeText(operation.start, operation.end),
+                message = "Elvis inutile : « ${gauche.textCanonique} » est de type " +
+                    "non nullable « $typeEcrit » — la valeur de droite ne sert jamais",
+                tags = listOf(TagDiagnosticKotlin.USELESS),
                 informationsLiees = emptyList(),
             ),
         )

@@ -113,6 +113,33 @@ public enum class CodeDiagnosticKotlin(public val code: String) {
      * fonction `suspend` PROUVÉE du projet hors d'une fonction `suspend`.
      */
     SUSPEND_OUTSIDE_CONTEXT("kt.suspendHorsContexte"),
+
+    /**
+     * Assertion `!!` REDONDANTE (famille null — plan de parité Kotlin,
+     * chantier B1) : un `!!` sur un récepteur NOMINAL au type ÉCRIT d'une
+     * classe CONNUE NON NULLABLE (catalogue KP8 ou type du projet) —
+     * l'assertion ne peut jamais échouer. Un type non écrit, un type
+     * inconnu du modèle (un paramètre de type `T` peut s'instancier
+     * nullable) ou un récepteur non nominal reste muet (D3).
+     */
+    ASSERTION_NON_ON_REDONDANTE("kt.redundantNotNull"),
+
+    /**
+     * Appel sûr `?.` REDONDANT (famille null — plan de parité Kotlin,
+     * chantier B1) : un `?.` sur un récepteur NOMINAL au type ÉCRIT
+     * d'une classe CONNUE NON NULLABLE — la branche nulle ne peut jamais
+     * être prise. Les mêmes bornes que l'assertion (D3 : preuve ou
+     * silence).
+     */
+    APPEL_SUR_REDONDANT("kt.redundantSafeCall"),
+
+    /**
+     * Elvis INUTILE (famille null — plan de parité Kotlin, chantier B1) :
+     * un `?:` dont le côté GAUCHE est un récepteur NOMINAL au type ÉCRIT
+     * d'une classe CONNUE NON NULLABLE — la valeur de droite ne peut
+     * jamais servir. Les mêmes bornes (D3).
+     */
+    ELVIS_INUTILE("kt.uselessElvis"),
 }
 
 /**
