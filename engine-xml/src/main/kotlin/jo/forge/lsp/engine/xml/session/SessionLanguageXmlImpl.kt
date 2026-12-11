@@ -48,6 +48,7 @@ import jo.forge.lsp.engine.xml.parse.XmlAttribute
 import jo.forge.lsp.engine.xml.parse.XmlElement
 import jo.forge.lsp.engine.xml.plis.PlisDocumentXml
 import jo.forge.lsp.engine.xml.resolution.ReferencesXml
+import jo.forge.lsp.engine.xml.resources.IndexReferences
 import jo.forge.lsp.engine.xml.resources.IndexResources
 import jo.forge.lsp.engine.xml.rules.KindDocument
 import jo.forge.lsp.engine.xml.rules.ReglesAttributs
@@ -96,6 +97,7 @@ internal class SessionLanguageXmlImpl(
     private val parseur: ParseurXml,
     private val catalogues: CataloguesPartages = CataloguesPartages(),
     private val indexResources: IndexResources = IndexResources(),
+    private val indexReferences: IndexReferences = IndexReferences(),
 ) : jo.forge.lsp.engine.xml.api.XmlLanguageSession {
     /** Documents ouverts : URI → dernier texte + DOM. */
     private val documents = ConcurrentHashMap<String, DocumentOpened>()
@@ -209,6 +211,11 @@ internal class SessionLanguageXmlImpl(
             // — le fournisseur a déjà explosé les AAR).
             indexResources.definirRTxt(classpath.filesRTxt)
         }
+        // Chantier F2 du plan de parité XML : l'index des RÉFÉRENCES du
+        // disque (res/ XML fermé + R.type.name du code) suit les MÊMES
+        // racines — scan incrémental mtime, TOUJOURS synchrone (une
+        // passe légère, les deltas seuls sont re-payés).
+        indexReferences.definir(classpath.rootsSources)
     }
 
     /**
@@ -673,8 +680,43 @@ internal class SessionLanguageXmlImpl(
         offset: Int,
     ): List<LocationXml> {
         val document = if (closed) null else documents[uri]
+        // Chantier F3 : la valeur de CLASSE (tools:context,
+        // app:layoutManager) mène à la classe par la COUTURE de
+        // l'hôte (la résolution vit côté moteurs Java/Kotlin).
+        document?.let { definitionDeClasse(it, offset)?.let { classe -> return listOf(classe) } }
         val reference = document?.let { referenceAuCursor(it, offset) }
         return reference?.let { ReferencesXml.definitions(it, indexResources) } ?: emptyList()
+    }
+
+    /** Attributs porteurs d'une CLASSE (chantier F3 — valeurs FQCN). */
+    private val ATTRIBUTS_DE_CLASSE: Set<String> =
+        setOf("tools:context", "app:layoutManager")
+
+    /**
+     * La DÉFINITION d'une valeur de CLASSE (chantier F3) :
+     * `tools:context="com.exemple.MainActivity"` ou
+     * `app:layoutManager="…"` — la couture [ClasspathXml.classLocations]
+     * de l'hôte résout le FQCN vers son fichier déclarant ; sans
+     * couture ou classe inconnue : `null` (la règle de ressource suit
+     * son cours). `android:onClick` (une MÉTHODE, pas une classe)
+     * reste hors périmètre — la couture ne résout que des classes.
+     */
+    private fun definitionDeClasse(
+        document: DocumentOpened,
+        offset: Int,
+    ): LocationXml? {
+        val locations = classpath?.classLocations ?: return null
+        val element = elementSub(document.document, offset) ?: return null
+        val attribute =
+            element.attributes.firstOrNull { attribute ->
+                attribute.name in ATTRIBUTS_DE_CLASSE &&
+                    attribute.rangeValue != null &&
+                    offset > attribute.rangeValue!!.start &&
+                    offset <= attribute.rangeValue!!.end
+            } ?: return null
+        val fqcn = attribute.value?.trim()?.removePrefix(".") ?: return null
+        if (fqcn.isEmpty()) return null
+        return locations.locationPerName(fqcn)?.let { uri -> LocationXml(uri, 0, 0) }
     }
 
     /** Élément le plus profond dont une PLAGE (nom/attribut) couvre le curseur. */
@@ -900,11 +942,12 @@ override fun rename(uri: String, offset: Int): List<LocationXml> {
     }
 
     /**
-     * Références d'une ressource projet (lot L3) — le calcul vit dans
-     * [ReferencesOccurrencesXml] (même preuve que le renommage borné :
-     * déclarations de l'index, références des documents ouverts) ; la
-     * session pioche le document courant et file les tampons OUVERTS
-     * en copie. Document inconnu/fermé : liste VIDE.
+     * Références d'une ressource projet (lot L3 + chantier F2) — le
+     * calcul vit dans [ReferencesOccurrencesXml] (déclarations de
+     * l'index, références des documents ouverts PUIS du DISQUE —
+     * res/ fermé et `R.type.name` du code Java/Kotlin) ; la session
+     * pioche le document courant et file les tampons OUVERTS en
+     * copie. Document inconnu/fermé : liste VIDE.
      */
     @Suppress("ReturnCount")
     override fun references(
@@ -921,6 +964,7 @@ override fun rename(uri: String, offset: Int): List<LocationXml> {
                 offset,
                 indexResources,
                 documents.mapValues { (_, doc) -> doc.text },
+                indexReferences,
             )
         return ReferencesOccurrencesXml.locations(occurrences, includeDeclaration)
     }
@@ -1062,6 +1106,7 @@ override fun formatter(uri: String, tailleIndentation: Int): List<EditXml> {
         indexResources.definir(classpathCurrent.rootsSources)
         indexResources.definirAar(classpathCurrent.rootsAar)
         indexResources.definirRTxt(classpathCurrent.filesRTxt)
+        indexReferences.definir(classpathCurrent.rootsSources)
     }
 
     override fun close() {
