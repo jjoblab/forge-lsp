@@ -2,9 +2,9 @@ package jo.forge.lsp.engine.xml.completion
 
 import jo.forge.lsp.engine.xml.api.KindCompletionXml
 import jo.forge.lsp.engine.xml.api.ProposalCompletionXml
+import jo.forge.lsp.engine.xml.catalog.AttributsAdmissibles
 import jo.forge.lsp.engine.xml.catalog.CatalogPlateforme
 import jo.forge.lsp.engine.xml.context.Context
-import jo.forge.lsp.engine.xml.parse.XmlElement
 
 /**
  * Complétion par CONTRIBUTEURS (XE2, LSP_XML.md §4.1 « completion », §4.3
@@ -18,14 +18,6 @@ import jo.forge.lsp.engine.xml.parse.XmlElement
  * jamais de candidat inventé.
  */
 public object CompletionXml {
-    /**
-     * Styleables TOUJOURS admissibles sur un élément de layout : les
-     * paramètres de mise en page du gonfleur (ViewGroup_Layout =
-     * width/height, ViewGroup_MarginLayout = marges).
-     */
-    private val STYLEABLES_LAYOUT_UNIVERSAUX: List<String> =
-        listOf("ViewGroup_Layout", "ViewGroup_MarginLayout")
-
     /**
      * Balises SPÉCIALES d'un layout PROPOSÉES par la complétion (hors
      * classes de vues — le gonfleur les connaît, le catalogue ne les
@@ -126,6 +118,11 @@ public object CompletionXml {
      * Android : `layout_*` appartient au parent), `tools:` fixes et
      * déclarations `xmlns:` en frappe de préfixe.
      *
+     * L'ensemble admissible vit dans [AttributsAdmissibles] — la
+     * PREUVE PARTAGÉE avec la règle `xml.attributInconnu` (chantier B
+     * du plan de parité XML : complétion et validation ne divergent
+     * jamais).
+     *
      * @param contexte zone (préfixe tapé, élément porteur).
      * @param catalogue catalogue plateforme (`null` : tools/xmlns seuls).
      */
@@ -142,20 +139,11 @@ public object CompletionXml {
         }
         val candidates = LinkedHashSet<String>()
 
-        // Attributs de l'ÉLÉMENT (styleables de la chaîne de classes).
+        // Attributs de l'ÉLÉMENT : la preuve partagée (chaîne de
+        // classes + mise en page du parent).
         val element = context.element
         if (element != null) {
-            for (classe in chainClasses(element, catalog)) {
-                catalog?.attributesOfStyleable(classe)?.forEach { candidates.add("android:$it") }
-            }
-            // Paramètres de mise en page : styleables _Layout du PARENT
-            // (le parent consomme layout_*), universels en racine.
-            val parent = element.parent
-            val chainParent =
-                if (parent != null) chainClasses(parent, catalog) else listOf("ViewGroup")
-            for (styleable in styleablesLayout(chainParent)) {
-                catalog?.attributesOfStyleable(styleable)?.forEach { candidates.add("android:$it") }
-            }
+            AttributsAdmissibles.on(element, catalog).forEach { candidates.add("android:$it") }
         }
         // tools: toujours proposables (indépendants du catalogue).
         candidates.addAll(ATTRIBUTES_TOOLS)
@@ -191,27 +179,6 @@ public object CompletionXml {
         } else {
             name.startsWith(prefix) || name.substringAfter(':').startsWith(prefix)
         }
-    }
-
-    /** Chaîne de classes (SIMPLES) d'un élément — [View] en repli. */
-    private fun chainClasses(
-        element: XmlElement,
-        catalog: CatalogPlateforme?,
-    ): List<String> =
-        if (catalog != null) {
-            catalog.chainOf(element.name) ?: listOf("View")
-        } else {
-            listOf("View")
-        }
-
-    /** Styleables de mise en page de la chaîne du PARENT. */
-    private fun styleablesLayout(chainParent: List<String>): List<String> {
-        val styleables = mutableListOf<String>()
-        styleables.addAll(STYLEABLES_LAYOUT_UNIVERSAUX)
-        for (classe in chainParent) {
-            styleables.add("${classe}_Layout")
-        }
-        return styleables
     }
 
     /** Détail d'un attribut (formats + énumérations du registre). */

@@ -40,11 +40,13 @@ import jo.forge.lsp.engine.xml.completion.CompletionXml
 import jo.forge.lsp.engine.xml.context.Context
 import jo.forge.lsp.engine.xml.context.ContextCursor
 import jo.forge.lsp.engine.xml.parse.ParseurXml
+import jo.forge.lsp.engine.xml.parse.XmlAttribute
 import jo.forge.lsp.engine.xml.parse.XmlElement
 import jo.forge.lsp.engine.xml.plis.PlisDocumentXml
 import jo.forge.lsp.engine.xml.resolution.ReferencesXml
 import jo.forge.lsp.engine.xml.resources.IndexResources
 import jo.forge.lsp.engine.xml.rules.KindDocument
+import jo.forge.lsp.engine.xml.rules.ReglesAttributs
 import jo.forge.lsp.engine.xml.rules.ReglesManifest
 import jo.forge.lsp.engine.xml.rules.ReglesReferences
 import jo.forge.lsp.engine.xml.rules.ReglesStructure
@@ -158,6 +160,12 @@ internal class SessionLanguageXmlImpl(
                     catalogCurrent(),
                     classpath?.viewNames,
                 ),
+            )
+            // Chantier B du plan de parité XML : la VALIDITÉ des
+            // attributs (inconnu sur balise connue + valeur hors
+            // ensemble fermé) — même preuve partagée que la complétion.
+            diagnostics.addAll(
+                ReglesAttributs.diagnose(document.document, catalogCurrent()),
             )
         }
         // Publication : ordre du document (stable — le recouvrement
@@ -599,6 +607,19 @@ internal class SessionLanguageXmlImpl(
         document.roots.asSequence().flatMap { sequenceOf(it) + it.descendants().asSequence() }
 
     /**
+     * Attribut dont le NOM commence à [decalage] (chantier B — le
+     * correctif SUPPRIMER vise l'attribut porteur du diagnostic
+     * `xml.attributInconnu`), `null` sinon.
+     */
+    private fun attributeOf(
+        document: jo.forge.lsp.engine.xml.parse.DocumentXml,
+        offset: Int,
+    ): XmlAttribute? =
+        elementsOf(document)
+            .flatMap { it.attributes.asSequence() }
+            .firstOrNull { it.rangeName.start == offset }
+
+    /**
      * Définitions à [decalage] (XE3) — la référence `@type/nom` saute
      * au `res/values` DÉCLARANT (projet uniquement : les ressources
      * framework n'ont pas de source locale).
@@ -661,6 +682,15 @@ internal class SessionLanguageXmlImpl(
                             .firstOrNull { it.rangeName.start == offsetOfDiagnostic }
                     element?.let {
                         quickfixes.addAll(QuickfixesXml.renommerBalise(it, catalogCurrent()))
+                    }
+                }
+
+                jo.forge.lsp.engine.xml.api.CodesDiagnosticsXml.ATTRIBUTE_UNKNOWN -> {
+                    // Chantier B : l'attribut visé (son nom commence au
+                    // décalage du diagnostic) — le correctif SUPPRIME
+                    // nom + valeur + blanc séparateur.
+                    attributeOf(document.document, offsetOfDiagnostic)?.let {
+                        quickfixes.addAll(QuickfixesXml.supprimerAttribut(document.text, it))
                     }
                 }
 

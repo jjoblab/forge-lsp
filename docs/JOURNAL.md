@@ -1336,3 +1336,48 @@ toujours couvertes, la SYMÉTRIE : exemption de tailles et garde
 inconnue ne divergent jamais sur le même document) ;
 `checkArchitecture` vert (16 modules) ; la suite du module ET du
 serveur VERTE.
+
+## Lot L33 — le chantier B du plan de parité XML : la validité des attributs (2026-12-12)
+
+**Le fil** : le plan XML §5-B — le plus grand écart de VALIDATION : un
+attribut inconnu sur une balise connue et une valeur hors ensemble
+fermé passaient SILENCIEUX. Le catalogue des styleables qui nourrissait
+déjà la complétion devient la PREUVE PARTAGÉE des deux règles et du
+contributeur — trois pièces naissent :
+
+- **LA PREUVE PARTAGÉE [AttributsAdmissibles]** : l'ensemble admissible
+  d'un élément (styleables de sa chaîne de classes + mise en page du
+  PARENT `<classe>_Layout` + universels du gonfleur) vit UNE fois —
+  [CompletionXml.attributes] le consomme désormais (comportement
+  inchangé) et les règles aussi : ce que la complétion PROPOSE, la règle
+  l'ACCEPTE, et réciproquement — jamais de contradiction possible entre
+  proposition et diagnostic.
+- **B1 `xml.attributInconnu`** (AVERTISSEMENT, layout seul) : un
+  attribut préfixé `android:` absent de la preuve — correctif
+  SUPPRIMER l'attribut (nom + valeur + blanc séparateur, arrêté au
+  premier saut de ligne — une balise multi-lignes garde son retrait),
+  servi par la session au décalage du diagnostic.
+- **B2 `xml.valeurHorsEnsemble`** (AVERTISSEMENT) : valeur littérale
+  hors ENSEMBLE FERMÉ — énumérations pures, fanions purs (combinaisons
+  `|` éprouvées morceau par morceau), booléens purs ; le message liste
+  les valeurs attendues (≤ 8). Un registre NON fermé (un autre format
+  déclaré : `dimension` + énumérations de `layout_width`) reste
+  silencieux — jamais de faux positif.
+
+La couture CONSERVATRICE (X4) est totale : catalogue absent, balise
+inconnue du catalogue, chaîne sans styleable porteur, attribut sans
+préfixe `android:` (`tools:`/`app:`/`xmlns:`/nus), balise EN ÉDITION,
+valeur de référence (`@…`/`?…`/`@{…}`), attribut déjà inconnu (pas de
+second marqueur en cascade) : SILENCE.
+
+Preuves : ChantierBValiditeAttributsTest (13 — l'inconnu signalé sur le
+nom, les admissibles de la chaîne ET de la mise en page du parent
+silencieux, la balise inconnue/spéciale silencieuse, les attributs hors
+`android:` jamais éprouvés, l'énumération hors ensemble listée, le
+fanion combiné et son morceau fautif, le booléen, le registre non
+fermé silencieux, les valeurs de référence silencieuses, l'inconnu sans
+cascade, la preuve partagée complétion ≡ règle) et
+ChantierBQuickfixAttributTest (3 — le correctif supprime nom + valeur +
+blanc sans toucher au voisin, le silence honnête sans classpath, la
+règle hors layout muette) ; `checkArchitecture` vert (16 modules) ; la
+suite du module ET des serveurs VERTE.

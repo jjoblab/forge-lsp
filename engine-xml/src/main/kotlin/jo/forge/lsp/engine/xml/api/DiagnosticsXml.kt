@@ -97,6 +97,24 @@ public object CodesDiagnosticsXml {
      */
     public const val TAG_UNKNOWN: String = "xml.tagInconnu"
 
+    /**
+     * Attribut préfixé `android:` INCONNU sur une balise connue
+     * (chantier B du plan de parité XML — layout seul) : absent des
+     * styleables de la chaîne de classes — AVERTISSEMENT conservatoire
+     * (la preuve partagée des styleables fait foi, la complétion
+     * propose l'inverse exact) ; correctif SUPPRIMER l'attribut.
+     */
+    public const val ATTRIBUTE_UNKNOWN: String = "xml.attributInconnu"
+
+    /**
+     * Valeur littérale HORS ENSEMBLE FERMÉ d'un attribut
+     * (énumérations/fanions/booléens purs du registre — chantier B
+     * du plan de parité XML) : AVERTISSEMENT, le message liste les
+     * valeurs attendues (≤ 8) ; un registre NON fermé (autre format
+     * déclaré) reste silencieux (X4).
+     */
+    public const val VALUE_OUT_OF_SET: String = "xml.valeurHorsEnsemble"
+
     /** Référence `@type/nom` non résolue (XE3, projet + framework). */
     public const val REFERENCE_NON_RESOLVED: String = "xml.referenceNonResolue"
 
