@@ -148,6 +148,19 @@ public enum class KindContextKotlin {
      */
     OVERRIDE,
 
+    /**
+     * RÉFÉRENCE DE TYPE (chantier H4 du plan de parité Kotlin —
+     * docs/plan-parite-kotlin.md §5-H4) : le caret vit DANS une
+     * référence de type — le type ÉCRIT d'une déclaration (`val x: Str|`,
+     * `fun f(): Int|`, paramètre `p: User|`), l'entrée d'une liste de
+     * supertypes (`class C : Bas|`, `object : Runna|`), l'opérande d'un
+     * `is`/`as` écrit, ou les arguments d'un type générique
+     * (`Array<Lis|`). Le régime propose DES TYPES SEULES (jamais de
+     * locales, d'appelables ni de mots-clés — une position de type
+     * n'attend qu'un type).
+     */
+    TYPE_REFERENCE,
+
     /** Contexte non classé (repli honnête : liste vide). */
     UNKNOWN,
 }
