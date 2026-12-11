@@ -1464,3 +1464,34 @@ soutm/soutp écrivent le nom et les paramètres de la méthode courante ;
 whilet ; les postfixes par/not/else/instanceof/new/stream avec leurs
 gardes) ; la suite du module ET du serveur VERTES (Fiche029 inchangée) ;
 `checkArchitecture` vert (16 modules).
+
+## Lot L36 — le chantier E du plan de parité Java : les sous-classes instanciables à `new` (2026-12-12)
+
+**Le fil** : le chantier E (§5-E) — `Foo x = new |` propose les classes
+CONCRÈTES de la hiérarchie du type attendu, JAMAIS Foo abstrait ni une
+interface. Trois pièces :
+
+- **LE GENRE TYPE DEVIENT SMART** : `enrich` ne remplissait l'union des
+  types attendus que pour NAME/MEMBER/MEMBER_STATIC — TYPE la rejoint
+  (la marche de E dérive de l'attendu `Foo` de la déclaration) ;
+- **LA MARCHE DES SOUS-TYPES** ([sousClassesInstantiables]) : les types
+  des PAQUETS PERTINENTS du caret (paquet courant, paquets des imports,
+  paquets des attendus) sont sondés par binding mémoïsé — un type est
+  retenu s'il est INSTANCIABLE (concret, non interface) et que sa
+  hiérarchie CONTIENT un attendu. La comparaison est par FQCN, JAMAIS
+  par identité : l'attendu vit dans l'arbre de l'unité, le candidat
+  dans la sonde — deux mondes ECJ, le même type. Cap 24, compatibilité
+  DOMINANTE 0, auto-import hors paquet courant, AUCUN index neuf ;
+- **LE FILTRE INSTANCIABLES_ONLY RENFORCÉ** : l'abstraite est refusée
+  AUSSI par binding vivant (`estAbstractFqcn`) — le registre ne
+  connaît les flags que des binaires, les types du PROJET (sources)
+  se sondent par résolution mémoïsée.
+
+Un type DÉJÀ servi par la liste visible garde SA place : il est
+TAMPONNÉ de la compatibilité dominante, jamais dupliqué.
+
+Preuves : ChantierESousClassesNewTest (4 — Bar/Baz concrètes proposées
+avec compat 0, UNE SEULE fois chacune ; Foo abstraite et Qux
+(abstraite sans implémentation) JAMAIS ; le `new Bar()|` COMPLET ne
+re-propos pas la marche hors de sa place) ; la suite du module ET du
+serveur VERTES ; `checkArchitecture` vert (16 modules).

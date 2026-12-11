@@ -466,7 +466,15 @@ public class AnalyzerContext(
         tree: CompilationUnitDeclaration,
     ): ContextCompletion {
         val englobant = verdict.typeEnglobant ?: typeEnglobantOf(path)
-        val kindsSmart = listOf(KindContext.NAME, KindContext.MEMBER, KindContext.MEMBER_STATIC)
+        // CHANTIER E (plan de parité Java §5-E) : TYPE rejoint les genres
+        // SMART — à `new |`, la marche des sous-classes instanciables
+        // dérive de l'UNION DES ATTENDUS (Foo de `Foo x = new |`).
+        val kindsSmart = listOf(
+            KindContext.NAME,
+            KindContext.MEMBER,
+            KindContext.MEMBER_STATIC,
+            KindContext.TYPE,
+        )
         if (verdict.kind !in kindsSmart && verdict.kind != KindContext.CASE_LABEL) {
             return if (englobant != null && verdict.typeEnglobant == null) verdict.copy(typeEnglobant = englobant) else verdict
         }
