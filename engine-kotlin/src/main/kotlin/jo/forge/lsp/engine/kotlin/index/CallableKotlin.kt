@@ -113,6 +113,24 @@ internal interface ViewCallables {
     /** Extensions dont le récepteur EST ce FQCN. */
     fun extensionsOn(receiver: String): List<CallableKotlin>
 
+    /**
+     * Les extensions dont le récepteur EST ce FQCN ET dont le NOM porte
+     * le PRÉFIXE (chantier H6 du plan de parité Kotlin — §5-H6 : le
+     * préfixe POUSSÉ dans la requête, les DEUX dimensions filtrées
+     * — récepteur ET préfixe — au lieu de filtrer le préfixe en mémoire
+     * après la lecture ; miroir de [namesTopPerPrefix]).
+     *
+     * La liste par récepteur vit TRIÉE PAR NOM (les surcharges
+     * homonymes y sont ADJACENTES, dans l'ordre de décodage à l'égalité —
+     * tri stable) ; la marche s'ARRÊTE à la première rupture de préfixe
+     * ET à la limite (garde anti-déluge).
+     *
+     * @param receiver le FQCN Kotlin du récepteur (`kotlin.String`) ;
+     * @param prefix préfixe sensible à la casse (vide = tout) ;
+     * @param limit nombre maximum d'extensions rendues.
+     */
+    fun extensionsPerPrefix(receiver: String, prefix: String, limit: Int): List<CallableKotlin>
+
     /** TYPEALIAS publics de premier niveau portant EXACTEMENT ce nom. */
     fun aliasTopPerName(name: String): List<CallableKotlin>
 
