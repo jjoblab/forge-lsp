@@ -144,9 +144,12 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
             response.proposals.none { it.textInsertion != null },
             "aucun argument nommé ne s'offre en position de valeur",
         )
+        // Chantier D (plan de parité) : les mots-clés sont PAR POSITION —
+        // le gabarit de chaîne est une position d'EXPRESSION : le témoin
+        // du repli est un mot-clé d'expression (null), plus jamais class.
         assertTrue(
-            response.proposals.any { it.label == "class" },
-            "le régime de nom reprend (mots-clés visibles) : ${response.proposals.take(5).map { it.label }}",
+            response.proposals.any { it.label == "null" },
+            "le régime de nom reprend (mots-clés d'expression) : ${response.proposals.take(5).map { it.label }}",
         )
         session.close()
     }
@@ -182,9 +185,11 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
             response.proposals.none { it.textInsertion != null },
             "un appel inconnu n'invente AUCUN argument nommé",
         )
+        // Chantier D : la liste d'arguments est une position
+        // d'EXPRESSION — le témoin du repli y est null, pas class.
         assertTrue(
-            response.proposals.any { it.label == "class" },
-            "le régime de nom reprend honnêtement",
+            response.proposals.any { it.label == "null" },
+            "le régime de nom reprend honnêtement (mots-clés d'expression)",
         )
         session.close()
     }
@@ -347,9 +352,14 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
             response.proposals.none { it.textInsertion != null },
             "une valeur en cours de frappe n'offre AUCUN attribut",
         )
-        assertTrue(
-            response.proposals.any { it.label == "class" },
-            "le régime de nom reprend (mots-clés)",
+        // Chantier D : la valeur d'attribut d'annotation est une
+        // position d'EXPRESSION — au préfixe « c » AUCUN mot-clé du jeu
+        // d'expression ne commence par c : la reprise du régime de nom
+        // se prouve par le GENRE servi (NAME), pas par un libellé.
+        assertEquals(
+            KindContextKotlin.NAME,
+            response.kind,
+            "le régime de nom reprend (position d'expression, jeu honnête)",
         )
         session.close()
     }
@@ -366,9 +376,14 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
             response.proposals.none { it.textInsertion != null },
             "une annotation non résolue n'invente AUCUN attribut",
         )
-        assertTrue(
-            response.proposals.any { it.label == "class" },
-            "le régime de nom reprend (mots-clés)",
+        // Chantier D : la valeur d'attribut d'annotation est une
+        // position d'EXPRESSION — au préfixe « c » AUCUN mot-clé du jeu
+        // d'expression ne commence par c : la reprise du régime de nom
+        // se prouve par le GENRE servi (NAME), pas par un libellé.
+        assertEquals(
+            KindContextKotlin.NAME,
+            response.kind,
+            "le régime de nom reprend (position d'expression, jeu honnête)",
         )
         session.close()
     }

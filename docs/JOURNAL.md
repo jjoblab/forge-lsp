@@ -836,3 +836,40 @@ chantier). La limite est consignée dans `docs/limites.md` ; la fiche 011
 règle de la session (propriétaire) : le code NEUF s'écrit en ANGLAIS —
 seuls les KDoc restent en français (D8) ; un plan de renommage des
 identifiants hérités suivra.
+
+## Lot L20 — les chantiers B2-B5, C3 et D du plan de parité (2026-12-11)
+
+**Le fil** : la session poursuit le plan §5 chantier par chantier, un
+commit + push PAR chantier terminé. La famille INUTILISÉ (B2) est PAR
+SYNTAXE SEULE — elle survit au régime dégradé comme les imports (une
+session NUE l'éprouve). La famille HÉRITAGE (B3) corrige au passage le
+PRÉDICAT ABSTRAIT LATENT du modèle : le prédicat blanchissait BLOCK —
+un `fun` à corps de bloc était compté ABSTRAIT, le correctif «
+implémenter les membres manquants » proposait un stub pour une méthode
+DÉJÀ implémentée (CompletionSmart contournait déjà en relisant l'arbre
+— son commentaire disait « erreur latente »). La famille FLUX (B4) :
+la locale lue avant sa déclaration (la portée hisse le nom, seule
+l'initialisation est positionnelle) et le break/continue hors boucle
+(la frontière lambda ne transmet PAS le saut). La famille GÉNÉRIQUES
+(B5) : l'arité des arguments de type contre les témoins propres.
+
+- **CHANTIER C3 — la dimension EN PORTÉE** : le signal naît à la
+  collecte du régime de nom (FQCN déjà importé, paquet du document ou
+  paquet par défaut), voyage par le champ inScope de la proposition, le
+  peseur ScorerInScopeKotlin s'insère après la distance au récepteur —
+  la candidate qui n'exige AUCUN import précède la plus courte qui en
+  exige un (preuve de session sur l'android.jar : LinearLayout
+  importée précède Layout).
+- **CHANTIER D — les mots-clés PAR POSITION** : quatre jeux (racine,
+  corps de classe, instruction, expression) choisis par la structure
+  ENGLOBANTE du caret — la position est un fait de grammaire lu sur
+  l'arbre, jamais devinée. Fini le régime uniforme qui proposait
+  companion dans un corps de fonction : les goldens des fiches 043/045
+  sont adaptés à la position honnête (l'intention des tests — le
+  repli du régime de nom — se prouve désormais par le genre servi et
+  les mots-clés de la BONNE position) ; break/continue ne se
+  proposent que DANS une boucle sans frontière lambda.
+- **La règle de langue de la session (propriétaire)** : le code NEUF
+  s'écrit en ANGLAIS (identifiants, noms de tests), seuls les KDoc
+  restent en français (D8) ; un plan de renommage des identifiants
+  hérités suivra.
