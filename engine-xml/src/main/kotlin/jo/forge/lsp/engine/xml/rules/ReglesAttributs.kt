@@ -95,6 +95,26 @@ internal object ReglesAttributs {
     }
 
     /**
+     * L'ENSEMBLE FERMÉ d'un attribut du registre (énumérations pures,
+     * fanions purs, booléens purs), `null` sinon — la PREUVE PARTAGÉE
+     * de la règle `xml.valeurHorsEnsemble` (B2) et de l'AIDE DE
+     * SIGNATURE (chantier E) : une seule définition fait foi.
+     */
+    internal fun ensembleFerme(attr: CatalogPlateforme.AttrCatalog): List<String>? =
+        when {
+            attr.enumerations.isNotEmpty() && attr.formats.all { it == "enum" } ->
+                attr.enumerations
+
+            attr.fanions.isNotEmpty() && attr.enumerations.isEmpty() &&
+                attr.formats.all { it == "flag" } ->
+                attr.fanions
+
+            attr.formats == setOf("boolean") -> listOf("true", "false")
+
+            else -> null
+        }
+
+    /**
      * B2 : la VALEUR littérale de l'attribut est-elle dans son
      * ensemble FERMÉ (énumérations pures, fanions purs, booléens
      * purs) ? — un registre NON fermé (un autre format déclaré :
@@ -112,19 +132,10 @@ internal object ReglesAttributs {
         val attr = catalog.attributes[locale] ?: return
         // L'ensemble fermé ET sa sémantique (combinaison `|` pour les
         // fanions purs) — chaque branche est une preuve DISTINCTE.
-        val (expected, combination) =
-            when {
-                attr.enumerations.isNotEmpty() && attr.formats.all { it == "enum" } ->
-                    attr.enumerations to false
-
-                attr.fanions.isNotEmpty() && attr.enumerations.isEmpty() &&
-                    attr.formats.all { it == "flag" } ->
-                    attr.fanions to true
-
-                attr.formats == setOf("boolean") -> listOf("true", "false") to false
-
-                else -> return
-            }
+        val expected =
+            ensembleFerme(attr)
+                ?: return
+        val combination = attr.fanions.isNotEmpty() && attr.enumerations.isEmpty()
         val legal =
             if (combination) {
                 // Fanions COMBINABLES : chaque morceau (séparateur

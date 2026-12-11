@@ -168,8 +168,6 @@ class AssemblageXmlTest {
         val capacites = harnais.server.initialize(org.eclipse.lsp4j.InitializeParams())
             .get(10, TimeUnit.SECONDS).capabilities
         assertNull(capacites.codeLensProvider, "codeLens non annoncé")
-        assertNull(capacites.inlayHintProvider, "inlayHint non annoncé")
-        assertNull(capacites.signatureHelpProvider, "signatureHelp non annoncé")
         assertNull(capacites.workspaceSymbolProvider, "workspaceSymbol non annoncé")
         assertNull(capacites.callHierarchyProvider, "callHierarchy non annoncé")
         assertNull(capacites.typeHierarchyProvider, "typeHierarchy non annoncé")

@@ -1578,3 +1578,50 @@ frappe `android:ex` rétrécit, les attributs de uses-permission et
 screen, xmlns en frappe, les valeurs fermées true|false, launchMode
 partiel, la valeur libre silencieuse) ; `checkArchitecture` vert
 (16 modules) ; la suite du module ET des serveurs VERTE.
+
+## Lot L39 — le chantier E du plan de parité XML : les indices inlay et l'aide de signature (2026-12-12)
+
+**Le fil** : le plan XML §5-E — deux familles manquaient : l'APERÇU de
+la valeur résolue (E1) et l'aide de signature de valeur (E2).
+
+- **L'INDEX PORTE LA VALEUR LITTÉRALE** : le scan des values note
+  désormais le TEXTE entre balises d'une entrée PURE (`<string
+  name="x">Salut</string>` — jamais le contenu d'une entrée à enfants
+  comme `<plurals>`, borné à 200), porté par [Declaration].
+- **E1 LES INDICES INLAY** ([IndicesInlay]) : l'aperçu d'une référence
+  `@type/nom` résolue en entrée PROJET porteuse de littéral — ancré
+  APRÈS le guillemet fermant, ≤ 30 caractères (tronqué honnêtement) ;
+  une référence framework, à enfants ou inconnue ne s'aperçoit PAS
+  (on n'invente jamais la valeur).
+- **E2 L'AIDE DE SIGNATURE** : `android:bufferType = normal |
+  spannable` — le FORMAT de l'attribut et son ensemble fermé par la
+  MÊME PREUVE que B2 ([ReglesAttributs.ensembleFerme] — une seule
+  définition fait foi, le booléen se déploie en true|false) ; la
+  valeur ACTIVE suit la frappe (le préfixe tape). Sans preuve
+  (hors valeur, attribut sans registre, balise inconnue) : `null`
+  honnête.
+- **LE PROTOCOLE** : `textDocument/inlayHint` et `signatureHelp`
+  (déclencheurs `=`, `"`) servis par l'adaptateur, les capacités
+  annoncées (le test des capacités silencieuses raye inlayHint et
+  signatureHelp de sa liste).
+
+Preuves : ChantierEInlaySignatureTest (6 — l'aperçu du `@string/hello`
+déclaré à l'ancre exacte, la troncature à 30 avec ellipse, le silence
+sur framework/plurals/inconnue, l'ensemble fermé de bufferType, la
+valeur active par la frappe et le booléen déployé, les trois null
+honnêtes sans preuve) ; `checkArchitecture` vert (16 modules) ; la
+suite du module ET des serveurs VERTE.
+
+## Lot L40 — le point du chantier XML (2026-12-12)
+
+Les chantiers A, B, C, D, E, G, H et I du plan de parité XML sont
+LIVRÉS (un commit par chantier, branche `parite/xml`) : la garde
+data-binding (A), la validité des attributs (B), le formatage Android
+Studio (C), la complétion du manifest (D), les indices inlay et
+l'aide de signature (E), les règles manquantes (G), les jetons
+sémantiques (H) et les plis de commentaires (I). Le chantier F (la
+navigation au-delà du projet — définitions AAR, références au-delà
+des documents ouverts, `tools:context`) reste le SEUL ouvert : il
+exige une passe d'indexation dédiée des références (res/ + racines
+Java/Kotlin) et la lecture ZIP des AAR — la session suivante le
+prend en premier.

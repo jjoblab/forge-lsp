@@ -168,6 +168,37 @@ public interface XmlLanguageSession : AutoCloseable {
     public fun tokensSemantic(uri: String): List<TokenSemanticXml> = emptyList()
 
     /**
+     * Les INDICES INLAY (`textDocument/inlayHint`, chantier E du plan
+     * de parité XML) : l'APERÇU de la valeur RÉSOLUE d'une référence
+     * `@type/nom` d'une entrée values PROJET (l'index porte sa valeur
+     * littérale — ≤ 30 caractères, tronquée honnêtement), ancré APRÈS
+     * le guillemet fermant. Sans résolution PROJET porteuse de
+     * littéral : RIEN (l'aperçu d'une ressource framework ou à enfants
+     * ne se devine pas).
+     *
+     * Document inconnu/fermé : liste VIDE (jamais d'exception).
+     *
+     * @param uri identité du document.
+     * @return les indices en ordre du document.
+     */
+    public fun indicesInlay(uri: String): List<InlayHintXml> = emptyList()
+
+    /**
+     * L'AIDE DE SIGNATURE de VALEUR d'attribut
+     * (`textDocument/signatureHelp`, chantier E du plan de parité XML)
+     * : `android:x = true | false` — le FORMAT de l'attribut et son
+     * ENSEMBLE FERMÉ (énumérations/fanions/booléens purs — la même
+     * preuve que la règle `xml.valeurHorsEnsemble`). `null` hors
+     * valeur d'attribut, sur un attribut sans ensemble fermé ou sans
+     * preuve de balise (sous-rapport honnête X4).
+     *
+     * @param uri identité du document.
+     * @param offset position du curseur (dans la valeur).
+     * @return la signature, `null` sinon.
+     */
+    public fun aideSignature(uri: String, offset: Int): SignatureHelpXml? = null
+
+    /**
      * Plage renommable à [decalage] (`textDocument/prepareRename`, S3
      * — plan de stabilisation LSP §3.3 « rename borné des entrées
      * values ») : le nom d'une RESSOURCE projet, sous deux formes
