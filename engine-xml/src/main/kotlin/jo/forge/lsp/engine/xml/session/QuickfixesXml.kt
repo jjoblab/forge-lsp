@@ -4,6 +4,7 @@ import jo.forge.lsp.engine.xml.api.QuickfixXml
 import jo.forge.lsp.engine.xml.api.EditXml
 import jo.forge.lsp.engine.xml.catalog.CatalogPlateforme
 import jo.forge.lsp.engine.xml.parse.DocumentXml
+import jo.forge.lsp.engine.xml.parse.XmlAttribute
 import jo.forge.lsp.engine.xml.parse.XmlElement
 
 /**
@@ -19,6 +20,41 @@ internal object QuickfixesXml {
 
     /** Nombre maximum de « did you mean » par balise. */
     private const val CAP_DID_YOU_MEAN: Int = 4
+
+    /**
+     * Correctif du diagnostic `xml.attributInconnu` (chantier B) :
+     * SUPPRIMER l'attribut — le nom, sa valeur ET le blanc qui les
+     * précède (l'espace séparateur de la balise ouvrante). Le blanc
+     * mangeé s'arrête à la première NON-espace et ne CROISE JAMAIS un
+     * saut de ligne (une balise multi-lignes garde son retrait).
+     */
+    internal fun supprimerAttribut(
+        text: CharSequence,
+        attribute: XmlAttribute,
+    ): List<QuickfixXml> {
+        var start = attribute.rangeName.start
+        while (start > 0) {
+            val before = text[start - 1]
+            if (before != ' ' && before != '\t') break
+            start -= 1
+        }
+        val end =
+            if (attribute.rangeValue == null) {
+                attribute.rangeName.end
+            } else {
+                val afterValue = attribute.rangeValue!!.end
+                // Le guillemet fermant (un guillemet non refermé ou une
+                // valeur nue s'arrête à la valeur).
+                val quote = text.getOrNull(afterValue)
+                if (quote == '"' || quote == '\'') afterValue + 1 else afterValue
+            }
+        return listOf(
+            QuickfixXml(
+                title = "Supprimer l'attribut « ${attribute.name} »",
+                edits = listOf(EditXml(start, end, "")),
+            ),
+        )
+    }
 
     /**
      * Correctif du diagnostic `xml.manqueXmlnsAndroid` : insérer
