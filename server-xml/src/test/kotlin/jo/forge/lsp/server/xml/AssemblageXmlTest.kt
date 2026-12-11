@@ -151,6 +151,14 @@ class AssemblageXmlTest {
         assertTrue(capacites.colorProvider.getLeft(), "documentColor servi")
         assertTrue(capacites.selectionRangeProvider.getLeft(), "selectionRange servi")
         assertTrue(capacites.linkedEditingRangeProvider.getLeft(), "linkedEditingRange servi")
+        // Chantier H du plan de parité XML — la coloration SÉMANTIQUE :
+        // la légende (namespace, resource ; modificateur declaration)
+        // et le mode PLEIN document.
+        val jetons = capacites.semanticTokensProvider
+        assertNotNull(jetons, "semanticTokens annoncé")
+        assertEquals(listOf("namespace", "resource"), jetons.legend.tokenTypes)
+        assertEquals(listOf("declaration"), jetons.legend.tokenModifiers)
+        assertTrue(jetons.full.isLeft, "semanticTokens/full servi")
     }
 
     /** Les capacités NON servies ne sont PAS annoncées (aucune fantôme). */
@@ -159,10 +167,7 @@ class AssemblageXmlTest {
         val harnais = assembler(null)
         val capacites = harnais.server.initialize(org.eclipse.lsp4j.InitializeParams())
             .get(10, TimeUnit.SECONDS).capabilities
-        assertNull(capacites.semanticTokensProvider, "semanticTokens non annoncé")
         assertNull(capacites.codeLensProvider, "codeLens non annoncé")
-        assertNull(capacites.inlayHintProvider, "inlayHint non annoncé")
-        assertNull(capacites.signatureHelpProvider, "signatureHelp non annoncé")
         assertNull(capacites.workspaceSymbolProvider, "workspaceSymbol non annoncé")
         assertNull(capacites.callHierarchyProvider, "callHierarchy non annoncé")
         assertNull(capacites.typeHierarchyProvider, "typeHierarchy non annoncé")

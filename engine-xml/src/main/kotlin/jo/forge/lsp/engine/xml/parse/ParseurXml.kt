@@ -78,6 +78,9 @@ public class ParseurXml {
         /** Sections de texte + esperluettes non échappées. */
         private val sections = mutableListOf<DocumentXml.SectionText>()
 
+        /** Plages des COMMENTAIRES `<!--…-->` (nœuds LÉGERS, sans contenu). */
+        private val comments = mutableListOf<TextRange>()
+
         /** Diagnostics de récupération produits au passage. */
         private val diagnostics = mutableListOf<DiagnosticRecuperation>()
 
@@ -122,7 +125,7 @@ public class ParseurXml {
                     when {
                         commence("<![CDATA[") -> consumeJusqua("]]>")
 
-                        commence("<!--") -> consumeJusqua("-->")
+                        commence("<!--") -> consumeComment()
 
                         commence("<?") -> consumeJusqua("?>")
 
@@ -171,6 +174,7 @@ public class ParseurXml {
                 roots = roots,
                 sectionsText = sections.toList(),
                 recuperations = diagnostics.map { RecuperationParseur(it.code, it.message, it.range) },
+                comments = comments.toList(),
                 length = length,
             )
         }
@@ -197,14 +201,27 @@ public class ParseurXml {
         }
 
         /**
-         * Consomme jusqu'au [motif] fermant (CDATA, commentaire, PI,
-         * DOCTYPE best-effort) ; motif introuvable : jusqu'à la fin
-         * (frappe en cours — tolérant, SANS diagnostic : le bloc est
-         * en train d'être tapé).
+         * Consomme jusqu'au [motif] fermant (CDATA, PI, DOCTYPE
+         * best-effort) ; motif introuvable : jusqu'à la fin (frappe en
+         * cours — tolérant, SANS diagnostic : le bloc est en train
+         * d'être tapé).
          */
         private fun consumeJusqua(pattern: String) {
             val end = find(pattern, since = position)
             position = if (end < 0) length else end + pattern.length
+        }
+
+        /**
+         * Consomme un commentaire `<!--…-->` et note sa PLAGE — un
+         * nœud LÉGER SANS CONTENU (chantier I du plan de parité XML :
+         * le DOM n'en fait PAS un enfant, la STRUCTURE ne change pas —
+         * seuls les PLIS le consomment). Un commentaire non refermé
+         * (frappe en cours) vit jusqu'à la fin du texte.
+         */
+        private fun consumeComment() {
+            val start = position
+            consumeJusqua("-->")
+            comments.add(TextRange(start, position))
         }
 
         /** Prochaine occurrence de [motif] depuis [depuis], -1 si absente. */

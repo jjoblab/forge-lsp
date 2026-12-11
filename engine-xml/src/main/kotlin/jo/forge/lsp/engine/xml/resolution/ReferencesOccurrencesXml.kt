@@ -6,6 +6,7 @@ import jo.forge.lsp.engine.xml.api.RangeSurligneeXml
 import jo.forge.lsp.engine.xml.parse.DocumentXml
 import jo.forge.lsp.engine.xml.parse.ParseurXml
 import jo.forge.lsp.engine.xml.parse.TextRange
+import jo.forge.lsp.engine.xml.resources.IndexReferences
 import jo.forge.lsp.engine.xml.resources.IndexResources
 import java.io.File
 
@@ -39,20 +40,26 @@ internal object ReferencesOccurrencesXml {
      * déclarations d'abord (chaque fichier déclarant de l'index à
      * plage réelle, tampon ouvert puis disque : une ÉCRITURE), puis
      * références des documents OUVERTS (document courant en tête :
-     * des LECTURES, la déclarante `@+id` comptant comme ÉCRITURE).
-     * Liste vide sans cible prouvée (référence framework, curseur
-     * hors ressource, index froid sans déclarant ni déclarante).
+     * des LECTURES, la déclarante `@+id` comptant comme ÉCRITURE),
+     * puis — chantier F2 du plan de parité XML — les références du
+     * DISQUE (index dédié : `res/` XML fermé + `R.type.name` du code
+     * Java/Kotlin fermé ; un document OUVERT ne compte PAS deux
+     * fois — sa version vive fait foi). Liste vide sans cible
+     * prouvée (référence framework, curseur hors ressource, index
+     * froid sans déclarant ni déclarante).
      *
      * Exemption detekt ciblée (règle 16) : CyclomaticComplexMethod —
-     * les DEUX phases (déclarants de l'index, références des ouverts)
-     * sont deux machines DISTINCTES du même contrat de preuve ;
-     * LoopWithTooManyJumpStatements — les gardes du scan déclarants
-     * (plage fantôme, illisible, introuvable) sont des états DISTINCTS
-     * (miroir RenommageXml.declarationsDe).
+     * les TROIS phases (déclarants de l'index, références des ouverts,
+     * références du disque) sont des machines DISTINCTES du même
+     * contrat de preuve ; LoopWithTooManyJumpStatements — les gardes
+     * du scan déclarants (plage fantôme, illisible, introuvable) sont
+     * des états DISTINCTS (miroir RenommageXml.declarationsDe).
      *
      * @param uriDocument uri du document COURANT (priorité de tri).
      * @param documentsOuverts les documents OUVERTS de la session
      *        (uri → texte) — bornage du balayage références.
+     * @param indexReferences l'index des références de DISQUE (F2 —
+     *        `null` : régime historique, documents ouverts seuls).
      */
     @Suppress("CyclomaticComplexMethod", "LoopWithTooManyJumpStatements")
     internal fun occurrences(
@@ -61,6 +68,7 @@ internal object ReferencesOccurrencesXml {
         offset: Int,
         index: IndexResources,
         documentsOpened: Map<String, String>,
+        indexReferences: IndexReferences? = null,
     ): List<Occurrence> {
         val target = RenameXml.targetAuCursor(document, offset, index) ?: return emptyList()
         val results = mutableListOf<Occurrence>()
@@ -85,6 +93,14 @@ internal object ReferencesOccurrencesXml {
                 if (views.add(uri to range.start)) {
                     results.add(Occurrence(uri, range, write = isDeclaring(textOpened, range)))
                 }
+            }
+        }
+        // 3. Chantier F2 : les références du DISQUE — un document
+        //    OUVERT ne compte pas deux fois (sa version vive fait
+        //    foi, déjà scannée en phase 2).
+        indexReferences?.occurrencesOf(target.type, target.name)?.forEach { disk ->
+            if (disk.uri !in documentsOpened && views.add(disk.uri to disk.range.start)) {
+                results.add(Occurrence(disk.uri, disk.range, write = false))
             }
         }
         return results
