@@ -215,6 +215,17 @@ public enum class CodeDiagnosticKotlin(public val code: String) {
      * peut être un bloc étiqueté légal).
      */
     JUMP_OUTSIDE_LOOP("kt.breakOrContinueOutsideLoop"),
+
+    /**
+     * Nombre d'ARGUMENTS DE TYPE (famille génériques — plan de parité
+     * Kotlin, chantier B5) : un appel NU portant des arguments de type
+     * (`f<Int>(…)`, `Boite<String, Int>(…)`) dont le compte ne cadre
+     * avec AUCUN témoin PROPRE — le compte de paramètres de type d'une
+     * fonction de premier niveau du document courant ou de la CLASSE du
+     * projet du même nom ; un membre ou une locale homonyme PRIME
+     * (silence, D3), sans témoin : silence.
+     */
+    TYPE_ARGUMENT_COUNT("kt.typeArgumentCount"),
 }
 
 /**

@@ -103,7 +103,12 @@ internal object DiagnosticsTyping {
                 }
                 return
             }
-            KtNodeTypes.CALL_EXPRESSION -> verifyArity(node, univers, region, diagnostics)
+            KtNodeTypes.CALL_EXPRESSION -> {
+                verifyArity(node, univers, region, diagnostics)
+                // Chantier B5 (plan de parité) : l'arité des ARGUMENTS DE
+                // TYPE — la preuve de généricité du témoin propre.
+                verifyTypeArity(node, univers, region, diagnostics)
+            }
             else -> Unit
         }
         for (child in node.children) {
@@ -334,6 +339,80 @@ internal object DiagnosticsTyping {
     private fun subTreePropre(node: NodeTree): Boolean {
         if (node.messageError != null) return false
         return node.children.all(::subTreePropre)
+    }
+
+    // ------------------------------------------------------------------
+    // kt.typeArgumentCount (chantier B5) — l'arité des arguments de type.
+    // ------------------------------------------------------------------
+
+    /**
+     * La preuve d'ARITÉ DE TYPES : un appel NU portant des ARGUMENTS DE
+     * TYPE (`f<Int>(…)`, `Boite<String, Int>(…)`) dont le compte ne
+     * cadre avec AUCUN témoin PROPRE — le compte de paramètres de type
+     * d'une FONCTION de premier niveau du DOCUMENT COURANT ou d'une
+     * CLASSE du projet (les paramètres de type du modèle — un constructeur
+     * SECONDAIRE ne les change pas : l'arité de types appartient à la
+     * CLASSE). Un membre ou une fonction locale du même nom PRIME les
+     * témoins de premier niveau (silence, D3) ; sans témoin : silence.
+     */
+    private fun verifyTypeArity(
+        call: NodeTree,
+        univers: UniversPreuves,
+        region: NodeTree,
+        diagnostics: MutableList<DiagnosticKotlin>,
+    ) {
+        val callee = call.children
+            .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION } ?: return
+        val name = callee.textCanonique
+        if (name.isEmpty()) return
+        val typeArgs = call.children
+            .firstOrNull { it.kind == KtNodeTypes.TYPE_ARGUMENT_LIST } ?: return
+        val count = typeArgs.children.count { it.kind == KtNodeTypes.TYPE_PROJECTION }
+        if (count == 0) return
+
+        // V-A — une fonction NICHEE (membre ou locale) du même nom prime
+        // les témoins de premier niveau : le compte n'est plus fiable.
+        if (functionNommeeInDocument(univers, name)) return
+
+        // Les témoins : les fonctions de PREMIER NIVEAU du document
+        // courant (l'arbre frais — leur PROPRETÉ vérifiée, fiche 017) et
+        // la CLASSE du projet du même nom (ses paramètres de TYPE).
+        val expected = mutableSetOf<Int>()
+        fun topLevelDeclarations(node: NodeTree, firstLevel: Boolean) {
+            if (firstLevel && node.kind == KtNodeTypes.FUN) {
+                val n = node.tokensPropres.firstOrNull { it.kind == KtTokens.IDENTIFIER }?.text
+                if (n == name && subTreePropre(node)) {
+                    val parametersType = node.children
+                        .firstOrNull { it.kind == KtNodeTypes.TYPE_PARAMETER_LIST }
+                    expected.add(
+                        parametersType?.children
+                            ?.count { it.kind == KtNodeTypes.TYPE_PARAMETER } ?: 0,
+                    )
+                }
+            }
+            for (child in node.children) {
+                topLevelDeclarations(child, firstLevel = false)
+            }
+        }
+        univers.tree.node.children.forEach { topLevelDeclarations(it, firstLevel = true) }
+        univers.typeProjectEcrit(name)?.let { type ->
+            expected.add(type.parametersType.size)
+        }
+        if (expected.isEmpty()) return
+        if (count in expected) return
+
+        val rendered = expected.joinToString(" ou ")
+        diagnostics.add(
+            DiagnosticKotlin(
+                code = CodeDiagnosticKotlin.TYPE_ARGUMENT_COUNT,
+                severity = SeverityKotlin.ERROR,
+                range = RangeText(call.start, call.end),
+                message = "Nombre d'arguments de type : « $name » attend $rendered " +
+                    "paramètre(s) de type, l'appel en porte $count",
+                tags = emptyList(),
+                informationsLiees = emptyList(),
+            ),
+        )
     }
 
     // ------------------------------------------------------------------
