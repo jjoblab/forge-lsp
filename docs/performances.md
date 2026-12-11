@@ -39,6 +39,27 @@ d'initialisation.
 L'étage 2 ne se consulte qu'à la SAUVEGARDE (jamais le chemin de
 frappe) ; les consultations se coalescent (délai 200 ms par défaut).
 
+## La re-parse incrémentale (chantier E du plan de parité)
+
+Le protocole : les CINQ plus gros `.kt` du dépôt, une frappe au milieu
+de la PLUS GRANDE déclaration, trois re-parses par voie (machine de
+développement, JDK 17) — la re-parse complète (« avant ») contre la
+re-parse fenêtrée du chantier E (« après » : seule la déclaration qui
+porte la frappe se re-parse, le reste de l'arbre est reporté).
+
+| Fichier | Re-parse complète | Re-parse fenêtrée | Rapport |
+|---|---|---|---|
+| `engine-java/…/JavaEngine.kt` (148 K car.) | 61 ms | 5,4 ms | ×11 |
+| `engine-java/…/ServiceDocumentsJava.kt` (119 K) | 136 ms | 10,9 ms | ×12 |
+| `vendor/…/KotlinParsing.kt` (101 K) | 178 ms | 16,2 ms | ×11 |
+| `engine-kotlin/…/SessionLanguageKotlinDocuments.kt` (85 K) | 210 ms | 21 ms | ×10 |
+| `vendor/…/KotlinFlexLexer.kt` (80 K) | 349 ms | 54 ms | ×6,5 |
+
+La preuve d'identité (corpus d'identité du chantier — un fichier du
+dépôt sur trois, trois éditions par fichier) garantit que l'arbre
+fenêtré égale la FORME de l'arbre complet : la vitesse ne déplace pas
+un jeton.
+
 ## Ce qui reste à mesurer (suite)
 
 - Premier diagnostic sur un fichier ouvert à FROID sur un module de

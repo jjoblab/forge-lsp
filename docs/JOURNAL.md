@@ -873,3 +873,68 @@ l'initialisation est positionnelle) et le break/continue hors boucle
   s'écrit en ANGLAIS (identifiants, noms de tests), seuls les KDoc
   restent en français (D8) ; un plan de renommage des identifiants
   hérités suivra.
+
+## Lot L21 — le chantier E du plan de parité : la re-parse incrémentale (2026-12-11)
+
+**Le fil** : le plan §5-E — CHAQUE didChange ré-analysait le fichier
+ENTIER (lexique + grammaire + reconstruction, sous le verrou d'écriture).
+Le chantier livre la re-parse FENÊTRÉE : l'édition qui tient dans UN
+SEUL corps ne re-parse que ce corps, le reste de l'arbre est REPORTÉ
+(partage structurel — les nœuds intacts sont les MÊMES objets, seuls
+leurs offsets glissent du delta).
+
+- **LES DEUX ÉTAGES DE FENÊTRE** (`IncrementalParse`, code neuf en
+  anglais — KDoc français, D8) : MEMBRE (la frappe dans une méthode ou
+  une propriété — la tranche est sondée dans le gabarit `class _W_ { … }` :
+  `parseClassBody`/`parseMembers` de la grammaire vendorée sont
+  CONTEXT-FREE, le corps d'interface et d'objet y parcourent le MÊME
+  code) et DÉCLARATION DE PREMIER NIVEAU (la tranche se re-parse comme
+  un document — le préambule, les classes et fonctions top-level, le
+  SCRIPT des `.kts`). La DESCENTE va au conteneur le plus profond qui
+  porte STRICTEMENT l'édition, la REMONTÉE ramène au premier enfant
+  direct d'un corps de classe ou de la racine.
+- **LA DISCIPLINE DE REJET** : la fenêtre re-parse est VÉRIFIÉE (un seul
+  enfant non vide, du même genre, aux bornes exactes de la tranche,
+  sans erreur à l'extrémité, sans débris autour) — au moindre doute,
+  re-parse COMPLÈTE honnête. La preuve maîtresse est le CORPUS
+  D'IDENTITÉ (ChantierEParseIncrementalTest) : un fichier `.kt` du
+  dépôt sur trois, trois éditions par fichier (insertion, remplacement,
+  suppression au milieu de la plus grande déclaration) — la forme rendue
+  (genres, offsets, jetons propres, textes canoniques, commentaires de
+  la racine) égale CELLE D'UNE RE-PARSE COMPLÈTE. Les textes
+  canoniques des conteneurs reconstruits sont REFONDUS par fusion dans
+  l'ordre du document (la reconstitution exacte de TreeSyntaxique) ;
+  les INDICES DE JETONS reportés restent « au plus juste » — aucun
+  service ne les lit (construction-interne, sondé).
+- **LA MÉMOIRE DES DEUX DERNIERS REPARSE (E3)** : le document ouvert
+  retient ses deux états précédents (texte → arbre) — l'oscillation
+  undo/redo ne re-parse RIEN, l'arbre mémoïsé est resservi tel quel
+  (preuve session : les diagnostics de l'état repris portent ses
+  offsets EXACTS). Le texte INTACT ne re-parse rien non plus.
+- **LE BANC AVANT/APRÈS** (les cinq plus gros `.kt` du dépôt, une
+  frappe au milieu de leur plus grande déclaration, trois re-parses par
+  voie) : JavaEngine.kt 148 K car. **61 ms → 5,4 ms** (×11),
+  ServiceDocumentsJava.kt 119 K **136 → 10,9 ms** (×12),
+  KotlinParsing.kt 101 K **178 → 16,2 ms** (×11),
+  SessionLanguageKotlinDocuments.kt 85 K **210 → 21 ms** (×10),
+  KotlinFlexLexer.kt 80 K **349 → 54 ms** (×6,5) — consigné dans
+  docs/performances.md.
+- **CE QUE LE CHANTIER NE FAIT PAS (assumé)** : la granularité du BLOC
+  d'instructions (re-parser SEUL un bloc local) exigerait le parseur
+  d'instructions de la grammaire vendorée — son constructeur est
+  `internal` au source set vendor (vendoring octet pour octet, ADR
+  0121). Une édition dans une déclaration LOCALE retombe sur la fenêtre
+  du MEMBRE qui la porte ; la granularité fine des diagnostics suivra
+  par la mémoïsation PAR DÉCLARATION (chantier G) sur ce même partage
+  structurel. Une édition qui touche une FRONTIÈRE de déclaration (le
+  `}` de fermeture, un point-virgule collé) retombe honnêtement sur la
+  re-parse complète — l'honnêteté d'abord, la vitesse ensuite.
+
+Preuves : ChantierEParseIncrementalTest (4 — le corpus d'identité, la
+méthode fenêtrée comptée, le repli frontière, le banc avant/après) et
+ChantierESessionReparseTest (6 — la session de bout en bout : l'arbre
+reporté garde les diagnostics des AUTRES déclarations, la fenêtre
+éditée met les SIENS à jour, la liste d'imports est une fenêtre,
+l'oscillation undo/redo ressert la mémoire, le texte intact ne fait
+rien, le script `.kts` suit) ; la suite du module verte (aucun golden
+déplacé).
