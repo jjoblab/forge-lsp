@@ -819,3 +819,20 @@ Gradle).
   casts, Compose, infix, types). PUIS les analyses Java et XML du même
   plan. Le corpus de parité re-signé (les 621 fichiers du jour).
   `checkArchitecture` vert, moteur + serveur + oracle + noyau verts.
+
+## Lot L19 — la suspension du corpus de parité, ADR 0014 (2026-12-11)
+
+**Le fil** : la série de chantiers de parité (plan §5) ajoute des
+fichiers `.kt` à chaque lot — chaque addition déplace la baseline du
+digeste structurel (fiche 010) et exige une re-signature de 621 fichiers
+et croissant : un bruit de revue qui masque les diffs qui comptent (les
+preuves des chantiers). Décision ADR 0014 : SUSPENDRE la fiche 010 le
+temps de la série (`@Disabled` documenté, motif et ticket de
+réactivation), la baseline `digeste-corpus.txt` RESTE dans les sources —
+réactivation à la STABILISATION du moteur en UNE re-signature, la revue
+du diff sera alors représentative (chaque divergence s'explique par un
+chantier). La limite est consignée dans `docs/limites.md` ; la fiche 011
+(tolérance aux erreurs) et le banc de fidélité K2 restent VERTS. Autre
+règle de la session (propriétaire) : le code NEUF s'écrit en ANGLAIS —
+seuls les KDoc restent en français (D8) ; un plan de renommage des
+identifiants hérités suivra.
