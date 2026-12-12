@@ -42,9 +42,29 @@ internal object CapabilitiesMerger {
             }
         }
         // workspace : propriété du SERVEUR, jamais écrasé.
-        if (cible.completionProvider == null) cible.completionProvider = contribution.completionProvider
+        // Les DÉCLENCHEURS se CUMULENT (le terrain de JoIDE : le « ( » du
+        // moteur Kotlin se perdait à la fusion — Java premier posant gagnait,
+        // la parenthèse ouvrante n'ouvrait JAMAIS la complétion des membres) :
+        // chaque moteur dit CE qu'il sait compléter, l'union ordonnée y vit.
+        if (cible.completionProvider == null) {
+            cible.completionProvider = contribution.completionProvider
+        } else if (contribution.completionProvider != null) {
+            val existants = cible.completionProvider!!.triggerCharacters?.toMutableList() ?: mutableListOf()
+            contribution.completionProvider?.triggerCharacters?.forEach { declencheur ->
+                if (declencheur != null && declencheur !in existants) existants.add(declencheur)
+            }
+            cible.completionProvider!!.triggerCharacters = existants
+        }
         if (cible.hoverProvider == null) cible.hoverProvider = contribution.hoverProvider
-        if (cible.signatureHelpProvider == null) cible.signatureHelpProvider = contribution.signatureHelpProvider
+        if (cible.signatureHelpProvider == null) {
+            cible.signatureHelpProvider = contribution.signatureHelpProvider
+        } else if (contribution.signatureHelpProvider != null) {
+            val existants = cible.signatureHelpProvider!!.triggerCharacters?.toMutableList() ?: mutableListOf()
+            contribution.signatureHelpProvider?.triggerCharacters?.forEach { declencheur ->
+                if (declencheur != null && declencheur !in existants) existants.add(declencheur)
+            }
+            cible.signatureHelpProvider!!.triggerCharacters = existants
+        }
         if (cible.definitionProvider == null) cible.definitionProvider = contribution.definitionProvider
         if (cible.declarationProvider == null) cible.declarationProvider = contribution.declarationProvider
         if (cible.typeDefinitionProvider == null) cible.typeDefinitionProvider = contribution.typeDefinitionProvider

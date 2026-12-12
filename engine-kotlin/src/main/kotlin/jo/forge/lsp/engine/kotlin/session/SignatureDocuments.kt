@@ -95,7 +95,105 @@ internal object SignatureDocuments {
                 parameterActive = activeParam,
             )
         }
-        return null
+        // Niveau 4 — L'APPEL OUVERT au caret (le miroir du moteur Java,
+        // fiche 023) : le terrain de JoIDE (« Scaffold( sans signature » —
+        // le caret vient de taper l'ouvrante, la récupération du parseur
+        // ne dit pas encore la liste d'arguments). La fenêtre bornée en
+        // amont lit l'ouvrante NON FERMÉE à profondeur nulle, le nom avant
+        // elle, les virgules de profondeur nulle depuis — les candidates
+        // se résolvent pareil (jamais une signature inventée hors appel).
+        return signatureOuverte(target, others, scan, move, univers)
+    }
+
+    /** La fenêtre en amont du caret pour y lire l'appel ouvert (caractères). */
+    private const val FENETRE_APPEL = 512
+
+    /**
+     * L'aide RÉPARÉE d'un APPEL OUVERT au caret (niveau 4, fiche 023 — le
+     * miroir de `AideSignatures.variantsReparees` du moteur Java) : en
+     * remontant du caret (fenêtre bornée — jamais le document entier),
+     * l'ouvrante NON FERMÉE à profondeur nulle dit l'appel ; un
+     * finisseur d'instruction avant elle coupe. Le nom de l'appel se lit
+     * AVANT l'ouvrante (le mot, les quotes creusées comprises), le
+     * paramètre actif compte les virgules de profondeur nulle depuis
+     * l'ouvrante. Les candidates NUes se résolrent pareil — le membre
+     * englobant, la fonction du projet, le constructeur primaire,
+     * l'appelable de premier niveau du classpath.
+     *
+     * @param cible le document ouvert visé ;
+     * @param autres les autres documents ouverts (arbres VIVANTS) ;
+     * @param scan le snapshot du scan publié (`null` sans rafraîchissement) ;
+     * @param deplacement l'offset du caret ;
+     * @param univers l'univers des preuves (modèle + index + vue JVM) ;
+     * @return l'aide ; `null` hors appel ouvert ou sans candidate (silence D3).
+     */
+    private fun signatureOuverte(
+        target: DocumentOpened,
+        others: List<Pair<String, DocumentOpened>>,
+        scan: ScanSources?,
+        move: Int,
+        univers: UniversPreuves?,
+    ): AideSignatureKotlin? {
+        if (univers == null) return null
+        val text = target.text
+        if (move <= 0 || move > text.length) return null
+        // L'OUVRANTE NON FERMÉE : en remontant du caret (fenêtre bornée),
+        // les fermantes se consomment ; un finisseur d'instruction coupe.
+        val fenetre = maxOf(0, move - FENETRE_APPEL)
+        var profondeur = 0
+        var ouvrante = -1
+        var at = move - 1
+        while (at >= fenetre) {
+            when (text[at]) {
+                ')' -> profondeur++
+                '(' -> {
+                    if (profondeur == 0) {
+                        ouvrante = at
+                    } else {
+                        profondeur--
+                    }
+                }
+                ';', '{', '}' -> return null
+            }
+            if (ouvrante >= 0) break
+            at--
+        }
+        if (ouvrante < 0) return null
+        // Le NOM de l'appel : le mot avant l'ouvrante (les espaces
+        // sautés, les quotes creusées dépouillées).
+        var finNom = ouvrante
+        while (finNom > fenetre && text[finNom - 1].isWhitespace()) finNom--
+        var debutNom = finNom
+        while (debutNom > fenetre && (text[debutNom - 1].isLetterOrDigit()
+                    || text[debutNom - 1] == '_' || text[debutNom - 1] == '`')) {
+            debutNom--
+        }
+        if (debutNom == finNom) return null
+        val nom = text.substring(debutNom, finNom).removeSurrounding("`")
+        if (nom.isEmpty()) return null
+        // Le PARAMÈTRE ACTIF : les virgules de profondeur nulle depuis
+        // l'ouvrante jusqu'au caret.
+        var actif = 0
+        var imbrication = 0
+        at = ouvrante + 1
+        while (at < move) {
+            when (text[at]) {
+                '(', '[', '{' -> imbrication++
+                ')', ']', '}' -> imbrication--
+                ',' -> if (imbrication == 0) actif++
+            }
+            at++
+        }
+        // LES CANDIDATES NUes de l'appel ouvert (la classe englobante du
+        // CARET y porte le membre — la même portée que l'appel).
+        val candidates = candidatesNues(target, others, scan, nom, univers, move) ?: return null
+        if (candidates.isEmpty()) return null
+        val active = candidates.indexOfFirst { it.parameters.size > actif }.takeIf { it >= 0 } ?: 0
+        return AideSignatureKotlin(
+            signatures = candidates,
+            signatureActive = active,
+            parameterActive = actif,
+        )
     }
 
     // ------------------------------------------------------------------
@@ -160,10 +258,26 @@ internal object SignatureDocuments {
         if (qualifie != null) {
             candidatesQualifies(target, call, name, qualifie, univers)?.let { return it }
         }
+        return candidatesNues(target, others, scan, name, univers, call.start)
+    }
 
+    /**
+     * Les candidates d'un appel NU (non qualifié) : le membre vif de la
+     * classe englobante (la portée y vit — l'appel OUVERT du niveau 4 y
+     * passe le CARET), les fonctions du projet, le constructeur primaire,
+     * l'appelable de premier niveau du classpath.
+     */
+    private fun candidatesNues(
+        target: DocumentOpened,
+        others: List<Pair<String, DocumentOpened>>,
+        scan: ScanSources?,
+        name: String,
+        univers: UniversPreuves,
+        positionPortee: Int,
+    ): List<SignatureKotlin>? {
         // Le MEMBRE VIF de la classe englobante (le membre ombrage le
         // premier niveau — `ranger()` dans sa classe).
-        membersEnglobants(target, univers, call, name)?.let { return it }
+        membersEnglobants(target, univers, positionPortee, name)?.let { return it }
 
         // Les FONCTIONS du projet (surcharges comprises).
         val functions = univers.model.callables(name, univers.pkg)
@@ -321,10 +435,10 @@ internal object SignatureDocuments {
     private fun membersEnglobants(
         target: DocumentOpened,
         univers: UniversPreuves,
-        call: NodeTree,
+        positionPortee: Int,
         name: String,
     ): List<SignatureKotlin>? {
-        val englobante = chainAncestors(target.tree.node, call.start)
+        val englobante = chainAncestors(target.tree.node, positionPortee)
             .lastOrNull { it.kind == KtNodeTypes.CLASS || it.kind == KtNodeTypes.OBJECT_DECLARATION }
             ?: return null
         val nameClass = englobante.tokensPropres.firstOrNull { it.kind == KtTokens.IDENTIFIER }?.text ?: return null

@@ -317,4 +317,50 @@ class Fiche051SessionLanguageKotlinSignatureTest {
         s.close()
         assertNull(s.signature(uri, 0))
     }
+
+    // ── Niveau 4 : l'appel ouvert au caret (fiche 023 — le miroir Java) ──
+
+    /**
+     * Le terrain de JoIDE (2026-12-12) : « Scaffold( sans signature » — le
+     * caret vient de taper l'ouvrante, la récupération du parseur ne dit pas
+     * encore la liste d'arguments : la fenêtre bornée en amont lit l'appel
+     * OUVERT, les candidates se résolvent pareil.
+     */
+    @Test
+    fun `signature---appel-ouvert-au-caret,-niveau-4`() {
+        val s = session()
+        try {
+            val source =
+                """
+                fun creer(nom: String, taille: Int): Int = 1
+                fun demo() { creer(
+                """.trimIndent().replace("    ", "  ")
+            val uri = "file:///ouvert.kt"
+            s.open(uri, source)
+            val aide = assertNotNull(s.signature(uri, source.length))
+            assertEquals("creer(nom: String, taille: Int): Int", aide.signatures.single().label)
+            assertEquals(0, aide.parameterActive)
+        } finally {
+            s.close()
+        }
+    }
+
+    /** L'appel ouvert compte ses virgules de profondeur nulle (le niveau 4 pareil). */
+    @Test
+    fun `signature---appel-ouvert,-virgule-de-profondeur-nulle`() {
+        val s = session()
+        try {
+            val source =
+                """
+                fun creer(nom: String, taille: Int): Int = 1
+                fun demo() { creer("a",
+                """.trimIndent().replace("    ", "  ")
+            val uri = "file:///ouvert-virgule.kt"
+            s.open(uri, source)
+            val aide = assertNotNull(s.signature(uri, source.length))
+            assertEquals(1, aide.parameterActive)
+        } finally {
+            s.close()
+        }
+    }
 }
