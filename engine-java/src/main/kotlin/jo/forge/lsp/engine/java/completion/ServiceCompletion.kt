@@ -153,8 +153,18 @@ public class ServiceCompletion(
             val response = arrangement.arranger(key, filters, ContextRanking(context.kind, context.prefix))
             // Gabarits (étage N7, fiche 029) : injection POST-arrangement —
             // la chaîne D8 et le gel des têtes restent intacts ; la clé
-            // exacte domine, la clé partielle reste discrète.
-            val items = jo.forge.lsp.engine.java.templates.ServiceTemplates.enrich(response.items, context, source, offset)
+            // exacte domine, la clé partielle reste discrète. CHANTIER D
+            // (plan de parité Java) : le contexte DYNAMIQUE (méthode et
+            // classe englobantes du caret) nourrit les gabarits qui en
+            // parlent (soutm/soutp/logt).
+            val contexteGabarits = contexteGabarits(path, source, offset)
+            val items = jo.forge.lsp.engine.java.templates.ServiceTemplates.enrich(
+                response.items,
+                context,
+                source,
+                offset,
+                contexteGabarits,
+            )
             // Auto-import (retours appareil du 31/10/2026, banc S06) : le
             // FQCN porté par l'item devient une ÉDITION D'INSERTION —
             // additionalTextEdits côté LSP, le geste Android Studio.
@@ -352,9 +362,17 @@ public class ServiceCompletion(
         context: ContextCompletion? = null,
         invocation: Int = 1,
     ): List<ItemCompletion> {
-        val reference = type as? ReferenceBinding ?: return emptyList()
+        val reference = type as? ReferenceBinding
+            ?: return membersOfArray(type, context) // CHANTIER H1 : le TABLEAU
         val attendus = context?.unionAttendus ?: emptyList()
         val raw = membersRaw(reference, static)
+        // CHANTIER B (plan de parité Java) : le nom SIMPLE du récepteur —
+        // la clé de la table de popularité (tamponné PAR APPEL, jamais
+        // mémoïsé : le même type binaire sert des récepteurs distincts
+        // au sein d'un même projet, la table est par NOM SIMPLE).
+        val nomRecepteur = ReadAst.readable(reference)
+            ?.substringAfterLast('.')
+            ?.substringAfterLast('$')
         return raw.mapNotNull { raw ->
             val accessible = isAccessible(raw.level, raw.levelDeclaring, context)
             if (!accessible && invocation < 2) return@mapNotNull null
@@ -362,8 +380,77 @@ public class ServiceCompletion(
                 compatibility = TypeAttendu.compatibility(raw.typeExpression, attendus),
                 degrade = !accessible,
                 marker = if (!accessible) MARKER_INACCESSIBLE else raw.item.marker,
+                popularite = PopulariteAndroid.score(nomRecepteur, raw.item.label),
             )
         }
+    }
+
+    /**
+     * Les membres d'un RÉCEPTEUR DE TABLEAU (chantier H1 du plan de
+     * parité Java — §5-H1) : `length` (champ public final du JLS) et
+     * `clone()` (méthode publique — le JLS l'admet sur tout tableau),
+     * PLUS les méthodes publiques de `java.lang.Object` (toString,
+     * equals, hashCode…) lues par la sonde de binding mémoïsée. La
+     * compatibilité au type attendu vit sur `length` (int) et les
+     * retours des méthodes d'Object ; jamais en statique (un tableau
+     * n'a pas de membres statiques).
+     */
+    private fun membersOfArray(type: TypeBinding?, context: ContextCompletion?): List<ItemCompletion> {
+        if (type !is org.eclipse.jdt.internal.compiler.lookup.ArrayBinding) return emptyList()
+        val attendus = context?.unionAttendus ?: emptyList()
+        val items = mutableListOf<ItemCompletion>()
+        // Le champ `length` : int, public, la LONGUEUR du tableau — la
+        // compatibilité se lit par le NOM de l'attendu (le binding d'un
+        // primitif ne se sonde pas à la volée, l'épreuve d'assignabilité
+        // du primitif `int` contre les attendus est un fait de NOMS).
+        val lengthCompatible = if (attendus.isEmpty()) 1 else {
+            val noms = attendus.mapNotNull { ReadAst.readable(it) }
+            when {
+                noms.any { it == "int" || it == "long" || it == "short" || it == "byte" || it == "char" } -> 0
+                else -> 2
+            }
+        }
+        items.add(
+            ItemCompletion(
+                label = "length",
+                nature = NatureItem.FIELD,
+                detail = "int",
+                compatibility = lengthCompatible,
+                popularite = PopulariteAndroid.score("Array", "length"),
+            ),
+        )
+        // `clone()` : la méthode publique du JLS — retour le type du tableau.
+        items.add(
+            ItemCompletion(
+                label = "clone",
+                nature = NatureItem.METHOD,
+                detail = "${ReadAst.readable(type)} clone()",
+                compatibility = TypeAttendu.compatibility(type, attendus),
+            ),
+        )
+        // Les méthodes PUBLIQUES d'Object : la sonde mémoïsée de java.lang.Object.
+        val objectBinding = bindingOfMemo("java.lang.Object")
+        if (objectBinding != null) {
+            for (method in methodsOrHeritees(objectBinding)) {
+                if (method.isConstructor() || !method.isPublic()) continue
+                items.add(
+                    ItemCompletion(
+                        label = String(method.selector),
+                        nature = NatureItem.METHOD,
+                        detail = signature(method),
+                        compatibility = TypeAttendu.compatibility(
+                            try {
+                                method.returnType
+                            } catch (_: Exception) {
+                                null
+                            },
+                            attendus,
+                        ),
+                    ),
+                )
+            }
+        }
+        return items
     }
 
     /** Les membres bruts (mémoïsés pour les types BINAIRES). */
@@ -402,8 +489,27 @@ public class ServiceCompletion(
             // absents des membres d'un String) ; la redéfinition la plus
             // DÉRIVÉE gagne (la collecte va du type vers les ancêtres et
             // le dédoublonnage garde la première occurrence).
-            for (typeCurrent in TypeAttendu.hierarchyComplete(reference)) {
+            val hierarchy = TypeAttendu.hierarchyComplete(reference)
+            // CHANTIER A (plan de parité Java) : le rang du déclarant dans
+            // la chaîne — le membre de SA classe (rang 0) précède celui du
+            // supertype ; Object (le fond de chaîne) porte le poids
+            // d'appelable LE PLUS LOURD (4) et sa distance propre.
+            val distanceObject = hierarchy.indexOfFirst {
+                try {
+                    "java.lang.Object" == String(it.qualifiedPackageName()) + "." + String(it.sourceName())
+                } catch (_: Exception) {
+                    false
+                }
+            }.let { if (it < 0) hierarchy.size else it }
+            for ((rank, typeCurrent) in hierarchy.withIndex()) {
                 pointOfControl() // V-F1 : coupure fine par ancêtre balayé
+                // CHANTIER A : le poids d'appelable du déclarant — membre
+                // propre (0) < hérité (2) < `java.lang.Object` (4).
+                val callable = when {
+                    rank == 0 -> 0
+                    rank >= distanceObject -> 4
+                    else -> 2
+                }
                 for (field in fieldsOrInherited(typeCurrent)) {
                     if (static && !field.isStatic()) continue
                     if (!static && field.isStatic()) continue
@@ -413,6 +519,13 @@ public class ServiceCompletion(
                                 label = String(field.name),
                                 nature = NatureItem.FIELD,
                                 detail = ReadAst.readable(field.type),
+                                poidsAppelable = callable,
+                                distanceRecepteur = rank,
+                                deprecie = try {
+                                    field.isDeprecated() || field.isViewedAsDeprecated()
+                                } catch (_: Exception) {
+                                    false
+                                },
                             ),
                             typeExpression = try {
                                 field.type
@@ -438,6 +551,13 @@ public class ServiceCompletion(
                                 label = String(method.selector),
                                 nature = NatureItem.METHOD,
                                 detail = signature(method),
+                                poidsAppelable = callable,
+                                distanceRecepteur = rank,
+                                deprecie = try {
+                                    method.isDeprecated() || method.isViewedAsDeprecated()
+                                } catch (_: Exception) {
+                                    false
+                                },
                             ),
                             typeExpression = try {
                                 method.returnType
@@ -565,7 +685,121 @@ public class ServiceCompletion(
                 items.add(itemType(entry.nameSimple, entry.fqcn, autoImport = entry.fqcn))
             }
         }
+        // CHANTIER E (plan de parité Java §5-E) : à `new |` avec type
+        // ATTENDU, les SOUS-CLASSES INSTANCIABLES de la hiérarchie de
+        // l'attendu — `Foo x = new |` propose les classes CONCRÈTES du
+        // dessous de Foo, JAMAIS Foo abstrait ni une interface. La marche
+        // des BINDINGS ECJ (aucun index neuf), le filtre instanciable, la
+        // compatibilité DOMINANTE (0 — type-compatible par construction),
+        // cap 24, auto-import à l'insertion quand le paquet n'est pas le
+        // nôtre. Un type DÉJÀ servi par la liste visible garde SA place —
+        // il est TAMPPONNÉ de la compatibilité dominante, jamais dupliqué.
+        if (context.filter == FilterGrammatical.INSTANCIABLES_ONLY) {
+            for (marche in sousClassesInstantiables(context)) {
+                val fqcn = marche.detail
+                val existant = items.firstOrNull { it.detail == fqcn }
+                if (existant != null) {
+                    val indice = items.indexOf(existant)
+                    items[indice] = existant.copy(compatibility = 0)
+                } else {
+                    items.add(marche)
+                }
+            }
+        }
         return filterGrammatically(items, context.filter)
+    }
+
+    /**
+     * Les SOUS-CLASSES INSTANCIABLES du type attendu (chantier E) : les
+     * types des PAQUETS PERTINENTS du caret (paquet courant, paquets des
+     * imports de l'unité, paquets des types attendus) sont sondeés par
+     * binding mémoïsé — un type est retenu s'il est INSTANCIABLE (concret,
+     * non interface) ET sous-type d'un type attendu, avec la
+     * compatibilité dominante 0, l'auto-import hors paquet courant et le
+     * cap [CAP_SOUS_CLASSES]. Aucun index neuf : la marche des BINDINGS
+     * ECJ (`hierarchyComplete` du candidat contient l'attendu).
+     */
+    private fun sousClassesInstantiables(context: ContextCompletion): List<ItemCompletion> {
+        if (context.unionAttendus.isEmpty()) return emptyList()
+        val items = mutableListOf<ItemCompletion>()
+        val vus = HashSet<String>()
+        val paquets = HashSet<String>()
+        context.pkgCurrent?.let { paquets.add(it) }
+        for (fqcn in context.importsFqcn) {
+            if (fqcn.endsWith(".*")) paquets.add(fqcn.removeSuffix(".*")) else paquets.add(fqcn.substringBeforeLast('.', ""))
+        }
+        for (attendu in context.unionAttendus) {
+            ReadAst.readable(attendu)?.let { paquets.add(it.substringBeforeLast('.', "")) }
+        }
+        for (pkg in paquets) {
+            val entrees = try {
+                environmentProvider().registry.typesDirects(pkg)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            for (entree in entrees) {
+                pointOfControl() // V-F1 : coupure fine par paquet sondé
+                if (items.size >= CAP_SOUS_CLASSES) return items
+                if (!vus.add(entree.fqcn)) continue
+                val binding = bindingOfMemo(entree.fqcn) ?: continue
+                // CHANTIER E : la comparaison par FQCN, JAMAIS par identité
+                // — l'attendu vit dans l'arbre de l'UNITÉ, le binding du
+                // candidat dans la SONDE : deux mondes ECJ, le même type.
+                val attenduConcerne = context.unionAttendus.any { attendu ->
+                    if (attendu !is ReferenceBinding) return@any false
+                    val nomAttendu = ReadAst.readable(attendu) ?: return@any false
+                    TypeAttendu.hierarchyComplete(binding).any { ancetre ->
+                        ReadAst.readable(ancetre) == nomAttendu
+                    }
+                }
+                if (!attenduConcerne) continue
+                if (binding.isInterface()) continue
+                if (estAbstract(binding)) continue
+                items.add(
+                    ItemCompletion(
+                        label = entree.nameSimple,
+                        nature = NatureItem.CLASSE,
+                        detail = entree.fqcn,
+                        compatibility = 0,
+                        // CHANTIER A : le signal en-portée — le type du
+                        // paquet courant ne demande pas d'import.
+                        enPortee = pkg == (context.pkgCurrent ?: pkg),
+                        autoImportFqn = if (pkg == context.pkgCurrent) null else entree.fqcn,
+                    ),
+                )
+            }
+        }
+        return items
+    }
+
+    /** Vrai ssi la classe est abstraite (défensif — binding incomplet toléré). */
+    private fun estAbstract(type: ReferenceBinding): Boolean = try {
+        type.isAbstract()
+    } catch (_: Exception) {
+        true // incompréhensible : ne pas proposer (honnête)
+    }
+
+    /**
+     * L'abstractness d'un type par FQCN (chantier E) : la sonde du binding
+     * MÉMOÏSÉ — null (inconnu) ne filtre PAS (le registre a déjà parlé
+     * pour les binaires ; un faux positif y est moins probable qu'un
+     * silence de sonde froide sur le chemin de frappe).
+     */
+    private fun estAbstractFqcn(fqcn: String): Boolean {
+        val binding = bindingOfMemo(fqcn) ?: return false
+        return estAbstract(binding)
+    }
+
+    /** Vrai ssi le type est joignable depuis le paquet du caret (public ou même paquet). */
+    private fun estJoignable(type: ReferenceBinding, context: ContextCompletion): Boolean {
+        val fqcn = ReadAst.readable(type) ?: return false
+        val pkg = fqcn.substringBeforeLast('.', "")
+        if (pkg == context.pkgCurrent) return true
+        return try {
+            type.isPublic()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Item de type (kind par genre binaire lu à la demande, marqueur annotation). */
@@ -585,6 +819,11 @@ public class ServiceCompletion(
             nature = nature,
             detail = fqcn,
             autoImportFqn = autoImport,
+            // CHANTIER A (plan de parité Java) : le signal EN PORTÉE — un
+            // type qui exige un import se classe APRÈS le type déjà
+            // visible sans import ; les types visibles (autoImport null)
+            // restent neutres.
+            enPortee = autoImport == null,
         )
     }
 
@@ -653,7 +892,11 @@ public class ServiceCompletion(
                 FilterGrammatical.CLASSES_ONLY -> kind == KindType.CLASSE || kind == KindType.CLASS_ABSTRACT
                 FilterGrammatical.INTERFACES_ONLY -> kind == KindType.INTERFACE
                 FilterGrammatical.THROWABLES_ONLY -> throwable
-                FilterGrammatical.INSTANCIABLES_ONLY -> kind == KindType.CLASSE
+                // CHANTIER E : à `new`, l'abstraite est refusée AUSSI par
+                // binding vivant — le registre ne connaît les flags que des
+                // BINAIRES ; les types du PROJET (sources) se sondent par
+                // la résolution mémoïsée.
+                FilterGrammatical.INSTANCIABLES_ONLY -> kind == KindType.CLASSE && !estAbstractFqcn(fqcn)
                 FilterGrammatical.ANNOTATIONS_ONLY -> kind == KindType.ANNOTATION
                 null -> true
             }
@@ -686,7 +929,13 @@ public class ServiceCompletion(
                 TypeAttendu.compatibility(type, context.unionAttendus)
             },
         )
-        for (word in ReadAst.WORDS_KEYS) {
+        // CHANTIER C (plan de parité Java — mots-clés par position) : le
+        // jeu de CODE sondé sur l'arbre original (les portes break/continue
+        // ne s'ouvrent QUE dans une boucle — break aussi dans un switch) ;
+        // l'arbre est MUET (pas encore parsé) : le jeu de base, portes
+        // fermées — honnête.
+        val wordsCode = MotsClesPosition.code(treeOriginal(path, source), offset)
+        for (word in wordsCode) {
             items.add(ItemCompletion(word, NatureItem.WORD_KEY))
         }
         // V-C3 (fiche C-04 T1) : les constantes du TYPEDEF visé voyagent en
@@ -707,6 +956,151 @@ public class ServiceCompletion(
             items.addAll(typesOfProject(context))
         }
         return items
+    }
+
+    /**
+     * Le contexte DYNAMIQUE des gabarits (chantier D du plan de parité
+     * Java) : la méthode englobante du caret (nom + paramètres) et la
+     * classe englobante (nom simple) — par BALAYAGE TEXTUEL des
+     * accolades, jamais par l'arbre : le caret vit dans du code EN
+     * COURS DE FRAPPE (identifiants nus, points orphelins) et l'arbre
+     * original est en recovery (méthodes fautives que la traversée
+     * saute) ; le texte, lui, ne ment jamais sur la STRUCTURE
+     * ACADÉMIQUE (profondeur d'accolades et signature).
+     */
+    private fun contexteGabarits(
+        path: String,
+        source: String,
+        offset: Int,
+    ): jo.forge.lsp.engine.java.templates.ContexteGabarits? {
+        // 1. La signature de la méthode englobante (null en corps de classe —
+        //    l'accolade du CORPS DE CLASSE ne porte pas de parenthèse de
+        //    signature avant elle : le balayage la rejette honnêtement).
+        val signature = signatureMethodeEnglobante(source, offset)
+        // 2. Le nom de la classe englobante : le dernier `class Nom` AVANT
+        //    le caret (en corps de classe comme en corps de méthode).
+        val nomClasse = nomClasseEnglobante(source, offset) ?: return null
+        return jo.forge.lsp.engine.java.templates.ContexteGabarits(
+            methodName = signature?.first,
+            parameters = signature?.second ?: emptyList(),
+            className = nomClasse,
+        )
+    }
+
+    /**
+     * La signature (nom, paramètres) de la méthode englobante par balayage
+     * textuel : remonte depuis le caret jusqu'à l'accolade ouvrante de la
+     * PROFONDEUR du corps, lit la parenthèse fermante qui la précède
+     * (la fin de la liste des paramètres), puis remonte à la parenthèse
+     * ouvrante appariée : le nom est l'identifiant qui précède.
+     */
+    private fun signatureMethodeEnglobante(source: String, offset: Int): Pair<String, List<String>>? {
+        var profondeur = 0
+        var i = offset - 1
+        while (i >= 0) {
+            when (source[i]) {
+                '}' -> profondeur++
+                '{' -> {
+                    profondeur--
+                    if (profondeur < 0) {
+                        // L'accolade ouvrante du CORPS englobant : lire la
+                        // parenthèse fermante qui la précède.
+                        val corps = i
+                        val j = parentheseFermanteAvant(source, corps) ?: return null
+                        return signatureOf(source, j)
+                    }
+                }
+                '"', '\'' -> i = debutLitteral(source, i)
+            }
+            i--
+        }
+        return null
+    }
+
+    /** La parenthèse fermante d'une liste de paramètres juste AVANT l'offset. */
+    private fun parentheseFermanteAvant(source: String, offset: Int): Int? {
+        var i = offset - 1
+        while (i >= 0 && source[i].isWhitespace()) i--
+        if (i < 0 || source[i] != ')') return null
+        return i
+    }
+
+    /** Le nom et les paramètres depuis la position d'une `)` de signature. */
+    private fun signatureOf(source: String, fermante: Int): Pair<String, List<String>>? {
+        var profondeur = 0
+        var i = fermante
+        while (i >= 0) {
+            when (source[i]) {
+                ')' -> profondeur++
+                '(' -> {
+                    profondeur--
+                    if (profondeur == 0) {
+                        val parametres = parametresOf(source.substring(i + 1, fermante))
+                        var k = i - 1
+                        while (k >= 0 && source[k].isWhitespace()) k--
+                        val finNom = k
+                        while (k >= 0 && (source[k].isLetterOrDigit() || source[k] == '_' || source[k] == '$')) k--
+                        if (finNom <= k) return null
+                        val nom = source.substring(k + 1, finNom + 1)
+                        // Un nom de MÉTHODE : pas un mot-clé de structure.
+                        if (nom in WORDS_CLES_STRUCTURE) {
+                            return null
+                        }
+                        return nom to parametres
+                    }
+                }
+                '"', '\'' -> i = debutLitteral(source, i)
+            }
+            i--
+        }
+        return null
+    }
+
+    /** Les noms des paramètres d'une liste textuelle « Type nom, … ». */
+    private fun parametresOf(liste: String): List<String> {
+        if (liste.isBlank()) return emptyList()
+        return liste.split(',')
+            .map { parametre ->
+                val token = parametre.trim().split(Regex("\\s+")).lastOrNull { it.isNotEmpty() }
+                if (token != null && token.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*")) && token !in WORDS_CLES_MOTS) {
+                    token
+                } else {
+                    null
+                }
+            }
+            .filterNotNull()
+    }
+
+    /** Mots-clés de structure : une parenthèse `if (…)` n'est pas une signature. */
+    private val WORDS_CLES_STRUCTURE: Set<String> = setOf(
+        "if", "for", "while", "switch", "catch", "synchronized", "do", "new", "return", "try",
+    )
+
+    /** Mots-clés qui ne sont jamais des noms de paramètres. */
+    private val WORDS_CLES_MOTS: Set<String> = setOf(
+        "final", "var", "boolean", "byte", "char", "short", "int", "long", "float", "double", "void",
+    )
+
+    /** Le début d'un littéral (chaîne ou caractère) qui ENGLEOBE l'offset. */
+    private fun debutLitteral(source: String, offset: Int): Int {
+        var i = offset - 1
+        while (i >= 0) {
+            if (source[i] == source[offset] && (i == 0 || source[i - 1] != '\\')) return i - 1
+            i--
+        }
+        return offset
+    }
+
+    /** Le nom de la classe englobante : le `class Nom` dont l'accolade ouvre le caret. */
+    private fun nomClasseEnglobante(source: String, offset: Int): String? {
+        var meilleur: String? = null
+        val regexClass = Regex("\\b(?:class|interface|enum|record)\\s+([A-Za-z_$][A-Za-z0-9_$]*)")
+        for (m in regexClass.findAll(source)) {
+            if (m.range.first < offset) {
+                meilleur = m.groupValues[1]
+            }
+        }
+        return meilleur
     }
 
     /** Inventaire du fichier courant (complétion instantanée N1 réutilisée sur l'arbre original). */
@@ -756,6 +1150,12 @@ public class ServiceCompletion(
         items.addAll(stubsOfDeclaration(context))
         // Les types restent proposés en corps de classe (déclarations imbriquées).
         items.addAll(types(context.copy(kind = KindContext.TYPE, filter = null)))
+        // CHANTIER C (plan de parité Java — C2) : les MOTS-CLÉS du corps de
+        // classe (modificateurs, déclarations imbriquées, void, primitives) —
+        // le corps de classe n'en proposait AUCUN.
+        for (word in MotsClesPosition.CORPS_CLASSE) {
+            items.add(ItemCompletion(word, NatureItem.WORD_KEY))
+        }
         return items
     }
 
@@ -1072,6 +1472,10 @@ public class ServiceCompletion(
                                 nature = NatureItem.FIELD,
                                 detail = fqcn,
                                 importStaticFqn = "$fqcn.${String(field.name)}",
+                                // CHANTIER A : le membre statique du SECOND
+                                // appel exige un import statique — il se
+                                // classe APRÈS le déjà visible.
+                                enPortee = false,
                             ),
                             typeExpression = try {
                                 field.type
@@ -1090,6 +1494,8 @@ public class ServiceCompletion(
                                 nature = NatureItem.METHOD,
                                 detail = signature(method),
                                 importStaticFqn = "$fqcn.${String(method.selector)}",
+                                // CHANTIER A : idem champ statique ci-dessus.
+                                enPortee = false,
                             ),
                             typeExpression = try {
                                 method.returnType
@@ -1359,6 +1765,9 @@ public class ServiceCompletion(
 
         /** Types porteurs énumérés pour les imports STATIQUES (fiche C-08 D2). */
         private const val MAX_TYPES_STATIC: Int = 6
+
+        /** Cap des sous-classes instanciables proposées à `new` (chantier E). */
+        private const val CAP_SOUS_CLASSES: Int = 24
 
         /**
          * PANNEAU java.lang des porteurs statiques (fiche C-08 D2 — l'exemple

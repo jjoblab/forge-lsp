@@ -75,7 +75,14 @@ class Fiche002ChainedLambdaHintsTest {
         assertTrue(chaining.none { it.paddingDroit }, "paddingRight ≠ TRUE")
         // Aucun autre indice ne pollue la fixture (aucun var, aucun appel
         // de méthode source à arguments — StringBuilder est binaire).
-        assertEquals(2, indices.size, "la fixture ne porte QUE les 2 hints de chaînage : $indices")
+        // CHANTIER H2 (plan de parité Java) : depuis les sources attachées,
+        // les appels BINAIRES reçoivent AUSSI leurs hints de paramètres
+        // (VRAIS noms) — le golden éprouve les hints de CHAÎNAGE purs.
+        val chainage = indices.filter { it.kind == KindIndex.TYPE }
+        assertEquals(2, chainage.size, "la fixture porte les 2 hints de chaînage : $indices")
+        for (parametre in indices.filter { it.kind == KindIndex.PARAMETER }) {
+            assertTrue(!parametre.label.startsWith("arg"), "jamais de faux nom : ${parametre.label}")
+        }
     }
 
     @Test

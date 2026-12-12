@@ -60,14 +60,22 @@ class Fiche030VarTypeHintsTest {
     @Test
     fun complexInitializerGetsRealType() {
         // « var s = String.valueOf(42); » — le type vient du BINDING de
-        // l'appel, pas du texte.
+        // l'appel, pas du texte. CHANTIER H2 (plan de parité Java) : depuis
+        // les sources attachées, l'appel BINAIRE reçoit AUSSI son hint de
+        // paramètre (« i: » de valueOf) — le golden le compte.
         val source = sourceWith("var s = String.valueOf(42);")
         val indices = indices(source)
-        assertEquals(1, indices.size, "exactement un hint : $indices")
-        val hint = indices[0]
+        val hintsType = indices.filter { it.kind == KindIndex.TYPE }
+        assertEquals(1, hintsType.size, "exactement un hint de TYPE : $indices")
+        val hint = hintsType[0]
         assertEquals(": String", hint.label, "type réel de l'appel")
         assertEquals(endName(source, "s"), hint.offset, "ancre en fin du nom « s »")
         assertEquals(KindIndex.TYPE, hint.kind)
+        // Le hint de paramètre binaire, s'il vit, porte le VRAI nom des
+        // sources (jamais arg0).
+        for (parametre in indices.filter { it.kind == KindIndex.PARAMETER }) {
+            assertTrue(!parametre.label.startsWith("arg"), "jamais de faux nom : ${parametre.label}")
+        }
     }
 
     @Test

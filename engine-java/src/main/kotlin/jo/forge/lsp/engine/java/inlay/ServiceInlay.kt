@@ -86,9 +86,30 @@ public object ServiceInlay {
      * @param source le texte source dans le système de l'arbre.
      * @return les indices (non triés — contrat de désordre documenté).
      */
-    public fun indices(tree: CompilationUnitDeclaration?, source: String): List<IndexInlay> {
+    public fun indices(tree: CompilationUnitDeclaration?, source: String): List<IndexInlay> =
+        indices(tree, source, null)
+
+    /**
+     * Indices inlay de l'unité, avec les VRAIS NOMS des paramètres des
+     * appels BINAIRES (chantier H2 du plan de parité Java — §5-H2) : les
+     * sources attachées du classpath portent les déclarations réelles
+     * (`parametresMethod`) — le résolveur les rend ; null = repli sur le
+     * SILENCE historique des binaires (fiche 023 : jamais de faux noms).
+     *
+     * @param arbre l'arbre RÉSOLU (bindings vivants).
+     * @param source le texte source dans le système de l'arbre.
+     * @param nomsReels le résolveur des noms de paramètres des BINAIRES
+     *   (fqcn du déclarant, sélecteur, arité) — null si les sources
+     *   attachées sont muettes.
+     * @return les indices (non triés — contrat de désordre documenté).
+     */
+    public fun indices(
+        tree: CompilationUnitDeclaration?,
+        source: String,
+        realNames: ((fqcn: String, selector: String, arity: Int) -> List<String>?)?,
+    ): List<IndexInlay> {
         if (tree == null) return emptyList()
-        val parameters = CollectorParameters()
+        val parameters = CollectorParameters(realNames)
         ReadAst.traverseResilient(tree, parameters)
         val types = CollectorTypes(source)
         ReadAst.traverseResilient(tree, types)
@@ -106,23 +127,41 @@ public object ServiceInlay {
      * Passe 1 : indices de noms de paramètres aux sites d'appel — un
      * « nom: » par argument, ancré au DÉBUT de l'argument.
      */
-    private class CollectorParameters : VisitorResilient() {
+    private class CollectorParameters(
+        private val realNames: ((fqcn: String, selector: String, arity: Int) -> List<String>?)?,
+    ) : VisitorResilient() {
         val indices = mutableListOf<IndexInlay>()
 
         override fun visitSending(node: MessageSend, scope: org.eclipse.jdt.internal.compiler.lookup.BlockScope?): Boolean {
             val binding = node.binding as? MethodBinding
             if (binding == null || !binding.isValidBinding) return true
             val classe = binding.declaringClass as? ReferenceBinding ?: return true
-            // Binaires : silence — jamais de faux noms (fiche 023).
-            if (classe.isBinaryBinding()) return true
-            val names = binding.parameterNames ?: return true
             val arguments = node.arguments ?: return true
-            if (names.size != arguments.size) return true
+            // CHANTIER H2 (plan de parité Java) : les BINAIRES reçoivent
+            // les VRAIS NOMS des sources attachées quand elles existent —
+            // le repli reste le SILENCE historique (fiche 023 : jamais
+            // de faux noms, jamais arg0/arg1).
+            val names: List<String>? = if (classe.isBinaryBinding()) {
+                val fqcn = runCatching { String(classe.readableName()) }.getOrNull() ?: return true
+                val selector = runCatching { String(binding.selector) }.getOrNull() ?: return true
+                val arity = runCatching { binding.parameters?.size }.getOrNull() ?: -1
+                if (arity < 0) return true
+                val resolveur = realNames ?: return true
+                val retrouves = runCatching { resolveur.invoke(fqcn, selector, arity) }.getOrNull()
+                // L'ARITÉ concordante seule : une surcharge homonyme
+                // d'autre arité ne prête JAMAIS ses noms.
+                if (retrouves != null && retrouves.size == arity) retrouves else null
+            } else {
+                val declares = binding.parameterNames ?: return true
+                if (declares.size != arguments.size) return true
+                declares.map(::String)
+            }
+            if (names == null || names.size != arguments.size) return true
             for (i in arguments.indices) {
                 indices.add(
                     IndexInlay(
                         offset = arguments[i].sourceStart,
-                        label = "${String(names[i])}:",
+                        label = "${names[i]}:",
                         kind = KindIndex.PARAMETER,
                         paddingDroit = true,
                     ),

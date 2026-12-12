@@ -145,6 +145,25 @@ public enum class NatureItem {
  *   second appel (fiche C-08 D2 : `java.lang.Math.asin`) — porte une édition
  *   additionnelle `import static <fqn>;\n` au point d'insertion des imports
  *   (insertion compilable, P6).
+ * @property poidsAppelable le POIDS D'APPELABLE (chantier A du plan de
+ *   parité Java) : membre propre du récepteur (0) < hérité (2) < déclaré
+ *   par `java.lang.Object` (4) — le signal naît à la collecte des membres
+ *   (le binding ECJ porte `declaringClass`), le peseur le lit ; 0 par
+ *   défaut : les items des autres régimes ne se réordonnent pas.
+ * @property distanceRecepteur la DISTANCE AU RÉCEPTEUR (chantier A) :
+ *   l'indice de la classe DÉCLARANTE dans la chaîne de hiérarchie du
+ *   récepteur (0 = SA propre classe, 1 = son supertype direct…) — à poids
+ *   d'appelable égal, le membre le plus proche se propose d'abord.
+ * @property deprecie le membre est DÉPRÉCIÉ (chantier A) : il coule DANS
+ *   SON GROUPE (jamais caché, jamais déclassé hors de son groupe) — le
+ *   signal naît de `isDeprecated()` du binding ECJ.
+ * @property enPortee l'item est DÉJÀ VISIBLE SANS IMPORT (chantier A) :
+ *   vrai par défaut (membres, locales, mots-clés) ; un item d'auto-import
+ *   porte `false` et se classe APRÈS le type déjà visible à égalité.
+ * @property popularite le score de POPULARITÉ du membre pour son récepteur
+ *   (chantier B du plan de parité Java : la table déterministe
+ *   [PopulariteAndroid] — TOP 100, −1 par rang, plancher 1) ; 0 par défaut :
+ *   récepteur inconnu de la table, le peseur se TAIT.
  */
 public data class ItemCompletion(
     public val label: String,
@@ -160,6 +179,11 @@ public data class ItemCompletion(
     public val compatibility: Int = 1,
     public val degrade: Boolean = false,
     public val importStaticFqn: String? = null,
+    public val poidsAppelable: Int = 0,
+    public val distanceRecepteur: Int = 0,
+    public val deprecie: Boolean = false,
+    public val enPortee: Boolean = true,
+    public val popularite: Int = 0,
 )
 
 /**

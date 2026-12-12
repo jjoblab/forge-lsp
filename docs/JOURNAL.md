@@ -1306,6 +1306,306 @@ Avec ce lot, les TROIS analyses prévues (Kotlin, Java, XML) sont
 livrées ; l'exécution suit l'ordre des plans (chantiers Java puis XML,
 le renommage global en attente).
 
+
+## Lot L32 — le chantier A du plan de parité Java : le rangement des membres, les quatre signaux (2026-12-12)
+
+**Le fil** : le premier chantier d'exécution du plan Java (§5-A) —
+l'écart le plus profond consigné par l'analyse (§2.2) : leur chaîne
+compte 13 peseurs (poids d'appelable, distance récepteur, déprécié,
+popularité…) ; notre chaîne Java en comptait 6, et le classement des
+membres vivait de l'ordre de collecte de la hiérarchie. Les QUATRE
+SIGNAUX des chantiers C du plan Kotlin (déjà portés au moteur Kotlin)
+naissent maintenant au moteur Java :
+
+- **A1 LE POIDS D'APPELABLE** : membre propre (0) < hérité (2) <
+  `java.lang.Object` (4) — le rang du déclarant dans la chaîne
+  `hierarchyComplete` du récepteur, calculé à la collecte
+  (`collectMembersRaw`) ; Object repéré par son FQCN, fond de chaîne
+  en son absence (bindings incomplets — honnête).
+- **A2 LA DISTANCE AU RÉCEPTEUR** : l'indice du déclarant dans la
+  chaîne (0 = SA classe) — à poids d'appelable égal, le membre le plus
+  proche se propose d'abord.
+- **A3 LE DÉPRÉCIÉ COULE DANS SON GROUPE** : `isDeprecated()` /
+  `isViewedAsDeprecated()` du binding ECJ (champ ET méthode) — jamais
+  caché, jamais déclassé hors de son groupe.
+- **A4 EN PORTÉE AVANT AUTO-IMPORT** : le signal naît où l'import
+  voyage — `itemType` (l'item d'auto-import porte `enPortee = false`,
+  le type visible reste neutre) et les membres STATIQUES du second
+  appel (fiche C-08 D2) ; les quatre peseurs se TAISENT à signal
+  constant (poids neutre) : les autres régimes ne se réordonnent pas.
+
+La chaîne standard passe de 6 à 10 peseurs : correspondance,
+compatibilité, APPELABLE, DISTANCE, DÉPRÉCIÉ, PORTÉE, nature,
+longueur, alphabétique, statistiques — les quatre nouveaux insérés
+APRÈS compatibilité, AVANT nature (l'ordre du plan §5-A), le contrat
+« lower = higher priority » inchangé (ADR 0012 R1).
+
+Preuves : ChantierARangementSessionTest (5 — sur un récepteur du
+PROJET le champ et la méthode PROPRES devant les HÉRITÉS ; le
+déprécié proposé mais coulant APRÈS les non-dépréciés de son groupe ;
+en complétion de TYPE le type du PAQUET COURANT devant l'AUTO-IMPORT
+de même préfixe ; le test unitaire de chaîne propre < hérité <
+Object avec déprécié et pas-en-portée à leurs places ; la
+NON-RÉGRESSION à signal constant — l'ordre antérieur liftShorter
+puis alphabétique) ; la suite du module ET du serveur VERTE ;
+`checkArchitecture` vert (16 modules).
+
+## Lot L33 — le chantier B du plan de parité Java : la table de popularité Android (2026-12-12)
+
+**Le fil** : le second chantier CRITIQUE du rangement (§5-B) — l'écart
+le plus VISIBLE consigné par l'analyse (§2.2) : la référence embarque
+une TABLE d'environ 180 chaînes de récepteurs qui dit les membres les
+plus attendus ; notre chaîne n'en avait AUCUN signal. La réponse est
+DÉTERMINISTE (pas le ML rejeté G-018) : une table écrite à la main,
+auditable, diffable.
+
+- **B1 LA TABLE** ([PopulariteAndroid]) : 246 chaînes de récepteurs —
+  les vues (TextView, EditText, RecyclerView…), l'Android quotidien
+  (Intent, Bundle, SharedPreferences, Log, Context, Activity,
+  Fragment…), les média (ViewModel, LiveData, Flow…), le réseau
+  (OkHttp, Retrofit, JSONObject…) et le JDK (String, collections,
+  Optional, Stream, fichiers, temps) ; les membres du plus attendu au
+  moins attendu, l'ordre des GUIDES OFFICIELS Android.
+- **B2 LE PESEUR** ([PeseurPopularite]) : inséré après compatibilité,
+  AVANT les signaux du chantier A — TOP = 100, −1 par rang, plancher 1,
+  la première chaîne qui mentionne le nom gagne ; le score naît à la
+  collecte des membres (nom simple du récepteur, tamponné PAR APPEL —
+  le mémo binaire reste intact) et voyage sur l'item.
+- **B3 LE SILENCE SANS TABLE** : récepteur inconnu, membre inconnu de
+  la chaîne, récepteur null → score 0, le peseur rend un poids
+  CONSTANT — la chaîne est l'ancienne à l'identique (non-régression
+  par construction).
+
+La chaîne standard passe de 10 à 11 peseurs : correspondance,
+compatibilité, POPULARITÉ, appelable, distance, déprécié, portée,
+nature, longueur, alphabétique, statistiques.
+
+Preuves : ChantierBPopulariteTest (8 — TOP au premier rang, −1 par
+rang sur TextView et Intent, le plancher, le silence sur récepteur et
+membre inconnus, le poids négatif du peseur, la session : « length »
+populaire DEVANT toString/equals sur un récepteur String, le rang 1
+après le rang 0) ; la table auditée (246 clés uniques, aucun membre
+dupliqué) ; la suite du module ET du serveur VERTES ;
+`checkArchitecture` vert (16 modules).
+
+## Lot L34 — le chantier C du plan de parité Java : les mots-clés par position (2026-12-12)
+
+**Le fil** : le chantier C (§5-C) — l'écart exact du chantier D du plan
+Kotlin : le régime NOM servait le MÊME jeu de mots-clés PARTOUT (55
+uniformes), le corps de classe n'en avait AUCUN, et `brea|` hors
+boucle proposait `break`. La position est un fait de GRAMMAIRE lu sur
+l'arbre, jamais devinée :
+
+- **C1 TOP LEVEL** : existe (v1.1.6) — inchangé ;
+- **C2 CORPS DE CLASSE** ([MotsClesPosition.CORPS_CLASSE]) : les
+  modificateurs de membres (public/private/protected/static/final/
+  abstract/synchronized/native/transient/volatile/strictfp/default),
+  les déclarations imbriquées (class/interface/enum/record), `void`
+  et les primitives — servies par le genre CORPS_CLASSE à côté des
+  stubs d'override et des types ;
+- **C3 CODE** ([MotsClesPosition.code]) : le jeu d'instructions du
+  corps de méthode (if/else/for/while/do/switch/case/default/return/
+  throw/try/catch/finally/synchronized/assert/new/instanceof/this/
+  super/var/final/class/true/false/null/yield + primitives) AVEC LES
+  PORTES : `break`/`continue` SEULEMENT dans une boucle (for/foreach/
+  while/do — `break` aussi dans un switch), la porte remonte la
+  chaîne des nœuds englobants du caret jusqu'aux frontières
+  MÉTHODE/CONSTRUCTEUR/INITIALISEUR/LAMBDA (le saut d'un lambda ne
+  vise JAMAIS la boucle englobante) ; un switch SANS boucle n'ouvre
+  QUE `break` (le `continue` y vise la boucle, pas le switch).
+
+La sonde vit sur l'AR BRE ORIGINAL du cache de parse (comme la sonde
+du type attendu) ; l'arbre muet (pas encore parsé) sert le jeu de
+base PORTES FERMÉES — honnête.
+
+Preuves : ChantierCMotsClesPositionTest (11 — `brea|` propose break
+DANS un for-each et SE TAIT hors boucle, `contin|` propose continue
+dans un while, le switch sans boucle ouvre break et TAIT continue,
+le switch DANS une boucle ouvre continue, le lambda est une FRONTIÈRE
+(break s'y tait), `re|`/`n|` servent return/new, `publ|` en corps de
+classe propose public et JAMAIS break/continue/return, `cla|`/`voi|`
+servent class/void, `fi|` garde final/finally en code) ; la suite du
+module ET du serveur VERTES (aucun golden touché — le préfixe
+dominait déjà) ; `checkArchitecture` vert (16 modules).
+
+## Lot L35 — le chantier D du plan de parité Java : les gabarits élargis (2026-12-12)
+
+**Le fil** : le chantier D (§5-D, petit/très visible) — les 16 gabarits
+vivants couvraient le générique ; il manquait la famille modificateurs,
+les gabarits Android et les impressions de méthode. Le catalogue passe
+de 16 à 31 clés vivantes et de 14 à 22 postfixes :
+
+- **D1 MODIFICATEURS** (`psf`, `psfi`, `psfs`, `prsf`) : POSITION DE
+  MEMBRE de corps de classe — la garde PAR PLACE devient un champ du
+  gabarit ([PositionGabarit]) : jamais proposés en instruction ;
+- **D2 ANDROID** (`logd`, `logi`, `logw`, `loge`, `Toast` en
+  instruction, `logt` en membre) : les gabarits importateurs portent
+  leur édition d'import (android.util.Log / android.widget.Toast —
+  P6, insertion compilable) ; `logt` = le champ TAG par le NOM DE LA
+  CLASSE englobante, COUPÉ À 23 (contrat Android) ;
+- **D3 IMPRESSIONS DE MÉTHODE** (`soutm`, `soutp`) : le contexte
+  DYNAMIQUE [ContexteGabarits] — la méthode englobante du caret (nom +
+  paramètres) sondée par BALAYAGE TEXTUEL des accolades (l'arbre
+  original est en recovery sur la frappe en cours — les offsets ne
+  s'y fieraient pas ; le texte, lui, ne ment jamais sur la structure) ;
+- **D4 CONTRÔLES** (`whilet`, `itli`, `ritar`, `toar`) ;
+- **D5 POSTFIXES** (`field`, `not`, `else`, `instanceof`, `new`,
+  `stream`, `forEach`, `par`) : gardes typées (not/else sur booléen,
+  instanceof/stream sur référence, new sur type résolu), éditions
+  d'import pour stream.
+
+La garde PAR PLACE est RÉCIPROQUE et testée : `psf` jamais en
+instruction, `sout` jamais en corps de classe, `logt` (champ) jamais en
+instruction — l'anti-pollution dans les DEUX sens.
+
+Preuves : ChantierDGabaritsEtendusTest (16 — la famille psf en corps de
+classe et JAMAIS en instruction ; la famille log* au préfixe avec
+l'édition d'import ; le TAG coupé à 23 exactement (classe longue) ;
+soutm/soutp écrivent le nom et les paramètres de la méthode courante ;
+whilet ; les postfixes par/not/else/instanceof/new/stream avec leurs
+gardes) ; la suite du module ET du serveur VERTES (Fiche029 inchangée) ;
+`checkArchitecture` vert (16 modules).
+
+## Lot L36 — le chantier E du plan de parité Java : les sous-classes instanciables à `new` (2026-12-12)
+
+**Le fil** : le chantier E (§5-E) — `Foo x = new |` propose les classes
+CONCRÈTES de la hiérarchie du type attendu, JAMAIS Foo abstrait ni une
+interface. Trois pièces :
+
+- **LE GENRE TYPE DEVIENT SMART** : `enrich` ne remplissait l'union des
+  types attendus que pour NAME/MEMBER/MEMBER_STATIC — TYPE la rejoint
+  (la marche de E dérive de l'attendu `Foo` de la déclaration) ;
+- **LA MARCHE DES SOUS-TYPES** ([sousClassesInstantiables]) : les types
+  des PAQUETS PERTINENTS du caret (paquet courant, paquets des imports,
+  paquets des attendus) sont sondés par binding mémoïsé — un type est
+  retenu s'il est INSTANCIABLE (concret, non interface) et que sa
+  hiérarchie CONTIENT un attendu. La comparaison est par FQCN, JAMAIS
+  par identité : l'attendu vit dans l'arbre de l'unité, le candidat
+  dans la sonde — deux mondes ECJ, le même type. Cap 24, compatibilité
+  DOMINANTE 0, auto-import hors paquet courant, AUCUN index neuf ;
+- **LE FILTRE INSTANCIABLES_ONLY RENFORCÉ** : l'abstraite est refusée
+  AUSSI par binding vivant (`estAbstractFqcn`) — le registre ne
+  connaît les flags que des binaires, les types du PROJET (sources)
+  se sondent par résolution mémoïsée.
+
+Un type DÉJÀ servi par la liste visible garde SA place : il est
+TAMPONNÉ de la compatibilité dominante, jamais dupliqué.
+
+Preuves : ChantierESousClassesNewTest (4 — Bar/Baz concrètes proposées
+avec compat 0, UNE SEULE fois chacune ; Foo abstraite et Qux
+(abstraite sans implémentation) JAMAIS ; le `new Bar()|` COMPLET ne
+re-propos pas la marche hors de sa place) ; la suite du module ET du
+serveur VERTES ; `checkArchitecture` vert (16 modules).
+
+## Lot L37 — le chantier F du plan de parité Java : le lint des permissions et les correctifs NewApi (2026-12-12)
+
+**Le fil** : le chantier F (§5-F) — le moteur avait `ControlNewApi` (NewApi
++ InlinedApi + ObsoleteSdkInt avec échappatoires @RequiresApi/@TargetApi et
+garde SDK_INT) ; il manquait le reste.
+
+- **F1 `ControlMissingPermission`** : provenance lint, sévérité warning.
+  L'exigence se lit du BINDING (l'annotation `@RequiresPermission` voyage
+  dans le fichier de classe du SDK — `getElementValuePairs()`, les noms
+  `android.permission.*` des valeurs). Le MANIFESTE porte le contrat :
+  `ContractAndroidEngine.declaredPermissions` (nouvelle pièce — les
+  `<uses-permission>` lus par le dérivateur disque) ; gardes : la
+  permission DÉCLARÉE (silence), `@RequiresPermission` sur la méthode
+  englobante (le transfert d'exigence), `@SuppressLint("MissingPermission")`,
+  la VÉRIFICATION runtime (`checkSelfPermission`/`enforcePermission` —
+  scan handled de la méthode). SANS manifeste (contrat muet) :
+  silence honnête.
+- **F2 le correctif `@RequiresApi(N)`** (quickfix.requiresApi) : l'annotation
+  sur la méthode englobante, l'import androidx.annotation en édition ;
+- **F3 le correctif « surround with if (SDK_INT >= N) »** (quickfix.sdkInt) :
+  l'enveloppe de l'INSTRUCTION porteuse, l'import android.os.Build.
+
+F2/F3 marchent sur l'ARGUMENT STRUCTURÉ : le signalement NewApi porte
+désormais le niveau N en argument 0 (`ReporterInspection.signal` étendu
+aux arguments) — JAMAIS du message localisé (fiche 065). La famille
+NEW_API_LINT (alias nommé « NewApi » — le code de l'inspection, PAS un
+ID ecj) route les deux correctifs.
+
+Le catalogue des inspections passe de 15 à 16 (golden du test profil
+mis à jour — l'intention « le profil coupe ou abaisse, jamais monte en
+erreur » est intacte).
+
+Preuves : ChantierFPermissionNewApiTest (6 — l'appel exigeant une
+permission non déclarée vs la permission DÉCLARÉE ; le SILENCE sans
+manifeste ; l'argument structuré « 17 » du NewApi ; le correctif
+@RequiresApi(17) avec son édition d'annotation ; l'enveloppe
+if (SDK_INT >= 17) PORTANT l'instruction originale) ; la suite du
+module ET du serveur VERTES ; `checkArchitecture` vert (16 modules).
+
+## Lot L38 — le chantier G du plan de parité Java : le correctif « changer le type de la variable » (2026-12-12)
+
+**Le fil** : le chantier G (§5-G) — TYPE_MISMATCH ne proposait que le
+cast ; la référence propose AUSSI le remplacement du type DÉCLARÉ par
+le type de l'expression. La famille `quickfix.changeType` naît :
+
+- **LE TYPE DE L'EXPRESSION** : l'argument 0 du diagnostic ecj (« cannot
+  convert from {0} to {1} » — {0} est le type de l'expression), posé en
+  nom SIMPLE SANS paramètres génériques (`java.util.List<java.lang.String>`
+  → `List`) — le type déclaré d'une locale ne se pose jamais en FQN ;
+- **LA DÉCLARATION FAUTIVE** : la plage du diagnostic vit dans
+  l'INITIALISEUR (l'expression fautive) — le `=` la PRÉCÈDE, le remonte
+  s'y arrête (les `==`/`<=`/`>=` ne sont pas des affectations), le
+  frontière `;`/accolade AVANT le `=` dit « affectation ordinaire, pas
+  une déclaration » — le correctif se tait honnêtement ;
+- **LA GARDE `var`** : le type déduit ne se remplace JAMAIS — le
+  correctif se tait sur `var` (prouvé par diagnostic synthétique de la
+  même plage).
+
+Le cast RESTE proposé à côté : les deux gestes vivent ensemble, le
+choix est à l'utilisateur.
+
+Preuves : ChantierGChangeTypeTest (4 — le type déclaré `String`
+remplacé par `int` avec l'édition sur SA plage exacte, le cast à
+côté, le silence sur `var`, le nom simple du type générique) ; la
+suite du module ET du serveur VERTES ; `checkArchitecture` vert
+(16 modules).
+
+## Lot L39 — le chantier H du plan de parité Java : les petits écarts de complétion (2026-12-12)
+
+**Le fil** : le chantier H (§5-H) — les DEUX petits écarts de l'analyse
+§2.1 ; avec lui, les HUIT chantiers du plan Java (A→H) SONT EXÉCUTÉS.
+
+- **H1 LES MEMBRES DE TABLEAU** ([membersOfArray]) : `arr.|` propose
+  `length` (champ int, la compatibilité se lit par le NOM de l'attendu
+  — int/long/short/byte/char), `clone()` (retour le type du tableau)
+  et les méthodes PUBLIQUES d'Object (toString, equals, hashCode…)
+  lues par la sonde mémoïsée de java.lang.Object — le binding
+  ArrayBinding est MUET côté ECJ (availableMethods y rend vide), la
+  famille se construit à la main, le JLS la fixe ;
+- **H2 LES VRAIS NOMS DES BINAIRES** : [SourcesAttachees.parametresMethode]
+  localise la déclaration `selector(…)` dans la source du type
+  déclarant (canal src.zip du JDK / sources du SDK), lit la liste des
+  paramètres MOT À MOT (virgules de niveau 0 — les génériques
+  tolérés), rend le DERNIER identifiant de chaque paramètre (le nom).
+  L'ARITÉ concordante seule : une surcharge homonyme d'autre arité ne
+  prête JAMAIS ses noms. Branché dans l'INLAY (CollectorParameters —
+  les binaires recevaient le SILENCE, fiche 023) et l'AIDE DE
+  SIGNATURE (candidate) — jamais de faux noms arg0/arg1, le repli
+  sans canaux reste le silence historique.
+
+LES GOLDENS ADAPTÉS (le comportement change VOLONTAIREMENT — les
+sources attachées du banc JDK sont actives, les binaires reçoivent
+leurs VRAIS noms) : fiche 030 (le hint de TYPE reste unique, le hint
+de paramètre binaire se compte EN PLUS, jamais arg0) ; fiche 002 (les
+hints de CHAÎNAGE purs restent 2, les paramètres binaires en plus,
+jamais arg0).
+
+Preuves : ChantierHArrayEtNomsTest (4 — length/clone/toString/equals
+sur `String[]|`, length champ int sur `int[]|`, l'inlay binaire sans
+faux nom, l'aide de signature binaire sans arg0/arg1) ; les goldens
+030/002 adaptés ; la suite du module ET du serveur VERTES ;
+`checkArchitecture` vert (16 modules).
+
+Avec ce lot, L'EXÉCUTION DU PLAN JAVA EST COMPLÈTE : les HUIT
+chantiers A→H poussés, chacun par son commit, la discipline tenue
+(annonce, preuve par test, journal, checkArchitecture, un chantier
+par poussée).
+
+
 ## Lot L32 — le chantier A du plan de parité XML : la garde data-binding (2026-12-12)
 
 **Le fil** : le plan XML §5-A — le BUG d'asymétrie : l'exemption de

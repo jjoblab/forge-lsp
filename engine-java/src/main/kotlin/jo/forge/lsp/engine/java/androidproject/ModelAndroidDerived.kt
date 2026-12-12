@@ -83,6 +83,7 @@ public object ModelAndroidDerived {
             compileSdk = compileSdk,
             directoriesRes = directoriesResFinal.distinct(),
             manifest = manifest,
+            declaredPermissions = manifest?.let { lirePermissionsManifest(it) } ?: emptyList(),
             viewBinding = extractBooleen(textBuild, setOf("viewBinding", "isViewBinding")),
             dataBinding = extractBooleen(textBuild, setOf("dataBinding", "isDataBinding")),
             buildConfig = extractBooleen(textBuild, setOf("buildConfig", "isBuildConfig")),
@@ -133,6 +134,22 @@ public object ModelAndroidDerived {
     /** Le manifest principal du module (src/main/AndroidManifest.xml). */
     private fun findManifest(directoryModule: Path): Path? =
         directoryModule.resolve("src/main/AndroidManifest.xml").takeIf { Files.isRegularFile(it) }
+
+    /**
+     * Les permissions DÉCLARÉES du manifeste (chantier F du plan de parité
+     * Java) : les `android:name` des `<uses-permission>` — tolérant (le
+     * manifeste se lit sans parseur XML, les attributs vivent sur UNE
+     * ligne chacun) ; vide honnête si illisible.
+     */
+    internal fun lirePermissionsManifest(manifest: Path): List<String> =
+        try {
+            READER_PERMISSION.findAll(Files.readString(manifest, Charsets.UTF_8))
+                .map { it.groupValues[1] }
+                .distinct()
+                .toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
 
     /** Le `package="…"` du manifest (AGP < 8 — repli namespace). */
     private fun lirePackageManifest(manifest: Path): String? =
@@ -252,6 +269,9 @@ public object ModelAndroidDerived {
             .replace(Regex("//[^\n]*"), " ")
 
     private val READER_PACKAGE = Regex("package\\s*=\\s*\"([^\"]+)\"")
+
+    /** Les `android:name` des `<uses-permission>` du manifeste. */
+    private val READER_PERMISSION = Regex("<uses-permission\\s+[^>]*android:name\\s*=\\s*\"([^\"]+)\"")
 
     private val PATTERN_BLOC_ANDROID = Regex("""\bandroid\s*\{""")
 }
