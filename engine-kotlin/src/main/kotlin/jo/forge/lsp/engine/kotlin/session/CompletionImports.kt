@@ -59,7 +59,7 @@ internal object CompletionImports {
         // Java : « dominants sur les seuls types directs »).
         for (subPkg in viewJvm.subPkgsDirects(parent)) {
             val nameSimple = subPkg.substringAfterLast('.')
-            if (prefix.isNotEmpty() && !nameSimple.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !nameSimple.startsWith(prefix, ignoreCase = true)) continue
             proposals[nameSimple] = ProposalKotlin(
                 label = nameSimple,
                 nature = NatureProposalKotlin.PKG,
@@ -71,7 +71,7 @@ internal object CompletionImports {
         // en détail ET en import éditable).
         for (fqcn in viewJvm.typesInPkg(parent)) {
             val nameSimple = fqcn.substringAfterLast('.')
-            if (prefix.isNotEmpty() && !nameSimple.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !nameSimple.startsWith(prefix, ignoreCase = true)) continue
             if (nameSimple in proposals) continue
             proposals[nameSimple] = ProposalKotlin(
                 label = nameSimple,

@@ -233,7 +233,7 @@ internal class IndexCallablesKotlin : ViewCallables {
         }
         val rendered = mutableListOf<String>()
         while (low < names.size && rendered.size < limit) {
-            if (!names[low].startsWith(prefix)) break
+            if (!names[low].startsWith(prefix, ignoreCase = true)) break
             rendered.add(names[low])
             low++
         }
@@ -267,7 +267,7 @@ internal class IndexCallablesKotlin : ViewCallables {
         }
         val rendered = mutableListOf<CallableKotlin>()
         while (low < names.size && rendered.size < limit) {
-            if (!names[low].name.startsWith(prefix)) break
+            if (!names[low].name.startsWith(prefix, ignoreCase = true)) break
             rendered.add(names[low])
             low++
         }

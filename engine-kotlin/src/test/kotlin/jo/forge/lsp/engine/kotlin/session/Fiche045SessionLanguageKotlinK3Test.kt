@@ -527,7 +527,7 @@ class Fiche045SessionLanguageKotlinK3Test {
     }
 
     @Test
-    fun `definition---target-classpath,-list-vide-(D3-documenté)`() {
+    fun `definition---target-classpath,-la-facade-du-jar-porteur-(chantier-jour-2)`() {
         val session = session(jars = listOf(jarAndroid(), jarStdlib()))
         val source =
             """
@@ -538,12 +538,23 @@ class Fiche045SessionLanguageKotlinK3Test {
         val uri = "file:///classpath.kt"
         session.open(uri, source)
         // `creer` est une fonction du PROJET → definition locale ; la
-        // cible TYPE (TextView) elle-même rend vide : pas d'URI de
-        // bibliothèque (D3 documenté).
+        // cible TYPE (TextView) : la FAÇADE DU JAR porteur (chantier jour 2).
         val definitions = session.definition(uri, source.indexOf("creer()") + 1)
         assertEquals(uri, definitions.single().uri)
+        // Chantier du jour 2 (2026-12-12) : un TYPE du classpath rend
+        // désormais la FAÇADE DE FICHIER du jar porteur (l'étape 5-bis de
+        // NavigationDocuments — le terrain : « les goto ne fonctionnent
+        // toujours pas » ; ComponentActivity ne répondait rien). Le D3
+        // documenté d'avant se retire — la navigation des types vit.
         val onType = session.definition(uri, source.indexOf("TextView") + 1)
-        assertTrue(onType.isEmpty(), "une cible classpath rend une liste vide (D3)")
+        assertTrue(
+            onType.isNotEmpty(),
+            "une cible classpath rend la façade du jar porteur (chantier jour 2)",
+        )
+        assertTrue(
+            onType.first().uri.startsWith("jar:file:"),
+            "la cible vit dans le jar : " + onType.first().uri,
+        )
         session.close()
     }
 

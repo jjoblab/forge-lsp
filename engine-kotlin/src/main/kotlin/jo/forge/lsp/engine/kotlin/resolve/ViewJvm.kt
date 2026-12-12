@@ -175,7 +175,7 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
             var visites = 0
             while (index < registryTypes.namesSorted.size && visites < limit) {
                 val name = registryTypes.namesSorted[index]
-                if (!name.startsWith(prefix)) break
+                if (!name.startsWith(prefix, ignoreCase = true)) break
                 registryTypes.perNameSimple[name]?.let { found.addAll(it) }
                 index++
                 visites++
@@ -311,7 +311,7 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
                 val lastSlash = name.lastIndexOf('/')
                 val nameSimple = name.substring(lastSlash + 1, name.length - ".class".length)
                 if (nameSimple.isEmpty() || '$' in nameSimple) continue
-                if (!nameSimple.startsWith(prefix)) continue
+                if (!nameSimple.startsWith(prefix, ignoreCase = true)) continue
                 val pkg = if (lastSlash > 0) name.substring(0, lastSlash).replace('/', '.') else ""
                 rendered.add(if (pkg.isEmpty()) nameSimple else "$pkg.$nameSimple")
             }
@@ -446,7 +446,7 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
                 }
                 for (entry in entriesZip) {
                     val name = entry.name
-                    if (!name.startsWith(prefix) || !name.endsWith(".class")) continue
+                    if (!name.startsWith(prefix, ignoreCase = true) || !name.endsWith(".class")) continue
                     // Le nom simple vit APRÈS LE DERNIER `$` (l'entrée est
                     // déjà préfixée `conteneur$` — les imbriquées profondes
                     // `A$B$C` y rendent leur feuille C, sur-approximation
