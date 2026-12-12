@@ -2083,3 +2083,25 @@ le niveau patch dit l'ampleur exacte — le code moteur ne bouge pas.
   jar par nom simple, le fqcn exact de l'import) ; la fiche 045 K3
   suit (le D3 « liste vide » documenté d'avant se retire — la
   navigation des types vit).
+
+## Lot L45 — la publication de la relève serveur (2026-12-12)
+
+**Le fil** : le chantier en attente — les correctifs serveur des jours
+un et deux (la signature de l'appel ouvert, les déclencheurs en
+union, la complétion sans la casse, la définition des types du
+classpath) vivaient sur `main` SANS publication : l'hôte consommait
+encore 0.2.1 et les correctifs n'atteignaient jamais l'application.
+
+**Ce que le lot porte** :
+
+- la version monte à **0.3.0** : le niveau mineur marque la
+  livraison des quatre capacités (les tests du jour deux repassés
+  verts AVANT publication — `:engine-kotlin:test` filtré sur les
+  fiches 051 et les deux tests ChantierJour2) ;
+- la **branche maven** régénérée par `tools/publier-maven.sh` : les
+  neuf bibliothèques du groupe `jo.forge.lsp` servies en lecture
+  anonyme à la 0.3.0, ecj-art recopié et vérifié ;
+- le **bump de l'hôte** suit dans joide (forgeLsp 0.3.0).
+
+Le circuit reste celui du lot L13 (ADR 0013) : le dépôt Maven servi
+par GitHub pour l'hôte unique.
