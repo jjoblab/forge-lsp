@@ -2031,3 +2031,32 @@ repasse ISOLÉ vert — main nu vérifié également.
 La version monte à 0.2.1 : la bascule de canal de résolution est un
 changement de CONTRAT pour l'hôte (les coordonnées Maven changent),
 le niveau patch dit l'ampleur exacte — le code moteur ne bouge pas.
+
+## Lot — le terrain de JoIDE : la signature Kotlin ouverte, les déclencheurs fusionnés (2026-12-12)
+
+- Commit poussé sur `main` (le retour du terrain de l'atelier :
+  « Scaffold( sans signature » — le caret vient de taper l'ouvrante).
+
+**Ce que le lot porte** :
+
+- `SignatureDocuments.signatureOuverte` (niveau 4, fiche 023 — le
+  miroir de `AideSignatures.variantsReparees` du moteur Java) : quand
+  la chaîne des ancêtres ne dit pas d'appel (la récupération du
+  parseur n'a pas su dire la liste d'arguments d'un appel NON FERMÉ),
+  la fenêtre bornée en amont (512 caractères — jamais le document
+  entier) lit l'ouvrante non fermée à profondeur nulle (un finisseur
+  d'instruction coupe — le silence des appels fermés demeure), le nom
+  avant elle (les quotes creusées dépouillées), les virgules de
+  profondeur nulle depuis — les candidates NUes se résolvent par la
+  voie partagée `candidatesNues` (le membre englobant, la fonction du
+  projet, le constructeur primaire, l'appelable de premier niveau du
+  classpath) — jamais une signature inventée hors appel ;
+- `CapabilitiesMerger` : les DÉCLENCHEURS de complétion et de
+  signature se CUMULENT en union dédupliquée (le « ( » du moteur
+  Kotlin se perdait à la fusion — Java premier posant gagnait, la
+  parenthèse ouvrante n'ouvrait jamais la complétion des membres) ;
+- les preuves : `Fiche051SessionLanguageKotlinSignatureTest` gagne
+  `signature---appel-ouvert-au-caret,-niveau-4` et
+  `signature---appel-ouvert,-virgule-de-profondeur-nulle` (les cas de
+  SILENCE existants — appel fermé, hors appel — demeurent vus par le
+  finisseur d'instruction et l'absence d'ouvrante).
