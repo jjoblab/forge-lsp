@@ -114,6 +114,15 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.3.0 — le terrain de retour de JoIDE, jours un et deux (L44,
+// L45) : la SIGNATURE de l'appel OUVERT au caret (niveau 4 — le
+// miroir des variantes réparées Java : « Scaffold( sans signature »),
+// les DÉCLENCHEURS fusionnés en UNION dédupliquée (le « ( » du
+// moteur Kotlin ne se perdait plus à la fusion des capabilities),
+// la COMPLÉTION SANS LA CASSE (20 filtres de collecte en
+// startsWith insensible — « scaf » trouve Scaffold), la DÉFINITION
+// DES TYPES DU CLASSPATH (la façade du jar porteur — « ComponentActivity
+// ne répondait RIEN », l'import écrit porte son fqcn exact).
 // 0.2.1 — ecj-art sert sous jo.forge (la fin de l'ère JitPack
 // com.github.*) : le binaire Forge (3.40.0-1) est recopié TEL QUEL de
 // sa branche maven dans la NÔTRE — l'hôte unique résout moteur ET
@@ -161,7 +170,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.2.1"
+    version = "0.3.0"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
