@@ -46,6 +46,22 @@ if [ ! -d "$STAGING/jo/forge/lsp" ]; then
   exit 1
 fi
 
+# ecj-art (D2, l'hôte unique) : le BINAIRE Forge recopié TEL QUEL depuis la
+# branche maven du dépôt forge — la bibliothèque jo.forge:ecj-art:3.40.0-1
+# sert ici au même titre que les nôtres, pour que l'hôte résolve TOUT au
+# même endroit (un seul dépôt, une seule ère : plus de JitPack
+# com.github.* — code-lsp n'est plus maintenue). Le jar est un binaire
+# EPL-2.0, jamais rebâti ici : recopié octet par octet, vérifié par sha256.
+ECJ_SRC="https://raw.githubusercontent.com/jjoblab/forge/maven/jo/forge/ecj-art/3.40.0-1"
+mkdir -p "$RACINE/build/ecj-art-entrant/jo/forge/ecj-art/3.40.0-1"
+for fichier in ecj-art-3.40.0-1.jar ecj-art-3.40.0-1.pom; do
+  if [ ! -s "$RACINE/build/ecj-art-entrant/jo/forge/ecj-art/3.40.0-1/$fichier" ]; then
+    echo "→ téléchargement de $fichier (branche maven de forge)"
+    curl -fsSL -o "$RACINE/build/ecj-art-entrant/jo/forge/ecj-art/3.40.0-1/$fichier" "$ECJ_SRC/$fichier"
+  fi
+done
+sha256sum "$RACINE/build/ecj-art-entrant/jo/forge/ecj-art/3.40.0-1/ecj-art-3.40.0-1.jar" > "$RACINE/build/ecj-art-entrant/jo/forge/ecj-art/3.40.0-1/ecj-art-3.40.0-1.jar.sha256"
+
 # Un clone propre de CE dépôt — l'URL d'origine (et son éventuel jeton) reste
 # dans la configuration git, jamais dans ce script ni dans la branche publiée.
 TRAVAIL=$(mktemp -d)
@@ -58,6 +74,9 @@ git -C "$TRAVAIL/depot" checkout --quiet --orphan maven
 git -C "$TRAVAIL/depot" rm -r --quiet --force . >/dev/null 2>&1 || true
 mkdir -p "$TRAVAIL/depot/jo/forge/lsp"
 cp -r "$STAGING/jo/forge/lsp/." "$TRAVAIL/depot/jo/forge/lsp/"
+# ecj-art : recopié dans la branche publiée sous son GAV jo.forge
+mkdir -p "$TRAVAIL/depot/jo/forge/ecj-art/3.40.0-1"
+cp "$RACINE/build/ecj-art-entrant/jo/forge/ecj-art/3.40.0-1/"* "$TRAVAIL/depot/jo/forge/ecj-art/3.40.0-1/"
 
 cat > "$TRAVAIL/depot/README.md" <<EOF
 # Branche \`maven\` — le dépôt Maven de forge-lsp
@@ -71,8 +90,11 @@ forge-lsp localement (le précédent du dépôt frère forge).
   provider-static, provider-file, lsp-core, server-common, engine-java,
   engine-kotlin, engine-xml}\` — les BIBLIOTHÈQUES que l'hôte assemble
   lui-même (ADR 0013). **$VERSION** : $(date +%d/%m/%Y).
-- ecj-art n'est PAS entraîné (compileOnly côté moteur) : l'hôte l'ajoute
-  explicitement (\`com.github.jjoblab.forge:ecj-art:3.40.0-1\`, JitPack).
+- ecj-art (\`jo.forge:ecj-art:3.40.0-1\`) est SERVI ICI : la branche maven
+  de forge-lsp embarque le binaire (recopié de la branche maven du dépôt
+  forge — code-lsp n'est plus maintenue, l'ère JitPack com.github.* prend
+  fin) ; compileOnly côté moteur, l'hôte le résout AU MÊME endroit que les
+  bibliothèques.
 - EXCLUS : les server-* (distributions assemblées, pas des bibliothèques),
   engine-kotlin-k2 (55 Mo de compilateur — l'hôte provisionne l'étage 2),
   provider-gradle (bureau), testing (harnais).

@@ -6,8 +6,9 @@
 // server-java, L8) — la colle est réécrite (EngineJava + adaptateur).
 //
 // ecj-art (D2) : la SEULE dépendance entrante issue de Forge, en BINAIRE
-// (com.github.jjoblab.forge:ecj-art — binaire issu de la partie I-A, tag
-// 3.40.0-1 du dépôt forge). compileOnly en production (l'assemblage
+// (jo.forge:ecj-art — binaire issu de la partie I-A, tag 3.40.0-1 du
+// dépôt forge, servi par sa branche maven ; l'ère JitPack com.github.*
+// prend fin — code-lsp n'est plus maintenue, le module vit en propre). compileOnly en production (l'assemblage
 // server-java fournit le jar, comme l'hôte de code-lsp fournissait le
 // compagnon ecj) ; testImplementation pour la suite (les tests consomment
 // le jar patché — fiche 013 du cahier de code-lsp).
@@ -18,8 +19,8 @@ dependencies {
     // ECJ 3.40.0 patché pour ART (classes org.eclipse.jdt.* + shims
     // jo.forge.ecjart.compat embarqués). EPL-2.0 : jamais de code ECJ
     // repris ici, uniquement le BINAIRE — obligations NOTICE du jar.
-    compileOnly("com.github.jjoblab.forge:ecj-art:3.40.0-1")
-    testImplementation("com.github.jjoblab.forge:ecj-art:3.40.0-1")
+    compileOnly("jo.forge:ecj-art:3.40.0-1")
+    testImplementation("jo.forge:ecj-art:3.40.0-1")
 
     // JUnit 5 (les tests de cohérence portés utilisent les hypothèses
     // jupiter ; kotlin-test est ajouté par le build racine).

@@ -51,7 +51,7 @@ localement. Le précédent existe, il est éprouvé par la CI de code-lsp.
      uniquement ;
    - `testing` : le harnais de test des server-*.
 3. **`ecj-art` reste compileOnly dans engine-java** : l'hôte l'ajoute
-   LUI-MÊME (`com.github.jjoblab.forge:ecj-art:3.40.0-1`, JitPack) — le
+   LUI-MÊME (`jo.forge:ecj-art:3.40.0-1`, JitPack) — le
    miroir exact du compagnon de code-lsp (le serveur embarquait le jar
    ECJ, l'hôte de bureau aussi). Le POM ne l'entraîne pas.
 4. **`tools/publier-maven.sh`** régénère la branche : neuf publications

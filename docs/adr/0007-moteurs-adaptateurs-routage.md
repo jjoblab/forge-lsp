@@ -83,7 +83,7 @@ R/BuildConfig/Binding (V-B, ADR 0020/0021 de code-lsp).
 
 - **`server-*` + `testing` en TEST** : les assemblages testent avec le
   harnais (vrai filage JSON-RPC en processus).
-- **`com.github.jjoblab.forge:ecj-art` pour `server-*`** : le binaire
+- **`jo.forge:ecj-art` pour `server-*`** : le binaire
   ECJ patché rejoint le RUNTIME des assemblages (`runtimeOnly` — miroir du
   `jarLanceur` de code-lsp qui posait `lib/ecj-3.40.0-art.jar`). Le CODE
   des `server-*` ne référence jamais les classes ECJ ; le moteur seul les
