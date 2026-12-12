@@ -1,0 +1,103 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "jo.forge.lsp",
+    "module": "engine-java",
+    "version": "0.3.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "jo.forge.lsp",
+          "module": "lsp-core",
+          "version": {
+            "requires": "0.3.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "engine-java-0.3.0.jar",
+          "url": "engine-java-0.3.0.jar",
+          "size": 1686597,
+          "sha512": "604c30a88797c7d9136691dfd58076943924757ef658c17b9d0c68a6d8941f04b4da91e8d4c55719176a3d573f36be27d62ca602a3ae99142082bc8e5104dd24",
+          "sha256": "c52f184eede9ad45b206f88dfbad3d3db76ce8db2e2e9f2ca71399a9a5414350",
+          "sha1": "c2e4923f9644ea7e6956359029990d163729e99b",
+          "md5": "4429d061d33011e0682a7d6542d33705"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "jo.forge.lsp",
+          "module": "workspace-model",
+          "version": {
+            "requires": "0.3.0"
+          }
+        },
+        {
+          "group": "jo.forge.lsp",
+          "module": "lsp-core",
+          "version": {
+            "requires": "0.3.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "engine-java-0.3.0.jar",
+          "url": "engine-java-0.3.0.jar",
+          "size": 1686597,
+          "sha512": "604c30a88797c7d9136691dfd58076943924757ef658c17b9d0c68a6d8941f04b4da91e8d4c55719176a3d573f36be27d62ca602a3ae99142082bc8e5104dd24",
+          "sha256": "c52f184eede9ad45b206f88dfbad3d3db76ce8db2e2e9f2ca71399a9a5414350",
+          "sha1": "c2e4923f9644ea7e6956359029990d163729e99b",
+          "md5": "4429d061d33011e0682a7d6542d33705"
+        }
+      ]
+    }
+  ]
+}
