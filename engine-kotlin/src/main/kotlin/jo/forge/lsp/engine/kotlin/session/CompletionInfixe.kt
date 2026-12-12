@@ -93,7 +93,7 @@ internal object CompletionInfixe {
             poidsAppelable: Int = 0,
         ) {
             if (name.isEmpty() || name in proposals) return
-            if (prefix.isNotEmpty() && !name.startsWith(prefix)) return
+            if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) return
             proposals[name] = ProposalKotlin(
                 label = name,
                 nature = nature,

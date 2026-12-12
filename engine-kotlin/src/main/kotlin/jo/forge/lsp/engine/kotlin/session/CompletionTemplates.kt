@@ -91,7 +91,7 @@ internal object CompletionTemplates {
         val position = CompletionKeywords.positionAt(tree, move)
         for (template in TEMPLATES) {
             if (position !in template.positions) continue
-            if (prefix.isNotEmpty() && !template.label.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !template.label.startsWith(prefix, ignoreCase = true)) continue
             if (template.label in proposals) continue
             proposals[template.label] = ProposalKotlin(
                 label = template.label,

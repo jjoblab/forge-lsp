@@ -2060,3 +2060,26 @@ le niveau patch dit l'ampleur exacte — le code moteur ne bouge pas.
   `signature---appel-ouvert,-virgule-de-profondeur-nulle` (les cas de
   SILENCE existants — appel fermé, hors appel — demeurent vus par le
   finisseur d'instruction et l'absence d'ouvrante).
+
+## Lot L44 — le terrain de retour de JoIDE, jour deux (2026-12-12)
+
+- Commit poussé sur `main` : LA COMPLÉTION SANS LA CASSE et LA
+  DÉFINITION DES TYPES DU CLASSPATH.
+- La complétion Kotlin filtrait ses candidats au préfixe SENSIBLE —
+  « scaf » ignorait `Scaffold` : les 20 filtres de collecte passent à
+  `startsWith(prefix, ignoreCase = true)` (membres du récepteur,
+  types du projet, classpath, imports, modèles) ; le GRADE de
+  classement garde sa hiérarchie de casse (PREFIX avant
+  PREFIX_INSENSIBLE — RankingKotlin inchangé).
+- L'étape 5-bis de `NavigationDocuments.definition` : un nom non
+  résolu désigne le fqcn du JAR porteur (la FAÇADE DE FICHIER —
+  `jar:…!/demo/Socle.class`, le comportement IDE) ; un type IMPORTÉ
+  prime (l'import écrit porte son fqcn exact) ; `fileHolder` se
+  questionne au FQCN ENTIER (le paquet seul n'est pas une entrée du
+  jar). Le terrain : « ComponentActivity ne répondait RIEN ».
+- Preuves : `ChantierJour2PrefixeSansCasseTest` (2 — le membre du
+  récepteur à la casse du clavier, le type du projet à la frappe
+  minuscule), `ChantierJour2DefinitionClasspathTest` (2 — la façade du
+  jar par nom simple, le fqcn exact de l'import) ; la fiche 045 K3
+  suit (le D3 « liste vide » documenté d'avant se retire — la
+  navigation des types vit).

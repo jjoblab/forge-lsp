@@ -84,7 +84,7 @@ internal object CompletionMembers {
         // ils se proposent UNIQUEMENT en postfixe ici.
         val prefix = prefixAuPoint(tree.node, move)
         for ((name, snippet, detail) in POSTFIXES) {
-            if (prefix.isNotEmpty() && !name.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
             if (proposals.any { it.label == name }) continue
             proposals.add(
                 ProposalKotlin(
@@ -103,7 +103,7 @@ internal object CompletionMembers {
         // QUEL dans le snippet.
         val textReceiver = tree.source.substring(qualifiee.start, receiver.end)
         for ((name, snippet, detail) in POSTFIXES_CONTROL) {
-            if (prefix.isNotEmpty() && !name.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
             if (proposals.any { it.label == name }) continue
             proposals.add(
                 ProposalKotlin(

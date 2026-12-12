@@ -97,7 +97,7 @@ internal object CompletionContextuelle {
                 for (parameter in callable.parameters) {
                     val name = parameter.name ?: continue
                     if (name in fournis) continue
-                    if (prefix.isNotEmpty() && !name.startsWith(prefix)) continue
+                    if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
                     proposals.add(
                         ProposalKotlin(
                             label = "$name =",
@@ -127,7 +127,7 @@ internal object CompletionContextuelle {
         for (parameter in member.second) {
             val name = parameter.name ?: continue
             if (name in fournis) continue
-            if (prefix.isNotEmpty() && !name.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
             proposals.add(
                 ProposalKotlin(
                     label = "$name =",
@@ -174,7 +174,7 @@ internal object CompletionContextuelle {
             is TypeValue.Project -> {
                 if (typeSujet.type.kind != KindTypeProject.ENUM) return null
                 for (entry in typeSujet.type.entriesEnum) {
-                    if (prefix.isNotEmpty() && !entry.startsWith(prefix)) continue
+                    if (prefix.isNotEmpty() && !entry.startsWith(prefix, ignoreCase = true)) continue
                     proposals.add(
                         ProposalKotlin(
                             label = entry,
@@ -198,7 +198,7 @@ internal object CompletionContextuelle {
                 for (member in declares.members) {
                     if (!member.isField) continue
                     if (member.descriptor != descriptorEnum) continue
-                    if (prefix.isNotEmpty() && !member.name.startsWith(prefix)) continue
+                    if (prefix.isNotEmpty() && !member.name.startsWith(prefix, ignoreCase = true)) continue
                     proposals.add(
                         ProposalKotlin(
                             label = member.name,
@@ -252,7 +252,7 @@ internal object CompletionContextuelle {
         for (member in declares.members) {
             if (member.isField || !member.isAbstrait) continue
             if (member.name in fournis) continue
-            if (prefix.isNotEmpty() && !member.name.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !member.name.startsWith(prefix, ignoreCase = true)) continue
             proposals.add(
                 ProposalKotlin(
                     label = "${member.name} =",

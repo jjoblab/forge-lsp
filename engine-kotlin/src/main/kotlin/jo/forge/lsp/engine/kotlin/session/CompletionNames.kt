@@ -100,7 +100,7 @@ internal object CompletionNames {
 
         fun place(label: String, nature: NatureProposalKotlin, detail: String? = null, fqcnImport: String? = null) {
             if (label.isEmpty() || label in proposals) return
-            if (prefix.isNotEmpty() && !label.startsWith(prefix)) return
+            if (prefix.isNotEmpty() && !label.startsWith(prefix, ignoreCase = true)) return
             val candidatePackage = fqcnImport?.substringBeforeLast('.')
             val defaultImported = candidatePackage != null && (
                 candidatePackage == "kotlin" || candidatePackage.startsWith("kotlin.") ||

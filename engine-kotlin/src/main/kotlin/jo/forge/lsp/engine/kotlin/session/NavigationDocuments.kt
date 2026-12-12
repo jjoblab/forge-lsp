@@ -180,6 +180,43 @@ internal object NavigationDocuments {
                     )
                 }
             }
+            // 5-bis. LES TYPES DU CLASSPATH PAR NOM SIMPLE (le terrain du
+            // 2026-12-12 — jour 2 : « pour déclaration, ouvrir un nouvel
+            // onglet », ComponentActivity ne répondait RIEN) : le nom
+            // désigne le fqcn du JAR porteur (la FAÇADE DE FICHIER du jar —
+            // l'URI `jar:…!/ComponentActivity.class`, le comportement IDE :
+            // la définition d'une bibliothèque ouvre le jar) ; la
+            // visibilité suit la même portée (paquet, imports, défauts) —
+            // un type IMPORTÉ prime (l'import écrit porte son fqcn exact)
+            for (directive in target.tree.imports()) {
+                val qualifie = directive.nameQualifie() ?: continue
+                if (qualifie.endsWith(".$name") && !directive.isJoker()) {
+                    val jar = univers.viewJvm?.fileHolder(qualifie)
+                    if (jar != null) {
+                        return listOf(
+                            LocationKotlin(
+                                uri = "jar:file:${jar.absolutePath}!/${qualifie.replace('.', '/')}.class",
+                                range = RangeText(0, 0),
+                            ),
+                        )
+                    }
+                }
+            }
+            val fqcn = univers.viewJvm?.fqcnPerNameSimple(name)
+                ?.firstOrNull()
+            if (fqcn != null) {
+                // LE PORTEUR SE CHERCHE AU FQCN ENTIER (la classe vit à
+                // `demo/Socle.class` — le paquet seul n'est pas une entrée)
+                val jar = univers.viewJvm?.fileHolder(fqcn)
+                if (jar != null) {
+                    return listOf(
+                        LocationKotlin(
+                            uri = "jar:file:${jar.absolutePath}!/${fqcn.replace('.', '/')}.class",
+                            range = RangeText(0, 0),
+                        ),
+                    )
+                }
+            }
         }
         return emptyList()
     }

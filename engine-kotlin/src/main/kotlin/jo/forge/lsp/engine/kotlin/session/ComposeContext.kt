@@ -134,7 +134,7 @@ internal object ComposeContext {
     internal fun nomsBoostes(model: ModelProject, univers: UniversPreuves, prefix: String): Set<String> {
         val boostes = HashSet<String>()
         for (name in model.namesCallables()) {
-            if (prefix.isNotEmpty() && !name.startsWith(prefix)) continue
+            if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
             if (model.callables(name, univers.pkg).any { estComposable(it, univers) }) {
                 boostes.add(name)
             }
