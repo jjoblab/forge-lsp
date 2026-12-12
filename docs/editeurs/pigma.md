@@ -28,8 +28,9 @@ maven(url = "https://raw.githubusercontent.com/jjoblab/forge-lsp/maven/") {
 implementation("jo.forge.lsp:lsp-core:0.2.0")
 implementation("jo.forge.lsp:engine-java:0.2.0")
 implementation("jo.forge.lsp:engine-kotlin:0.2.0")
-// ecj-art reste compileOnly côté engine-java : l'hôte l'ajoute
-implementation("com.github.jjoblab.forge:ecj-art:3.40.0-1")
+// ecj-art reste compileOnly côté engine-java : l'hôte l'ajoute —
+// servi par la MÊME branche maven (jo.forge:ecj-art, recopié du dépôt forge)
+implementation("jo.forge:ecj-art:3.40.0-1")
 ```
 
 Sur ART, le classpath dexé des mêmes bibliothèques marche tel quel (la

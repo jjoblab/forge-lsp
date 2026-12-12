@@ -15,7 +15,7 @@ implementation(project(":provider-api")); implementation(project(":lsp-core")); 
     // l'assemblage TROIS LANGAGES — miroir de server-java (ADR 0007) : la
     // distribution forge-lsp embarque ecj-art dans lib/, sans quoi le
     // moteur Java y serait muet (la fumée du lot L8 l'a pris de face).
-    runtimeOnly("com.github.jjoblab.forge:ecj-art:3.40.0-1")
+    runtimeOnly("jo.forge:ecj-art:3.40.0-1")
 }
 
 // ------------------------------------------------------------------
