@@ -14,8 +14,8 @@ dependencies {
     // serveur ne référence jamais les classes ECJ, seule l'exécution du
     // moteur les charge ; testImplementation car les tests d'assemblage
     // exécutent le moteur pour de vrai.
-    runtimeOnly("com.github.jjoblab.forge:ecj-art:3.40.0-1")
-    testImplementation("com.github.jjoblab.forge:ecj-art:3.40.0-1")
+    runtimeOnly("jo.forge:ecj-art:3.40.0-1")
+    testImplementation("jo.forge:ecj-art:3.40.0-1")
 
     // ADR 0007 : les tests d'assemblage utilisent le harnais du module testing
     // (le vrai filage JSON-RPC en processus) autour du serveur assemblé.

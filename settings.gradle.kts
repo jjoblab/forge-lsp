@@ -15,11 +15,14 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         // ecj-art : la SEULE dépendance entrante issue de Forge, en BINAIRE
-        // (partie I-A du prompt, D2). JitPack d'abord (le comité de
-        // publication), mavenLocal en tête de développement local.
+        // (partie I-A du prompt, D2). Servi par la BRANCHE MAVEN du dépôt
+        // forge en lecture anonyme (jo.forge:ecj-art — le pom de setup y
+        // référence déjà sous ce groupe) ; l'ère JitPack com.github.*
+        // prend fin : code-lsp n'est plus maintenue. mavenLocal en tête
+        // de développement local.
         mavenLocal()
-        maven(url = "https://jitpack.io") {
-            content { includeGroup("com.github.jjoblab"); includeGroup("com.github.jjoblab.forge") }
+        maven(url = "https://raw.githubusercontent.com/jjoblab/forge/maven/") {
+            content { includeGroup("jo.forge") }
         }
         // LE MIROIR CENTRAL DE GOOGLE (le terrain du 2026-12-10, le remède
         // du dépôt frère joide : Maven Central répond 429 aux adresses des
