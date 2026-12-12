@@ -114,6 +114,20 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.2.0 — la parité Android Studio : les TROIS plans exécutés
+// (Kotlin A-H Lots L14-L31, Java A-H Lots L32-L39, XML A-I Lots
+// L32-L41) : le rangement à onze peseurs (poids d'appelable, distance
+// récepteur, en-portée, popularité Android), le catalogue étendu de
+// diagnostics, le parsing incrémental par fenêtre, les diagnostics
+// PAR DÉCLARATION, smart casts/Compose/infixe/TYPE_REFERENCE/live
+// templates, la complétion des sous-classes à new, le lint
+// MissingPermission avec les correctifs @RequiresApi/SDK_INT sur
+// l'ARGUMENT STRUCTURÉ, quickfix.changeType, les membres de tableau
+// et les VRAIS noms de paramètres des binaires (sources attachées) ;
+// côté XML : la garde data-binding, la validité des attributs, le
+// formatage Android Studio, la complétion du manifeste, les indices
+// inlay, la navigation AAR, les jetons sémantiques, les plis de
+// commentaires.
 // 0.1.5 — le JDK du modèle nourrit le moteur Java et l'oracle K2
 // (rapport d'appareil du 2026-12-11 : « les LSP ne sont pas nourris —
 // java.io/java.lang n'ont aucune suggestion sous Forge ») :
@@ -143,7 +157,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.1.5"
+    version = "0.2.0"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans

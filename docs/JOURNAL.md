@@ -1975,3 +1975,19 @@ suite du module ET des serveurs VERTE.
 
 **Le plan de parité XML est TERME : les neuf chantiers A-I sont
 livrés** (Lots L32-L41, branche `parite/xml`).
+
+## Lot L42 — la version 0.2.0 : la parité publiée (2026-12-12)
+
+**Le fil** : les TROIS plans de parité exécutés (Kotlin A-H, Java A-H,
+XML A-I), la PR #19 fusionnée (la Java rejoignait la XML de la PR #18
+sur main). La relecture croisée des trois plans par vérificateurs
+indépendants conclut à la CONFORMITÉ : 8/8 (Java, 749 tests), 9/9 (XML,
+40 suites), 7/8 (Kotlin — le chantier F vit côté hôte Pigma, hors
+dépôt par design du plan). La version monte à 0.2.0 : le niveau mineur
+marque la livraison de la parité Android Studio (le rangement à onze
+peseurs, le catalogue étendu, l'incrémental, les correctifs
+structurés, la complétion manifeste et les membres de tableau).
+
+La publication suit le circuit établi (lot L13, ADR 0013) : la
+branche maven servie en lecture anonyme pour l'hôte unique joide ;
+Pigma consomme par le même canal et reçoit son tag.
