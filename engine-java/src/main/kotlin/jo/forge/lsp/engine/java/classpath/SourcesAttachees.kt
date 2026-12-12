@@ -119,6 +119,54 @@ public class SourcesAttachees(
     public val active: Boolean get() = channels.isNotEmpty()
 
     /**
+     * Les VRAIS NOMS DE PARAMÈTRES d'une méthode des sources attachées
+     * (chantier H2 du plan de parité Java — §5-H2) : la déclaration
+     * `selector(…)` est localisée dans la source du type déclarant, la
+     * liste des paramètres LUE MOT À MOT (types qualifiés et génériques
+     * tolérés — le DERNIER identifiant de chaque paramètre est le nom).
+     *
+     * @param fqcn le nom entièrement qualifié du type déclarant.
+     * @param selector le nom de la méthode.
+     * @return les noms des paramètres, ou null (source absente, méthode
+     *   introuvable, liste illisible).
+     */
+    public fun parametersMethod(fqcn: String, selector: String): List<String>? {
+        val text = textType(fqcn) ?: return null
+        val declaration = runCatching { findDeclarationMethod(text, text.length, selector) }.getOrNull() ?: return null
+        if (declaration < 0) return null
+        val ouverture = text.indexOf('(', declaration)
+        if (ouverture < 0) return null
+        val fermeture = text.indexOf(')', ouverture)
+        if (fermeture < 0) return null
+        val liste = text.substring(ouverture + 1, fermeture)
+        if (liste.isBlank()) return emptyList()
+        // Les paramètres SÉPARÉS PAR VIRGULE au niveau 0 (les virgules des
+        // génériques `<String, Integer>` vivent DANS les chevrons).
+        val parametres = mutableListOf<String>()
+        var profondeur = 0
+        val courant = StringBuilder()
+        for (caractere in liste) {
+            when {
+                caractere == '<' -> profondeur++
+                caractere == '>' -> profondeur--
+                caractere == ',' && profondeur == 0 -> {
+                    parametres.add(courant.toString())
+                    courant.setLength(0)
+                }
+                else -> courant.append(caractere)
+            }
+        }
+        parametres.add(courant.toString())
+        // Le NOM : le DERNIER identifiant du paramètre (le type le précède).
+        val noms = parametres.mapNotNull { parametre ->
+            val identifiants = Regex("[A-Za-z_$][A-Za-z0-9_$]*").findAll(parametre).map { it.value }.toList()
+            identifiants.lastOrNull()?.takeIf { identifiants.size >= 2 || identifiants.size == 1 }
+        }
+        if (noms.size != parametres.size) return null
+        return noms
+    }
+
+    /**
      * Le NOM DE FICHIER lisible du type dans les sources attachées
      * (chantier D — origine « Défini dans … » du hover) : `Activity.java`
      * pour `android.app.Activity`.

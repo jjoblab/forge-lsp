@@ -697,7 +697,7 @@ public class JavaEngine(
             fresh = enrichHierarchy(fresh, response.tree)
             // Inspections sur l'arbre masqué : squelette et corps hôte
             // intacts — mêmes garanties que la passe rapide (P1).
-            val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() })
+            val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() }, permissionsDeclares = projectAndroid?.declaredPermissions ?: emptyList())
             if (inspections.isNotEmpty()) {
                 fresh = (fresh + inspections).sortedWith(compareBy({ it.range.startOffset }, { it.range.endOffset }))
             }
@@ -723,7 +723,7 @@ public class JavaEngine(
         // V-C1 (ADR 0023) : la passe d'INSPECTIONS suit la diagnose ecj du
         // fichier (même passe de fond, ADR 0025) — Warning/Info seulement,
         // provenance « inspection », jamais une erreur (règle ADR 0013).
-        val inspections = EngineInspections.inspecter(response.tree, source, path, diagnostics, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() })
+        val inspections = EngineInspections.inspecter(response.tree, source, path, diagnostics, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() }, permissionsDeclares = projectAndroid?.declaredPermissions ?: emptyList())
         val all = if (inspections.isEmpty()) diagnostics else {
             (diagnostics + inspections).sortedWith(compareBy({ it.range.startOffset }, { it.range.endOffset }))
         }
@@ -775,7 +775,7 @@ public class JavaEngine(
         // (déclarations, hors-corps) et le corps HÔTE sont intacts, les
         // signaux des corps MASQUÉS sont PORTÉS par [DiagnoseRapide.portables]
         // (isomorphie des offsets) : aucune divergence rapide/complet (P1).
-        val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() })
+        val inspections = EngineInspections.inspecter(response.tree, masquee, path, fresh, minSdk = projectAndroid?.minSdk, racines = roots.map { it.toString() }, permissionsDeclares = projectAndroid?.declaredPermissions ?: emptyList())
         if (inspections.isNotEmpty()) {
             fresh = (fresh + inspections).sortedWith(compareBy({ it.range.startOffset }, { it.range.endOffset }))
         }
@@ -2186,7 +2186,21 @@ public class JavaEngine(
         // verrouille seule, la lecture des indices est libre.
         if (!modePlein()) return emptyList()
         val unit = resolveUnit(path, source, generateCode = false) ?: return emptyList()
-        return ServiceInlay.indices(unit.tree, source)
+        // CHANTIER H2 (plan de parité Java) : les VRAIS NOMS de paramètres
+        // des appels BINAIRES — les sources attachées du classpath
+        // (src.zip du JDK, sources du SDK) portent les déclarations
+        // réelles ; sans canal, le résolveur est null et les binaires
+        // restent MUETS (fiche 023 : jamais de faux noms).
+        val sources = sourcesAttachees()
+        val resolveurNoms: ((String, String, Int) -> List<String>?)? =
+            if (sources != null) {
+                { fqcn, selector, arity ->
+                    sources.parametersMethod(fqcn, selector)?.takeIf { it.size == arity }
+                }
+            } else {
+                null
+            }
+        return ServiceInlay.indices(unit.tree, source, resolveurNoms)
     }
 
     /**
@@ -2209,15 +2223,26 @@ public class JavaEngine(
         // les variantes réparées du niveau 4 reprennent le verrou par passe.
         if (!modePlein()) return null
         val target = resolveForOffset(path, source, offset)
+        // CHANTIER H2 (plan de parité Java) : les VRAIS NOMS des paramètres
+        // BINAIRES — les sources attachées portent les déclarations réelles.
+        val sources = sourcesAttachees()
+        val resolveurNoms: ((String, String, Int) -> List<String>?)? =
+            if (sources != null) {
+                { fqcn, selector, arity ->
+                    sources.parametersMethod(fqcn, selector)?.takeIf { it.size == arity }
+                }
+            } else {
+                null
+            }
         if (target != null) {
-            val aide = AideSignatures.aide(target.tree, target.sourceTree, target.position)
+            val aide = AideSignatures.aide(target.tree, target.sourceTree, target.position, resolveurNoms)
             if (aide != null && aide.signatures.isNotEmpty()) return aide
         }
         // Niveau 4 (fiche 023) : texte vivant cassé — variantes réparées,
         // la première qui résout un appel couvrant le caret gagne.
         for (variant in AideSignatures.variantsReparees(source, offset)) {
             val response = lockCompilation.withLock { pontEcj().resolve(unit(path, variant), false) }
-            val aide = response.tree?.let { AideSignatures.aide(it, variant, offset) }
+            val aide = response.tree?.let { AideSignatures.aide(it, variant, offset, resolveurNoms) }
             if (aide != null && aide.signatures.isNotEmpty()) return aide
         }
         return null

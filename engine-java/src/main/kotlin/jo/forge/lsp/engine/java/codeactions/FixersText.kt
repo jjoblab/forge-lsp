@@ -415,6 +415,301 @@ internal object FixersText {
         )
     }
 
+    // ------------------------------------------------------------------ //
+    // Chantier G (plan de parité Java) — le correctif « changer le type de
+    // la variable » : le type DÉCLARÉ remplacé par le type de
+    // l'EXPRESSION (l'argument 0 du mismatch), JAMAIS sur `var`.
+    // ------------------------------------------------------------------ //
+
+    /**
+     * G — le correctif `quickfix.changeType` : remplace le type DÉCLARÉ
+     * de la variable fautive par le type de SON INITIALISEUR (l'argument
+     * 0 du diagnostic TypeMismatch — le message ecj « cannot convert
+     * from {0} to {1} » : {0} est le type de l'expression).
+     *
+     * Garde : JAMAIS sur `var` (le type y est DÉDUIT — le remplacement
+     * n'a pas de sens) ; JAMAIS hors d'une déclaration locale (champs et
+     * paramètres se corrigent autrement — le geste du plan vise
+     * `Type x = expression;`).
+     *
+     * @param source le texte Java complet.
+     * @param diagnostic le diagnostic TypeMismatch.
+     * @return l'action, ou null (arguments absents, var, hors locale).
+     */
+    internal fun changementTypeVariable(source: String, diagnostic: Diagnostic): ActionCode? {
+        if (diagnostic.arguments.size < 2) return null
+        val typeExpression = diagnostic.arguments[0]
+        // Le nom simple SANS paramètres génériques (`java.util.List<java.lang.String>`
+        // → `List`) : le type déclaré d'une locale ne se pose JAMAIS en
+        // FQN (le geste `List s = …`, pas `java.util.List s = …`).
+        val nomType = simpleOf(typeExpression.substringBefore('<'))
+        // La déclaration locale fautive : la plage du diagnostic vit dans
+        // l'INITIALISEUR — remonter au nom déclaré, puis au type qui le
+        // précède (la TÊTE de la déclaration, en remontant au délimiteur).
+        val position = diagnostic.range.startOffset.coerceIn(0, source.length)
+        val declaration = declarationLocaleAround(source, position) ?: return null
+        // La garde `var` : le type déduit ne se remplace jamais.
+        if (declaration.typeExpr.trim() == "var") return null
+        if (declaration.typeExpr.isBlank()) return null
+        val edits = listOf(
+            EditText(
+                offset = declaration.typeStart,
+                length = declaration.typeExpr.length,
+                text = nomType,
+            ),
+        )
+        return action(
+            kind = "quickfix.changeType",
+            title = "Changer le type de « ${declaration.name} » en $nomType",
+            edits = edits,
+            diagnostic = diagnostic,
+        )
+    }
+
+    /** Une déclaration locale : la plage de son TYPE et son NOM. */
+    private class DeclarationLocale(
+        val typeStart: Int,
+        val typeExpr: String,
+        val name: String,
+    )
+
+    /** La déclaration locale qui ENGLEOBE l'offset (null sinon). */
+    private fun declarationLocaleAround(source: String, offset: Int): DeclarationLocale? {
+        // Le MOT déclaré : l'identifiant qui précède le `=` le plus proche
+        // AVANT l'offset — la plage du diagnostic vit dans l'INITIALISEUR
+        // (l'expression fautive), le `=` la PRÉCÈDE.
+        var i = minOf(offset, source.length - 1)
+        var finNom = -1
+        var debutNom = -1
+        while (i >= 0) {
+            if (source[i] == '=') {
+                // `==`, `<=`, `>=` : pas une affectation de déclaration.
+                if (i > 0 && (source[i - 1] == '=' || source[i - 1] == '!' ||
+                    source[i - 1] == '<' || source[i - 1] == '>')
+                ) {
+                    i--
+                    continue
+                }
+                finNom = i - 1
+                while (finNom >= 0 && source[finNom].isWhitespace()) finNom--
+                debutNom = finNom
+                while (debutNom >= 0 && (source[debutNom].isLetterOrDigit() || source[debutNom] == '_' || source[debutNom] == '$')) {
+                    debutNom--
+                }
+                debutNom++
+                break
+            }
+            // La frontière de l'INSTRUCTION : un `;` ou une accolade avant
+            // le `=` dit que l'offset vit dans une AFFECTATION ordinaire,
+            // pas une déclaration — le remonte s'arrête honnêtement.
+            if (source[i] == ';' || source[i] == '{' || source[i] == '}') return null
+            i--
+        }
+        if (finNom < 0 || debutNom > finNom) return null
+        val nom = source.substring(debutNom, finNom + 1)
+        // Le TYPE : l'identifiant (éventuellement qualifié/générique) qui
+        // précède le nom — de la fin du mot précédent au nom.
+        var j = debutNom - 1
+        while (j >= 0 && source[j].isWhitespace()) j--
+        val finType = j
+        while (j >= 0 && (source[j].isLetterOrDigit() || source[j] == '_' || source[j] == '$' || source[j] == '.' || source[j] == '<' || source[j] == '>' || source[j] == ',' || source[j] == ' ')) {
+            j--
+        }
+        val debutType = j + 1
+        if (debutType > finType) return null
+        // Le type SANS l'indentation de ligne : le remonte des blancs
+        // initiaux ne doit jamais capturer l'alinéa.
+        var vraiDebut = debutType
+        while (vraiDebut <= finType && source[vraiDebut].isWhitespace()) vraiDebut++
+        if (vraiDebut > finType) return null
+        val texteType = source.substring(vraiDebut, finType + 1)
+        if (texteType.isBlank()) return null
+        // Un mot-clé de structure devant (for, return…) : pas une locale.
+        val premier = texteType.trim().split(Regex("\\s+")).firstOrNull() ?: return null
+        if (premier in setOf("for", "return", "if", "while", "switch", "catch", "new", "do")) return null
+        return DeclarationLocale(vraiDebut, texteType, nom)
+    }
+
+    // ------------------------------------------------------------------ //
+    // Chantier F (plan de parité Java) — les correctifs NewApi sur
+    // l'ARGUMENT STRUCTURÉ (le chiffre N vit de l'argument, jamais du
+    // message localisé — fiche 065).
+    // ------------------------------------------------------------------ //
+
+    /**
+     * F2 — le correctif `@RequiresApi(N)` : ajoute l'annotation à la
+     * MÉTHODE ENGINTE du diagnostic NewApi (androidx.annotation si
+     * résoluble par l'index, sinon android.annotation — l'import voyage
+     * en édition).
+     *
+     * @param source le texte Java complet.
+     * @param diagnostic le diagnostic NewApi (argument 0 = N).
+     * @return l'action, ou null (N absent, méthode introuvable).
+     */
+    internal fun annotationRequiresApi(source: String, diagnostic: Diagnostic): ActionCode? {
+        val niveau = diagnostic.arguments.firstOrNull()?.toIntOrNull() ?: return null
+        // La méthode englobante : la DÉCLARATION dont la tête précède la
+        // plage du diagnostic — la première ligne de signature en
+        // remontant les accolades équilibrées.
+        val debutMethode = debutDeclarationEnglobante(source, diagnostic.range.startOffset) ?: return null
+        val fqcnAnnotation = "androidx.annotation.RequiresApi"
+        val edits = ArrayList<EditText>()
+        editsImport(source, fqcnAnnotation)?.let { edits.add(it) }
+        edits.add(
+            EditText(
+                offset = debutMethode,
+                length = 0,
+                text = "@RequiresApi($niveau)\n",
+            ),
+        )
+        return action(
+            kind = "quickfix.requiresApi",
+            title = "Annoter @RequiresApi($niveau)",
+            edits = edits,
+            diagnostic = diagnostic,
+        )
+    }
+
+    /**
+     * F3 — le correctif « surround with if (SDK_INT >= N) » : enveloppe
+     * l'INSTRUCTION porteuse du diagnostic NewApi d'une garde
+     * `if (Build.VERSION.SDK_INT >= N) { … }` — le geste du lint Android.
+     * Jamais sur une DÉCLARATION de membre (le garde vit dans un corps
+     * void, fiche du plan : « sur une instruction non-déclaration d'un
+     * corps void »).
+     *
+     * @param source le texte Java complet.
+     * @param diagnostic le diagnostic NewApi (argument 0 = N).
+     * @return l'action, ou null.
+     */
+    internal fun entourageSdkInt(source: String, diagnostic: Diagnostic): ActionCode? {
+        val niveau = diagnostic.arguments.firstOrNull()?.toIntOrNull() ?: return null
+        val debutInstruction = debutInstructionEnglobante(source, diagnostic.range.startOffset) ?: return null
+        val finInstruction = finInstructionEnglobante(source, debutInstruction) ?: return null
+        val indentation = indentationDe(source, debutInstruction)
+        val interieur = source.substring(debutInstruction, finInstruction)
+            .prependIndent(indentation + "    ")
+        val garde = StringBuilder()
+        garde.append("if (Build.VERSION.SDK_INT >= $niveau) {\n")
+        garde.append(interieur)
+        garde.append(indentation)
+        garde.append("}\n")
+        val edits = ArrayList<EditText>()
+        editsImport(source, "android.os.Build")?.let { edits.add(it) }
+        edits.add(
+            EditText(
+                offset = debutInstruction,
+                length = finInstruction - debutInstruction,
+                text = garde.toString(),
+            ),
+        )
+        return action(
+            kind = "quickfix.sdkInt",
+            title = "Entourer de if (SDK_INT >= $niveau)",
+            edits = edits,
+            diagnostic = diagnostic,
+        )
+    }
+
+    /** Le début de la DÉCLARATION (méthode/constructeur) englobant l'offset. */
+    private fun debutDeclarationEnglobante(source: String, offset: Int): Int? {
+        var i = offset - 1
+        var profondeur = 0
+        while (i >= 0) {
+            when (source[i]) {
+                '}' -> profondeur++
+                '{' -> {
+                    profondeur--
+                    if (profondeur < 0) {
+                        // L'accolade ouvrante du CORPS : la déclaration
+                        // commence au début de la LIGNE de signature —
+                        // remonter jusqu'au premier ; ou { précédent.
+                        var j = i - 1
+                        while (j >= 0 && source[j] != ';' && source[j] != '{' && source[j] != '}') j--
+                        return j + 1
+                    }
+                }
+                '"' -> {
+                    var k = i - 1
+                    while (k >= 0 && source[k] != '"') k--
+                    i = k
+                }
+            }
+            i--
+        }
+        return null
+    }
+
+    /** Le début de l'INSTRUCTION (au sens `;`/bloc) englobant l'offset. */
+    private fun debutInstructionEnglobante(source: String, offset: Int): Int? {
+        var i = offset - 1
+        while (i >= 0) {
+            when (source[i]) {
+                ';', '{', '}' -> return i + 1
+                '"' -> {
+                    var k = i - 1
+                    while (k >= 0 && source[k] != '"') k--
+                    i = k
+                }
+            }
+            i--
+        }
+        return null
+    }
+
+    /** La fin (EXCLUSIVE) de l'instruction : le `;` ou l'accolade équilibrée. */
+    private fun finInstructionEnglobante(source: String, debut: Int): Int? {
+        var i = debut
+        var profondeur = 0
+        while (i < source.length) {
+            when (source[i]) {
+                '"' -> {
+                    i++
+                    while (i < source.length && source[i] != '"') i++
+                }
+                '\'' -> {
+                    i++
+                    while (i < source.length && source[i] != '\'') i++
+                }
+                '(' -> profondeur++
+                ')' -> profondeur--
+                ';' -> if (profondeur == 0) return i + 1
+                '{' -> if (profondeur == 0) return finBloc(source, i)
+                '}' -> if (profondeur == 0) return i + 1
+            }
+            i++
+        }
+        return null
+    }
+
+    /** La fin (EXCLUSIVE) du bloc ouvert à l'offset de `{`. */
+    private fun finBloc(source: String, ouverture: Int): Int {
+        var profondeur = 0
+        var i = ouverture
+        while (i < source.length) {
+            when (source[i]) {
+                '"' -> {
+                    i++
+                    while (i < source.length && source[i] != '"') i++
+                }
+                '{' -> profondeur++
+                '}' -> {
+                    profondeur--
+                    if (profondeur == 0) return i + 1
+                }
+            }
+            i++
+        }
+        return source.length
+    }
+
+    /** L'indentation (espaces/tabs) de la ligne qui porte l'offset. */
+    private fun indentationDe(source: String, offset: Int): String {
+        val debutLigne = source.lastIndexOf('\n', (offset - 1).coerceAtLeast(0)) + 1
+        val ligne = source.substring(debutLigne, offset)
+        return ligne.takeWhile { it == ' ' || it == '\t' }
+    }
+
     /** Vrai ssi la source porte DÉJÀ la ligne d'import exacte du FQN. */
     internal fun dejaImported(source: String, fqn: String): Boolean {
         for (line in source.lineSequence()) {
