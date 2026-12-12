@@ -87,7 +87,7 @@ val autorisations: Map<String, Set<String>> = mapOf(
 )
 
 // Les coordonnées INTERDITES partout (D1, D3) : code-lsp en coordonnées
-// Maven, le moteur Forge en coordonnées. ecj-art (com.github.jjoblab.forge)
+// Maven, le moteur Forge en coordonnées. ecj-art (jo.forge)
 // est la SEULE exception — réservée à engine-java en CODE (D2, partie I-A)
 // et aux assemblages server-* en BINAIRE d'exécution (ADR 0007, lot L4 :
 // le serveur embarque le compagnon ECJ dans sa distribution, miroir du
@@ -114,6 +114,10 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.2.1 — ecj-art sert sous jo.forge (la fin de l'ère JitPack
+// com.github.*) : le binaire Forge (3.40.0-1) est recopié TEL QUEL de
+// sa branche maven dans la NÔTRE — l'hôte unique résout moteur ET
+// compagnon au même endroit (code-lsp n'est plus maintenue).
 // 0.2.0 — la parité Android Studio : les TROIS plans exécutés
 // (Kotlin A-H Lots L14-L31, Java A-H Lots L32-L39, XML A-I Lots
 // L32-L41) : le rangement à onze peseurs (poids d'appelable, distance
@@ -157,7 +161,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.2.0"
+    version = "0.2.1"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
@@ -276,6 +280,7 @@ tasks.register("checkArchitecture") {
                         } else {
                             val gav = id.toString()
                             val groupe = composant.moduleVersion?.group ?: ""
+                            val artefact = composant.moduleVersion?.name ?: ""
                             if (groupesInterdits.any { gav.contains(it) || groupe.contains(it) }) {
                                 fautes.add("$nom : coordonnée interdite $gav (code-lsp — D1)")
                             }
@@ -286,7 +291,7 @@ tasks.register("checkArchitecture") {
                             // BINAIRE. engine-java en CODE (partie I-A) ; les
                             // assemblages server-* l'embarquent à l'exécution
                             // (ADR 0007) ; personne d'autre.
-                            if (groupe == "com.github.jjoblab.forge" &&
+                            if (groupe == "jo.forge" && artefact == "ecj-art" &&
                                 nom != "engine-java" && !nom.startsWith("server-")) {
                                 fautes.add("$nom : coordonnée Forge $gav réservée à engine-java (code) et aux server-* (binaire d'exécution — D2/ADR 0007)")
                             }

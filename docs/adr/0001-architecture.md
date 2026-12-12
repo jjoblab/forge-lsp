@@ -52,7 +52,7 @@ prouvé est bien celui de la GARDE, pas celui d'une résolution réseau.
   attrapée pareil.
 - Le bytecode scanné est celui des JARS PRODUITS (`tasks.withType(Jar)`) :
   la garde s'applique à ce qui sort du dépôt, pas seulement aux sources.
-- `ecj-art` (coordonnées `com.github.jjoblab.forge`) est réservé à
+- `ecj-art` (coordonnées `jo.forge` (branche maven du dépôt forge)) est réservé à
   `engine-java` (D2) : le groupe entier est refusé ailleurs.
 - Cycle : DFS avec trois états ; le chemin complet est nommé dans l'erreur.
 - `provider-gradle` ne dépend de RIEN : le script d'initialisation Gradle

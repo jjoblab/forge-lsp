@@ -1991,3 +1991,43 @@ structurés, la complétion manifeste et les membres de tableau).
 La publication suit le circuit établi (lot L13, ADR 0013) : la
 branche maven servie en lecture anonyme pour l'hôte unique joide ;
 Pigma consomme par le même canal et reçoit son tag.
+
+## Lot L43 — ecj-art sert sous jo.forge : la fin de l'ère JitPack com.github.* (2026-12-12)
+
+**Le fil** : le propriétaire tranche le sort du compagnon — code-lsp
+n'est plus maintenue, le module ecj-art (3.40.0-1) vit en PROPRE dans
+la branche maven du dépôt forge sous `jo.forge`. Notre consommation
+bascule : `com.github.jjoblab.forge:ecj-art` (JitPack, fragile — le
+binaire n'y vit que par la grâce d'un build à la volée) devient
+`jo.forge:ecj-art` résolu depuis la branche maven de forge en lecture
+anonyme.
+
+**Ce qui change** :
+- `settings.gradle.kts` : le dépôt JitPack filtré
+  `com.github.jjoblab(.forge)` disparaît ; la branche maven de forge
+  (`raw.githubusercontent.com/jjoblab/forge/maven/`, filtre
+  `includeGroup("jo.forge")`) sert le binaire ;
+- `engine-java` (compileOnly + testImplementation), `server-java`,
+  `server-all` (runtimeOnly) : mêmes coordonnées `jo.forge:ecj-art` ;
+- la garde D2 de `checkArchitecture` suit : réservé à engine-java
+  (code) et aux server-* (binaire), groupe `jo.forge` + artefact
+  `ecj-art` ;
+- `tools/publier-maven.sh` : la branche maven de forge-lsp EMBARQUE
+  désormais ecj-art — le binaire recopié TEL QUEL (jar 3,3 Mo, shims
+  jo.forge.ecjart.compat, EPL-2.0) de la branche maven de forge,
+  vérifié par sha256, pour que l'hôte unique résolve moteur ET
+  compagnon au MÊME endroit ;
+- la fiche editeurs/pigma.md et les ADR 0001/0007/0013 suivent les
+  nouvelles coordonnées.
+
+**Les preuves** : build 16 modules VERT ; engine-java, server-java,
+server-all, server-kotlin, server-xml, engine-kotlin, engine-xml,
+lsp-core tests VERTS ; checkArchitecture VERT (la garde D2
+reconnaît jo.forge:ecj-art) ; le jar résout octet pour octet depuis
+la branche maven de forge (sha256 vérifié). provider-gradle a eu un
+échec transitoire réseau pendant le run complet (KotlinJvmTest), il
+repasse ISOLÉ vert — main nu vérifié également.
+
+La version monte à 0.2.1 : la bascule de canal de résolution est un
+changement de CONTRAT pour l'hôte (les coordonnées Maven changent),
+le niveau patch dit l'ampleur exacte — le code moteur ne bouge pas.
