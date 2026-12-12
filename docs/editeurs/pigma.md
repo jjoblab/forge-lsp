@@ -25,9 +25,9 @@ maven(url = "https://raw.githubusercontent.com/jjoblab/forge-lsp/maven/") {
 
 ```kotlin
 // les moteurs que l'hôte sert (java et/ou kotlin et/ou xml)
-implementation("jo.forge.lsp:lsp-core:0.1.1")
-implementation("jo.forge.lsp:engine-java:0.1.1")
-implementation("jo.forge.lsp:engine-kotlin:0.1.1")
+implementation("jo.forge.lsp:lsp-core:0.2.0")
+implementation("jo.forge.lsp:engine-java:0.2.0")
+implementation("jo.forge.lsp:engine-kotlin:0.2.0")
 // ecj-art reste compileOnly côté engine-java : l'hôte l'ajoute
 implementation("com.github.jjoblab.forge:ecj-art:3.40.0-1")
 ```
