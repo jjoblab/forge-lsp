@@ -148,6 +148,17 @@ public object ServerCapabilityCatalog {
         capabilities.setCodeLensProvider(optionsLenses())
         capabilities.setCallHierarchyProvider(true)
         capabilities.setTypeHierarchyProvider(true)
+        // LE GO-TO SUPER (chantier B de l'éditeur — le contrat commun
+        // `textDocument/superDefinition` d'[ExperimentalRequests],
+        // miroir de l'annonce `superDefinitionProvider` du moteur
+        // Java) : la session le sert (fiche 052, ADR 0210 — membre
+        // puis type, chaque supertype prouvé par FQCN), l'annonce
+        // conditionne l'entrée du menu côté éditeur.
+        capabilities.setExperimental(
+            mapOf(
+                "superDefinitionProvider" to true,
+            ),
+        )
         return capabilities
     }
 

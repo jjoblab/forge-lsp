@@ -1,6 +1,10 @@
 package jo.forge.lsp.engine.java.adapter
 
 import java.util.concurrent.CompletableFuture
+import jo.forge.lsp.core.ExperimentalRequests
+import jo.forge.lsp.core.ParamsFqcnWire
+import jo.forge.lsp.core.SourceDecompiledWire
+import jo.forge.lsp.core.SuperTargetWire
 import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.jsonrpc.services.JsonNotification
 import org.eclipse.lsp4j.jsonrpc.services.JsonRequest
@@ -45,31 +49,19 @@ import org.eclipse.lsp4j.services.LanguageServer
  * enregistrait la méthode sous son nom NU (`superDefinition`) : le serveur
  * rejetait la requête réelle du client par
  * « Unsupported request method: textDocument/superDefinition » (journal
- * appareil 025629, 09:34). Les noms EXPLICITES ci-dessous alignent le fil
- * sur le contrat du client SANS toucher à la hiérarchie des interfaces.
+ * appareil 025629, 09:34). Les noms EXPLICITES alignent le fil sur le
+ * contrat du client SANS toucher à la hiérarchie des interfaces.
+ *
+ * **LE CONTRAT COMMUN (chantier B de l'éditeur)** : `superDefinition` et
+ * `decompiledSource` vivent DÉSORMAIS dans [ExperimentalRequests]
+ * (lsp-core) — le serveur ASSEMBLÉ (ForgeLspServer) les route au
+ * moteur du LANGAGE du document, si bien que le Kotlin les sert du
+ * même fil. Cette interface les ÉTEND (le type de retour est le
+ * miroir historique, alias du type commun) : les cibles gardent le
+ * contrat de sérialisation du vendored (`path`/`start`/`end`/`label`),
+ * les tests de fiche 054 restent verts sans modification.
  */
-public interface ServiceExperimental {
-
-    /**
-     * La méthode de BASE d'une redéfinition (GO TO Super).
-     *
-     * @param params la position du caret (URI + position) sur le NOM de
-     *   la redéfinition.
-     * @return les cibles (liste VIDE honnête si le caret ne porte pas de
-     *   redéfinition — convention I9).
-     */
-    @JsonRequest("textDocument/superDefinition")
-    public fun superDefinition(params: TextDocumentPositionParams): CompletableFuture<List<TargetSuperRpc>>
-
-    /**
-     * La source d'un FQCN binaire (attachée ou décompilée).
-     *
-     * @param params le FQCN demandé (scénario de production : la
-     *   définition a répondu `jdt://decompiled/<fqcn>`).
-     * @return la réponse (champ `source` null si le FQCN est introuvable).
-     */
-    @JsonRequest("textDocument/decompiledSource")
-    public fun decompiledSource(params: ParamsFqcnRpc): CompletableFuture<SourceDecompileeRpc>
+public interface ServiceExperimental : ExperimentalRequests {
 
     /**
      * Les usages du symbole au caret, GROUPÉS PAR FICHIER (vague V-E —
@@ -152,6 +144,10 @@ public interface LanguageServerRemote : LanguageServer, ServiceExperimental
  * exact du client cel-lsp : Gson mappe les propriétés une à une, le
  * client lit `path`/`start`/`end`/`label` sans modification.
  *
+ * Alias du CONTRAT COMMUN [SuperTargetWire] (lsp-core, chantier B de
+ * l'éditeur) : les quatre champs vivent UNE fois là, le moteur Java
+ * et le moteur Kotlin servent le MÊME fil.
+ *
  * @property path le chemin de la source de la méthode de BASE (sans
  *   préfixe `file://`).
  * @property start l'offset du NOM déclaré dans cette source.
@@ -159,31 +155,26 @@ public interface LanguageServerRemote : LanguageServer, ServiceExperimental
  * @property label le libellé picker (« nom  ·  conteneur » — deux
  *   espaces autour du séparateur, contrat N4).
  */
-public data class TargetSuperRpc(
-    public val path: String,
-    public val start: Int,
-    public val end: Int,
-    public val label: String,
-)
+public typealias TargetSuperRpc = SuperTargetWire
 
 /**
  * Le paramètre de `decompiledSource` : le FQCN binaire demandé.
  *
+ * Alias du contrat commun [ParamsFqcnWire] (lsp-core).
+ *
  * @property fqcn le nom canonique (p. ex. « java.lang.String »).
  */
-public data class ParamsFqcnRpc(
-    public val fqcn: String,
-)
+public typealias ParamsFqcnRpc = ParamsFqcnWire
 
 /**
  * La réponse de `decompiledSource` (fiche 054 : « champ source non-null,
  * non vide (blank), contenant “String” »).
  *
+ * Alias du contrat commun [SourceDecompiledWire] (lsp-core).
+ *
  * @property source la source servie (attachée ou décompilée), ou null.
  */
-public data class SourceDecompileeRpc(
-    public val source: String?,
-)
+public typealias SourceDecompileeRpc = SourceDecompiledWire
 
 /**
  * Le plafond d'usages RENDUS par `textDocument/usagesGroupes` (ADR 0028,

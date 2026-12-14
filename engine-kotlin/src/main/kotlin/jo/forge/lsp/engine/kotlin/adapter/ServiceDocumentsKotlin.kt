@@ -23,6 +23,10 @@ import jo.forge.lsp.engine.kotlin.api.KotlinLanguageEngineService
 import jo.forge.lsp.engine.kotlin.api.KotlinLanguageSession
 import jo.forge.lsp.engine.kotlin.api.PhaseIndexationKotlin
 import jo.forge.lsp.engine.kotlin.api.PhaseDetailleeIndexationKotlin
+import jo.forge.lsp.core.ExperimentalRequests
+import jo.forge.lsp.core.ParamsFqcnWire
+import jo.forge.lsp.core.SourceDecompiledWire
+import jo.forge.lsp.core.SuperTargetWire
 import org.eclipse.lsp4j.CodeAction
 import org.eclipse.lsp4j.CodeActionKind
 import org.eclipse.lsp4j.CodeActionParams
@@ -128,7 +132,7 @@ import org.eclipse.lsp4j.services.WorkspaceService
  */
 public class ServiceDocumentsKotlin(
     private val engine: KotlinLanguageEngineService,
-) : TextDocumentService, WorkspaceService {
+) : TextDocumentService, WorkspaceService, ExperimentalRequests {
 
     /** L'adaptateur est-il installé (installer() appelé) ? */
     private var installe: Boolean = false
@@ -741,6 +745,37 @@ public class ServiceDocumentsKotlin(
         }.orEmpty()
         return CompletableFuture.completedFuture(locations(targets, uri))
     }
+
+    /**
+     * LE GO-TO SUPER du Kotlin (chantier B de l'éditeur — le contrat
+     * commun [ExperimentalRequests], la session moteur [fiche 052 : ADR
+     * 0210] y rend membre-puis-type avec ses libellés picker). Les
+     * cibles du fil portent les OFFSETS du nom — le client convertit.
+     */
+    override fun superDefinition(params: TextDocumentPositionParams): CompletableFuture<List<SuperTargetWire>> {
+        val uri = params.textDocument.uri
+        val targets = computationFresh(uri) { text ->
+            session?.superDefinition(uri, offsetOf(text, params.position)).orEmpty()
+        }.orEmpty()
+        return CompletableFuture.completedFuture(
+            targets.map { target ->
+                SuperTargetWire(
+                    path = target.uri,
+                    start = target.range.start,
+                    end = target.range.end,
+                    label = target.label,
+                )
+            },
+        )
+    }
+
+    /**
+     * LA SOURCE DÉCOMPILÉE côté Kotlin : le moteur étage 1 ne porte
+     * AUCUN décompilateur — la réponse NULLE est la réponse honnête
+     * (le client dit son message, jamais un contenu inventé).
+     */
+    override fun decompiledSource(params: ParamsFqcnWire): CompletableFuture<SourceDecompiledWire> =
+        CompletableFuture.completedFuture(SourceDecompiledWire(null))
 
     override fun documentHighlight(params: org.eclipse.lsp4j.DocumentHighlightParams): CompletableFuture<List<DocumentHighlight>> {
         val uri = params.textDocument.uri

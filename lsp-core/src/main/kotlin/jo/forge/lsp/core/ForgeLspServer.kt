@@ -82,6 +82,7 @@ import org.eclipse.lsp4j.SignatureHelp
 import org.eclipse.lsp4j.SignatureHelpParams
 import org.eclipse.lsp4j.SymbolInformation
 import org.eclipse.lsp4j.TextDocumentItem
+import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.TextDocumentSyncKind
 import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.TypeHierarchyItem
@@ -180,7 +181,7 @@ public open class ForgeLspServer(
     private val engines: EngineRegistry,
     public val options: ServerOptions,
 ) : LanguageServer, TextDocumentService, WorkspaceService, ForgeLspRequests,
-    LanguageClientAware {
+    ExperimentalRequests, LanguageClientAware {
 
     /** Le client branché par le lanceur (ForgeLspClient : notification changed). */
     public var client: ForgeLspClient?
@@ -498,6 +499,24 @@ public open class ForgeLspServer(
     /** Le premier service d'espace de travail disponible (symbol/resolve). */
     private fun premierWorkspaceService(): WorkspaceService? =
         engines.all.firstNotNullOfOrNull { it.workspaceService() }
+
+    // ------------------------------------------------------------------
+    // Les requêtes EXPÉRIMENTALES (chantier B de l'éditeur) : le contrat
+    // commun [ExperimentalRequests], délégué au moteur du document —
+    // un moteur qui ne l'implémente pas répond la liste vide / la
+    // source nulle (la réponse honnête, jamais l'exception).
+    // ------------------------------------------------------------------
+
+    override fun superDefinition(params: TextDocumentPositionParams):
+        CompletableFuture<List<SuperTargetWire>> =
+        ExperimentalRoutes.superDefinition(serviceFor(params.textDocument.uri), params)
+
+    override fun decompiledSource(params: ParamsFqcnWire):
+        CompletableFuture<SourceDecompiledWire> =
+        ExperimentalRoutes.decompiledSource(
+            engines.all.mapNotNull { it.textDocumentService() },
+            params,
+        )
 
     override fun completion(params: CompletionParams): CompletableFuture<Either<List<CompletionItem>, CompletionList>> =
         serviceFor(params.textDocument.uri)?.completion(params) ?: CompletableFuture.completedFuture(null)
