@@ -44,6 +44,7 @@ import org.eclipse.lsp4j.CallHierarchyPrepareParams
 import org.eclipse.lsp4j.Command
 import org.eclipse.lsp4j.CompletionItem
 import org.eclipse.lsp4j.CompletionItemKind
+import org.eclipse.lsp4j.CompletionItemLabelDetails
 import org.eclipse.lsp4j.CompletionList
 import org.eclipse.lsp4j.CompletionParams
 import org.eclipse.lsp4j.DidChangeConfigurationParams
@@ -586,6 +587,29 @@ public class ServiceDocumentsKotlin(
             if (proposal.textInsertion != null && proposal.textInsertion.contains("$")) {
                 item.insertTextFormat = InsertTextFormat.Snippet
             }
+            // LE LABELDETAILS DU PROTOCOLE (LSP 3.17 — le chantier F du
+            // prompt éditeur/LSP) : la seconde colonne de la rangée y
+            // vit SANS casser les clients d'avant (le champ detail
+            // historique demeure en miroir) — description = le
+            // FQN/paquet SOUS le nom (l'origine de la rangée à deux
+            // lignes de la référence), detail = la FORME (paramètres,
+            // lambda, type de retour) à droite.
+            val labelDetails = CompletionItemLabelDetails()
+            if (proposal.fqcnImport != null) {
+                labelDetails.description = proposal.fqcnImport
+            }
+            if (proposal.detail != null && proposal.detail != proposal.fqcnImport) {
+                labelDetails.detail = proposal.detail
+            }
+            if (labelDetails.description != null || labelDetails.detail != null) {
+                item.labelDetails = labelDetails
+            }
+            // LA PORTÉE DIT LA PERTINENCE (sortText) : le symbole EN
+            // PORTEÉ (local, importé, même paquet, paquets par défaut)
+            // devant celui du classpath qui exigera l'import — le
+            // client y lit l'ordre de sa liste (le serveur y dit sa
+            // pertinence, le protocole le veut ainsi).
+            item.sortText = if (proposal.inScope) "0" else "1"
             // data = {import?, symbole?, uri} : le RESOLVE en tire
             // l'édition d'import (chantier A — auto-import) et la KDoc
             // de la déclaration du document (chantier K — doc différée).
