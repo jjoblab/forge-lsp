@@ -2105,3 +2105,35 @@ encore 0.2.1 et les correctifs n'atteignaient jamais l'application.
 
 Le circuit reste celui du lot L13 (ADR 0013) : le dépôt Maven servi
 par GitHub pour l'hôte unique.
+
+## Lot L46 — les chantiers B et F du prompt éditeur : le contrat du Super et la rangée riche (2026-12-15)
+
+**Le fil** : le prompt de mission « Corriger l'éditeur et les fonctions
+LSP » (Pigma / joide / forge-lsp) demandait côté serveur le
+Go-to-Super (chantier B) et le contrat de la rangée riche de la
+complétion (chantier F). Les deux correctifs vivaient en commits
+locaux NON POUSSÉS — la coupure de session du 15 au matin laissa
+même le banc du chantier F orphelin de son commit : la reprise le
+rejoint à son message, corrige l'auteur à la règle (jjoblab) et
+repasse la suite AVANT de pousser.
+
+**Ce que le lot porte** :
+
+- le **contrat commun des requêtes expérimentales** (ADR 0016) :
+  `textDocument/superDefinition` route au moteur du langage,
+  `textDocument/decompiledSource` passe les moteurs vivants tour à
+  tour ; la clé diagnostiquée : le typage des RÉPONSES lsp4j se
+  résout dans le LANCEUR DU CLIENT par ses interfaces distantes — un
+  proxy d'interface seul laisse la réponse NULLE en silence ;
+  preuves : `ExperimentalRequestsTest` (5) ;
+- la **rangée riche du client** : `labelDetails` (description = le
+  FQN du classpath SOUS le nom, detail = la forme à droite ; le
+  champ `detail` historique demeure en miroir pour les clients
+  d'avant) et le `sortText` de PORTÉE (« 0 » le symbole en portée,
+  « 1 » le classpath qui exigera l'import) ; preuves :
+  `ChantierFRangeeCompletionTest` (2 — le FQN en description et son
+  miroir, la portée du local « 0 » sans FQN sous son nom), le banc
+  rejoint au commit par la reprise ;
+- la suite repassée à la reprise : **81 tâches vertes**, zéro
+  échec (306 fichiers de résultats), puis poussée de `main`.
+
