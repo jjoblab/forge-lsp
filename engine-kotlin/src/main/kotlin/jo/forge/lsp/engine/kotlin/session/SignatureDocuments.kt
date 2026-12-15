@@ -96,15 +96,30 @@ internal object SignatureDocuments {
             // des survivantes l'emporte (la facture Compose : la surcharge
             // longue porte les paramètres nommés) — sans nom fourni, l'arité
             // tranche comme avant (la règle de la fiche 051).
-            val active = signatureActive(
-                candidates,
-                activeParam,
-                nomsArgumentsNommes(target.text, node, move),
-            )
+            //
+            // CHANTIER P — le paramètre actif suit le NOM : l'argument NOMMÉ
+            // qui porte le caret (« color = Color.Black| ») désigne SON
+            // paramètre dans la signature élue, même quand l'ordre d'écriture
+            // diffère de l'ordre de la déclaration (l'index ORDINAL — la
+            // place dans la liste — y montrait le mauvais : le caret sur
+            // « color » en troisième position surlignait « modifier », le
+            // terrain de l'éditeur de référence ne s'y trompe jamais). Le
+            // nom en cours dit aussi le CHOIX de la surcharge : une candidate
+            // sans ce nom s'écarte déjà.
+            val nomCourant = nomArgumentAuCaret(target.text, node, move)
+            val noms = nomsArgumentsNommes(target.text, node, move)
+            val nomsChoix = if (nomCourant != null) noms + (nomCourant to false) else noms
+            val active = signatureActive(candidates, activeParam, nomsChoix)
             return AideSignatureKotlin(
                 signatures = candidates,
                 signatureActive = active,
-                parameterActive = activeParam,
+                parameterActive = parametreActifExact(
+                    candidates,
+                    active,
+                    activeParam,
+                    nomCourant,
+                    noms,
+                ),
             )
         }
         // Niveau 4 — L'APPEL OUVERT au caret (le miroir du moteur Java,
@@ -166,10 +181,13 @@ internal object SignatureDocuments {
         var dansLigne = false
         var dansBloc = false
         // Les cadres vivants : l'OUVRANTE des « ( » (−1 pour « [ », −2
-        // pour « { » — seules les « ( » désignent un appel) et les
-        // VIRGULES comptées pour le cadre du dessus.
+        // pour « { » — seules les « ( » désignent un appel), les
+        // VIRGULES comptées pour le cadre du dessus ET LEURS POSITIONS
+        // (chantier P — le segment courant de l'appel ouvert s'y découpe
+        // pour y lire l'argument nommé en cours).
         val pileOuvrante = ArrayDeque<Int>()
         val pileVirgule = ArrayDeque<Int>()
+        val pilePositionsVirgule = ArrayDeque<MutableList<Int>>()
         var at = fenetre
         while (at < move) {
             val signe = text[at]
@@ -187,23 +205,28 @@ internal object SignatureDocuments {
                     '(' -> {
                         pileOuvrante.addLast(at)
                         pileVirgule.addLast(0)
+                        pilePositionsVirgule.addLast(mutableListOf())
                     }
                     '[' -> {
                         pileOuvrante.addLast(-1)
                         pileVirgule.addLast(0)
+                        pilePositionsVirgule.addLast(mutableListOf())
                     }
                     '{' -> {
                         pileOuvrante.addLast(-2)
                         pileVirgule.addLast(0)
+                        pilePositionsVirgule.addLast(mutableListOf())
                     }
                     ')', ']', '}' -> {
                         if (pileOuvrante.isNotEmpty()) {
                             pileOuvrante.removeLast()
                             pileVirgule.removeLast()
+                            pilePositionsVirgule.removeLast()
                         }
                     }
                     ',' -> if (pileVirgule.isNotEmpty()) {
                         pileVirgule.addLast(pileVirgule.removeLast() + 1)
+                        pilePositionsVirgule.last().add(at)
                     }
                 }
             }
@@ -214,11 +237,13 @@ internal object SignatureDocuments {
         // pas compté pour l'appel).
         var ouvrante = -1
         var actif = 0
+        var virgulesCadre: List<Int> = emptyList()
         for (cadre in pileOuvrante.indices.reversed()) {
             val ouvranteCadre = pileOuvrante[cadre]
             if (ouvranteCadre >= 0) {
                 ouvrante = ouvranteCadre
                 actif = pileVirgule[cadre]
+                virgulesCadre = pilePositionsVirgule[cadre]
                 break
             }
         }
@@ -239,13 +264,56 @@ internal object SignatureDocuments {
         // CARET y porte le membre — la même portée que l'appel).
         val candidates = candidatesNues(target, others, scan, nom, univers, move) ?: return null
         if (candidates.isEmpty()) return null
-        val active = candidates.indexOfFirst { it.parameters.size > actif }.takeIf { it >= 0 } ?: 0
+        // CHANTIER P — l'appel ouvert écoute LUI AUSSI les arguments nommés
+        // : le segment COURANT (depuis la dernière virgule de profondeur
+        // nulle, ou l'ouvrante) porte le nom en cours (« color = Co| » →
+        // « color »), les segments d'AVANT portent les noms déjà écrits —
+        // la surcharge active s'y choisit, le paramètre surligné s'y
+        // trouve par NOM (le miroir exact du chemin PARSÉ).
+        val segmentCourant = text.substring(
+            (virgulesCadre.lastOrNull()?.plus(1) ?: (ouvrante + 1)).coerceIn(0, move),
+            move,
+        )
+        val nomSegment = nomArgumentNommeOf(segmentCourant)
+        val nomsOuverts = LinkedHashMap<String, Boolean>()
+        var borne = ouvrante + 1
+        for (virgule in virgulesCadre) {
+            val segment = text.substring(borne.coerceIn(0, virgule), virgule)
+            nomArgumentNommeOf(segment)?.let { nomEcrit ->
+                nomsOuverts[nomEcrit] = litteralChaineNu(segment.substringAfter('=', ""))
+            }
+            borne = virgule + 1
+        }
+        val nomsChoix = if (nomSegment != null) nomsOuverts + (nomSegment to false) else nomsOuverts
+        val active = signatureActive(candidates, actif, nomsChoix)
         return AideSignatureKotlin(
             signatures = candidates,
             signatureActive = active,
-            parameterActive = actif,
+            parameterActive = parametreActifExact(candidates, active, actif, nomSegment, nomsOuverts),
         )
     }
+
+    /** Le nom d'un SEGMENT d'argument nommé (« color = Co » → « color » ; `null` sinon). */
+    private fun nomArgumentNommeOf(segment: CharSequence): String? {
+        // `name =` à l'OUVERTURE du segment, jamais `==` (la comparaison
+        // « a == b » n'est pas un argument nommé) ni `=>` (la flèche).
+        val match = Regex("^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=(?!=|>)").find(segment) ?: return null
+        val nom = match.groupValues[1]
+        // Un mot-clé au début du segment n'est JAMAIS un nom d'argument
+        // (« return = … » n'existe pas) — les mots du langage s'écartent.
+        if (nom in MOTS_CLEFS_ARGUMENT) return null
+        return nom
+    }
+
+    /** Le segment est-il un LITTÉRAL DE CHAÎNE NU (sans interpolation `$`) ? */
+    private fun litteralChaineNu(valeur: CharSequence): Boolean =
+        valeur.length >= 2 && valeur.startsWith("\"") && valeur.endsWith("\"") &&
+            !valeur.contains('$')
+
+    /** Les mots du langage qui ne sont jamais des noms d'argument. */
+    private val MOTS_CLEFS_ARGUMENT: Set<String> = setOf(
+        "return", "if", "for", "while", "when", "is", "as", "in", "throw", "object",
+    )
 
     // ------------------------------------------------------------------
     // La signature ACTIVE (chantier N — les arguments nommés écoutent).
@@ -352,6 +420,84 @@ internal object SignatureDocuments {
     /** Le NOM d'un paramètre rendu (« text: String » → « text »). */
     private fun parameterNameOf(rendered: String): String =
         rendered.substringBefore(':').trim()
+
+    /**
+     * Le NOM de l'argument NOMMÉ au caret (chantier P — le paramètre actif
+     * suit le nom écrit) : l'argument de la liste qui CONTIENT le caret
+     * (le premier qui ne finit pas avant lui) et qui porte un nom
+     * (« color = Color.Black| » → « color »).
+     *
+     * @param texte le texte VIVANT du document ;
+     * @param appel le nœud `CALL_EXPRESSION` ;
+     * @param deplacement l'offset du caret ;
+     * @return le nom de l'argument au caret ; `null` si le caret vit hors
+     * argument (entre deux, sur la virgule) ou dans un argument positionnel.
+     */
+    private fun nomArgumentAuCaret(texte: CharSequence, call: NodeTree, move: Int): String? {
+        val list = call.children
+            .firstOrNull { it.kind == KtNodeTypes.VALUE_ARGUMENT_LIST }
+            ?: return null
+        val arguments = list.children.filter { it.kind == KtNodeTypes.VALUE_ARGUMENT }
+        val courant = arguments.firstOrNull { it.end >= move } ?: return null
+        if (courant.start > move) return null
+        return courant.children
+            .firstOrNull { it.kind == KtNodeTypes.VALUE_ARGUMENT_NAME }
+            ?.textCanonique?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * L'index EXACT du paramètre actif dans la signature élue (chantier P).
+     *
+     * L'ordre de préférence :
+     *  1. le NOM au caret (« color = …| » → l'index de `color` dans la
+     *     signature élue) — l'ordre d'écriture ne s'y compte pas, le nom
+     *     tranche seul ;
+     *  2. sans nom au caret mais avec des arguments nommés DÉJÀ ÉCRITS, la
+     *     PROCHAINE PLACE : le premier paramètre qu'aucun argument écrit ne
+     *     sert — les positionnels remplissent les places dans l'ordre, les
+     *     nommés la leur (la sémantique Kotlin : le caret sur la virgule
+     *     après `color = Red` attend le premier paramètre non servi, pas
+     *     la position ordinale suivante) ;
+     *  3. l'index ORDINAL d'avant (le repli de la fiche 051 — l'appel
+     *     positionnel pur).
+     *
+     * @param candidates les candidates de l'appel ;
+     * @param active l'index de la signature élue ;
+     * @param activeParam l'index ordinal (le repli) ;
+     * @param nomCourant le nom de l'argument au caret (`null` sinon) ;
+     * @param noms les arguments nommés écrits avant le caret ;
+     * @return l'index du paramètre à surligner dans la signature élue.
+     */
+    private fun parametreActifExact(
+        candidates: List<SignatureKotlin>,
+        active: Int,
+        activeParam: Int,
+        nomCourant: String?,
+        noms: Map<String, Boolean>,
+    ): Int {
+        val signature = candidates.getOrNull(active) ?: return activeParam
+        // 1. Le nom au caret tranche.
+        if (nomCourant != null) {
+            val index = signature.parameters.indexOfFirst { parameterNameOf(it) == nomCourant }
+            if (index >= 0) return index
+        }
+        // 2. La prochaine place : le premier paramètre non servi.
+        if (noms.isNotEmpty()) {
+            val positionnels = (activeParam - noms.size).coerceAtLeast(0)
+            val servis = HashSet<Int>()
+            for (index in 0 until minOf(positionnels, signature.parameters.size)) {
+                servis.add(index)
+            }
+            for (nom in noms.keys) {
+                val index = signature.parameters.indexOfFirst { parameterNameOf(it) == nom }
+                if (index >= 0) servis.add(index)
+            }
+            val libre = (0 until signature.parameters.size).firstOrNull { it !in servis }
+            if (libre != null) return libre
+        }
+        // 3. Le repli ordinal.
+        return activeParam
+    }
 
     /** Le TYPE d'un paramètre rendu (« text: String » → « String » ; `null` sans deux-points). */
     private fun parameterTypeOf(rendered: String): String? =
