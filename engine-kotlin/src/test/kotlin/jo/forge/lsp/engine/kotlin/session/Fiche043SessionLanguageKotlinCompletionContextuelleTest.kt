@@ -112,7 +112,9 @@ class Fiche043SessionLanguageKotlinCompletionContextuelleTest {
         val name = perLabel["nom ="]
         assertEquals(NatureProposalKotlin.PARAMETER, name?.nature, "la nature est paramètre")
         assertEquals("nom = ", name?.textInsertion, "l'insertion porte le séparateur")
-        assertEquals("creer(nom: String, age: Int)", name?.detail, "le détail porte la signature écrite")
+        // Chantier M — le détail porte le TYPE du paramètre (la facture de
+        // la référence : « modifier = » avec « Modifier » à droite).
+        assertEquals("String", name?.detail, "le détail porte le type du paramètre")
         assertNotNull(perLabel["age ="], "l'autre paramètre s'offre")
         session.close()
     }

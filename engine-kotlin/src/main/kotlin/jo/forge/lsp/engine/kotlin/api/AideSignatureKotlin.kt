@@ -18,12 +18,19 @@ package jo.forge.lsp.engine.kotlin.api
  * @property documentation la KDoc qui précède la déclaration (document
  * courant, fichier tiers ouvert par l'arbre VIF, fichier fermé par le
  * port) ; `null` si la candidate n'en porte pas — la candidate du
- * CLASSPATH reste MUETTE (le bytecode ne porte pas de documentation, D3).
+ * CLASSPATH reste MUETTE (le bytecode ne porte pas de documentation, D3) ;
+ * @property parameterSpans les décalages `[début, fin)` de CHAQUE
+ * paramètre DANS [label] (la forme `labelOffsetSupport` du protocole —
+ * l'étiquette LSP `[start, end]` du paramètre : le client y surligne le
+ * paramètre ACTIF sans re-découper la ligne, la découpe ne se trompe
+ * jamais sur les virgules des génériques `Function1<A, B>`) ; la liste
+ * VIDE dit au client de découper seul (la compatibilité d'avant demeure).
  */
 public class SignatureKotlin(
     public val label: String,
     public val parameters: List<String>,
     public val documentation: String?,
+    public val parameterSpans: List<Pair<Int, Int>> = emptyList(),
 )
 
 /**

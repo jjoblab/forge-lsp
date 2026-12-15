@@ -11,6 +11,7 @@ import jo.forge.lsp.engine.kotlin.documentation.DocumentationKotlin
 import jo.forge.lsp.engine.kotlin.parse.NodeTree
 import jo.forge.lsp.engine.kotlin.parse.kt.KtClass
 import jo.forge.lsp.engine.kotlin.parse.kt.KtDeclaration
+import jo.forge.lsp.engine.kotlin.parse.kt.KtFile
 import jo.forge.lsp.engine.kotlin.parse.kt.KtFunction
 import jo.forge.lsp.engine.kotlin.parse.kt.KtObject
 import jo.forge.lsp.engine.kotlin.resolve.CallableProject
@@ -88,7 +89,18 @@ internal object SignatureDocuments {
             val activeParam = parameterActive(node, move) ?: continue
             val candidates = candidates(target, others, scan, node, univers) ?: continue
             if (candidates.isEmpty()) continue
-            val active = candidates.indexOfFirst { it.parameters.size > activeParam }.takeIf { it >= 0 } ?: 0
+            // CHANTIER N — la signature ACTIVE écoute les arguments NOMMÉS :
+            // les noms déjà fournis (`text = "Title"`) écartent les surcharges
+            // qui ne les portent pas, le littéral de chaîne tranche les types
+            // (`text: String` devant `text: AnnotatedString`), la PLUS COMPLÈTE
+            // des survivantes l'emporte (la facture Compose : la surcharge
+            // longue porte les paramètres nommés) — sans nom fourni, l'arité
+            // tranche comme avant (la règle de la fiche 051).
+            val active = signatureActive(
+                candidates,
+                activeParam,
+                nomsArgumentsNommes(target.text, node, move),
+            )
             return AideSignatureKotlin(
                 signatures = candidates,
                 signatureActive = active,
@@ -137,26 +149,78 @@ internal object SignatureDocuments {
         if (univers == null) return null
         val text = target.text
         if (move <= 0 || move > text.length) return null
-        // L'OUVRANTE NON FERMÉE : en remontant du caret (fenêtre bornée),
-        // les fermantes se consomment ; un finisseur d'instruction coupe.
+        // L'APPEL OUVERT AU CARET — UNE SEULE PASSE AVANT (fenêtre bornée)
+        // : les chaînes, caractères et commentaires ne comptent JAMAIS (la
+        // virgule de « "Title, Body" » n'est pas un séparateur, la
+        // parenthèse d'un littéral ne s'ouvre pas), la PILE des cadres
+        // vivants garde l'ouvrante « ( » la plus INTERNE (le miroir de la
+        // chaîne des ancêtres : l'appel niché gagne), les virgules ne
+        // comptent que pour le cadre du DESSUS (celle d'un lambda ou
+        // d'une collection imbriquée ne décale pas la place de l'appel),
+        // les crochets et accolades poussent leurs cadres à eux (un
+        // appel fermé sort de la pile — le caret après lui ne le sert
+        // plus).
         val fenetre = maxOf(0, move - FENETRE_APPEL)
-        var profondeur = 0
-        var ouvrante = -1
-        var at = move - 1
-        while (at >= fenetre) {
-            when (text[at]) {
-                ')' -> profondeur++
-                '(' -> {
-                    if (profondeur == 0) {
-                        ouvrante = at
-                    } else {
-                        profondeur--
+        var dansChaine = false
+        var dansChar = false
+        var dansLigne = false
+        var dansBloc = false
+        // Les cadres vivants : l'OUVRANTE des « ( » (−1 pour « [ », −2
+        // pour « { » — seules les « ( » désignent un appel) et les
+        // VIRGULES comptées pour le cadre du dessus.
+        val pileOuvrante = ArrayDeque<Int>()
+        val pileVirgule = ArrayDeque<Int>()
+        var at = fenetre
+        while (at < move) {
+            val signe = text[at]
+            val precedent = if (at > fenetre) text[at - 1] else ' '
+            when {
+                dansLigne -> if (signe == '\n') dansLigne = false
+                dansBloc -> if (signe == '/' && precedent == '*') dansBloc = false
+                dansChaine -> if (signe == '"' && precedent != '\\') dansChaine = false
+                dansChar -> if (signe == '\'' && precedent != '\\') dansChar = false
+                signe == '/' && at + 1 < move && text[at + 1] == '/' -> dansLigne = true
+                signe == '/' && at + 1 < move && text[at + 1] == '*' -> dansBloc = true
+                signe == '"' -> dansChaine = true
+                signe == '\'' -> dansChar = true
+                else -> when (signe) {
+                    '(' -> {
+                        pileOuvrante.addLast(at)
+                        pileVirgule.addLast(0)
+                    }
+                    '[' -> {
+                        pileOuvrante.addLast(-1)
+                        pileVirgule.addLast(0)
+                    }
+                    '{' -> {
+                        pileOuvrante.addLast(-2)
+                        pileVirgule.addLast(0)
+                    }
+                    ')', ']', '}' -> {
+                        if (pileOuvrante.isNotEmpty()) {
+                            pileOuvrante.removeLast()
+                            pileVirgule.removeLast()
+                        }
+                    }
+                    ',' -> if (pileVirgule.isNotEmpty()) {
+                        pileVirgule.addLast(pileVirgule.removeLast() + 1)
                     }
                 }
-                ';', '{', '}' -> return null
             }
-            if (ouvrante >= 0) break
-            at--
+            at++
+        }
+        // L'ouvrante « ( » vivante la plus INTERNE (les cadres au-dessus
+        // d'elle disent un lambda ou une collection — leurs virgules n'ont
+        // pas compté pour l'appel).
+        var ouvrante = -1
+        var actif = 0
+        for (cadre in pileOuvrante.indices.reversed()) {
+            val ouvranteCadre = pileOuvrante[cadre]
+            if (ouvranteCadre >= 0) {
+                ouvrante = ouvranteCadre
+                actif = pileVirgule[cadre]
+                break
+            }
         }
         if (ouvrante < 0) return null
         // Le NOM de l'appel : le mot avant l'ouvrante (les espaces
@@ -171,19 +235,6 @@ internal object SignatureDocuments {
         if (debutNom == finNom) return null
         val nom = text.substring(debutNom, finNom).removeSurrounding("`")
         if (nom.isEmpty()) return null
-        // Le PARAMÈTRE ACTIF : les virgules de profondeur nulle depuis
-        // l'ouvrante jusqu'au caret.
-        var actif = 0
-        var imbrication = 0
-        at = ouvrante + 1
-        while (at < move) {
-            when (text[at]) {
-                '(', '[', '{' -> imbrication++
-                ')', ']', '}' -> imbrication--
-                ',' -> if (imbrication == 0) actif++
-            }
-            at++
-        }
         // LES CANDIDATES NUes de l'appel ouvert (la classe englobante du
         // CARET y porte le membre — la même portée que l'appel).
         val candidates = candidatesNues(target, others, scan, nom, univers, move) ?: return null
@@ -195,6 +246,116 @@ internal object SignatureDocuments {
             parameterActive = actif,
         )
     }
+
+    // ------------------------------------------------------------------
+    // La signature ACTIVE (chantier N — les arguments nommés écoutent).
+    // ------------------------------------------------------------------
+
+    /**
+     * Les ARGUMENTS NOMMÉS DÉJÀ ÉCRITS dans la liste d'arguments de
+     * l'appel avant le caret (chantier N) : le nom de chacun, et si sa
+     * valeur est un LITTÉRAL DE CHAÎNE (« text = "Title" ») — le
+     * littéral tranche les types des surcharges (`text: String` devant
+     * `text: AnnotatedString`).
+     *
+     * @param texte le texte VIVANT du document (la valeur d'un argument
+     * s'y découpe à ses offsets EXACTS) ;
+     * @param appel le nœud `CALL_EXPRESSION` ;
+     * @param deplacement l'offset du caret ;
+     * @return le nom de chaque argument nommé écrit vers son littéral
+     * de chaîne (faux sinon, valeur absente comprise).
+     */
+    private fun nomsArgumentsNommes(texte: CharSequence, call: NodeTree, move: Int): Map<String, Boolean> {
+        val list = call.children
+            .firstOrNull { it.kind == KtNodeTypes.VALUE_ARGUMENT_LIST }
+            ?: return emptyMap()
+        val noms = LinkedHashMap<String, Boolean>()
+        for (argument in list.children) {
+            if (argument.kind != KtNodeTypes.VALUE_ARGUMENT) continue
+            if (argument.end > move) continue
+            val nameEcrit = argument.children
+                .firstOrNull { it.kind == KtNodeTypes.VALUE_ARGUMENT_NAME }
+                ?.textCanonique?.takeIf { it.isNotEmpty() } ?: continue
+            val value = argument.children.lastOrNull {
+                it.kind != KtNodeTypes.VALUE_ARGUMENT_NAME
+            }
+            // Le littéral de chaîne NU (sans interpolation `$`) : sa
+            // valeur ne peut remplir qu'un paramètre `String` — le
+            // texte se découpe à ses offsets EXACTS dans le document.
+            val valueText = if (value != null && value.end > value.start &&
+                value.end <= texte.length) {
+                texte.subSequence(value.start, value.end).toString()
+            } else {
+                ""
+            }
+            val litteralChaine = valueText.length >= 2 &&
+                valueText.startsWith("\"") && valueText.endsWith("\"") &&
+                !valueText.contains('$')
+            noms[nameEcrit] = litteralChaine
+        }
+        return noms
+    }
+
+    /**
+     * La candidate ACTIVE de l'appel (chantier N) : SANS argument nommé
+     * écrit, l'ARITÉ tranche comme toujours (la règle de la fiche 051 —
+     * assez de paramètres pour servir la place du caret). AVEC des
+     * arguments nommés, les surcharges qui ne portent pas TOUS les noms
+     * écrits s'écartent, le littéral de chaîne écarte les types contraires
+     * (`text = "Title"` ne remplit pas un `text: AnnotatedString`), et la
+     * PLUS COMPLÈTE des survivantes l'emporte — la facture Compose : la
+     * surcharge longue porte les paramètres nommés qui restent (le
+     * terrain de l'éditeur de référence : « Text(text = "Title", mo… » y
+     * montre la surcharge longue de Text).
+     *
+     * @param candidates les candidates de l'appel ;
+     * @param activeParam l'index du paramètre actif ;
+     * @param noms les arguments nommés écrits vers leur littéral de chaîne ;
+     * @return l'index de la candidate active dans la liste.
+     */
+    private fun signatureActive(
+        candidates: List<SignatureKotlin>,
+        activeParam: Int,
+        noms: Map<String, Boolean>,
+    ): Int {
+        if (noms.isEmpty()) {
+            return candidates.indexOfFirst { it.parameters.size > activeParam }
+                .takeIf { it >= 0 } ?: 0
+        }
+        fun porteLeNom(candidate: SignatureKotlin, nom: String): Boolean =
+            candidate.parameters.any { parameterNameOf(it) == nom }
+        fun porteLeTypeChaine(candidate: SignatureKotlin, nom: String): Boolean {
+            val parameter = candidate.parameters.firstOrNull { parameterNameOf(it) == nom }
+                ?: return false
+            return parameterTypeOf(parameter) == "String"
+        }
+        // 1. Les candidates qui portent TOUS les noms écrits.
+        val parNoms = candidates.filter { candidate ->
+            noms.keys.all { porteLeNom(candidate, it) }
+        }
+        var pool = if (parNoms.isNotEmpty()) parNoms else candidates
+        // 2. Le littéral de chaîne tranche les types.
+        val litteraux = noms.filterValues { it }.keys
+        if (litteraux.isNotEmpty()) {
+            val parLitteral = pool.filter { candidate ->
+                litteraux.all { porteLeTypeChaine(candidate, it) }
+            }
+            if (parLitteral.isNotEmpty()) pool = parLitteral
+        }
+        // 3. La place se sert (l'arité), puis 4. la PLUS COMPLÈTE.
+        val parArity = pool.filter { it.parameters.size > activeParam }
+        if (parArity.isNotEmpty()) pool = parArity
+        val elue = pool.maxByOrNull { it.parameters.size } ?: return 0
+        return candidates.indexOfFirst { it === elue }.takeIf { it >= 0 } ?: 0
+    }
+
+    /** Le NOM d'un paramètre rendu (« text: String » → « text »). */
+    private fun parameterNameOf(rendered: String): String =
+        rendered.substringBefore(':').trim()
+
+    /** Le TYPE d'un paramètre rendu (« text: String » → « String » ; `null` sans deux-points). */
+    private fun parameterTypeOf(rendered: String): String? =
+        if (rendered.contains(':')) rendered.substringAfter(':').trim() else null
 
     // ------------------------------------------------------------------
     // La place du caret dans la liste d'arguments.
@@ -283,9 +444,10 @@ internal object SignatureDocuments {
         val functions = univers.model.callables(name, univers.pkg)
         if (functions.isNotEmpty()) {
             return functions.map { callable ->
-                SignatureKotlin(
-                    label = labelProject(name, callable.parameters.map(::renderedParameter), callable.typeResultNomme),
+                signatureOf(
+                    name = name,
                     parameters = callable.parameters.map(::renderedParameter),
+                    result = callable.typeResultNomme,
                     documentation = kdocCandidate(target, others, scan, callable.name, callable.uri, callable.isFunction),
                 )
             }
@@ -294,19 +456,13 @@ internal object SignatureDocuments {
         // Le CONSTRUCTEUR PRIMAIRE d'une classe du projet.
         val type = univers.typeProjectEcrit(name)
         if (type != null && type.parametersPrimaire.isNotEmpty()) {
-            val parameters = type.parametersPrimaire.map(::renderedParameter)
             return listOf(
-                SignatureKotlin(
-                    label = labelProject(name, parameters, null),
-                    parameters = parameters,
-                    documentation = null,
-                ),
+                signatureOf(name, type.parametersPrimaire.map(::renderedParameter), null, null),
             )
         }
         if (type != null) {
-            val parameters = type.parametersPrimaire.map(::renderedParameter)
             return listOf(
-                SignatureKotlin(label = labelProject(name, parameters, null), parameters = parameters, documentation = null),
+                signatureOf(name, type.parametersPrimaire.map(::renderedParameter), null, null),
             )
         }
 
@@ -316,7 +472,7 @@ internal object SignatureDocuments {
         // les paquets IMPORTÉS par le document (`androidx.compose
         // .material3.Text` — l'import écrit rend l'appelable visible,
         // miroir du comportement IDE) et les paquets par défaut.
-        val visible = pkgsVisible(target, univers)
+        val visible = pkgsVisible(target.tree, univers)
         val top = univers.index?.topPerName(name)
             ?.filter { it.pkg in visible }
             .orEmpty()
@@ -329,11 +485,7 @@ internal object SignatureDocuments {
                         else -> parameter.name.orEmpty()
                     }
                 }
-                SignatureKotlin(
-                    label = labelProject(name, parameters, callable.typeResult),
-                    parameters = parameters,
-                    documentation = null,
-                )
+                signatureOf(name, parameters, callable.typeResult, null)
             }
         }
         return null
@@ -365,11 +517,11 @@ internal object SignatureDocuments {
                 // inventée (D3).
                 val member = type.type.member(name) ?: return null
                 if (member.kind != jo.forge.lsp.engine.kotlin.resolve.KindMemberProject.FUNCTION) return null
-                val parameters = member.parameters.map(::renderedParameter)
                 listOf(
-                    SignatureKotlin(
-                        label = labelProject(name, parameters, member.typeResultNomme),
-                        parameters = parameters,
+                    signatureOf(
+                        name = name,
+                        parameters = member.parameters.map(::renderedParameter),
+                        result = member.typeResultNomme,
                         documentation = kdocOfDocument(target, name),
                     ),
                 )
@@ -390,12 +542,7 @@ internal object SignatureDocuments {
                     return methods.map { method ->
                         val parameters = method.parameters().orEmpty().map(::nameSimple)
                         val result = resultJvm(method.descriptor)
-                        SignatureKotlin(
-                            label = "$name(${parameters.joinToString(", ")})" +
-                                (result?.let { ": $it" } ?: ""),
-                            parameters = parameters,
-                            documentation = null,
-                        )
+                        signatureOf(name, parameters, result, null)
                     }
                 }
                 listOf(renderedJvm(chain, name))
@@ -420,11 +567,14 @@ internal object SignatureDocuments {
 
     /** Le rendu d'une méthode JVM : types SEULS (le bytecode ne nomme pas). */
     private fun renderedJvm(chain: MemberChainJvm, name: String): SignatureKotlin {
-        val first = chain.signatures.firstOrNull() ?: return SignatureKotlin(name, emptyList(), null)
-        val parameters = first.parameters.orEmpty().map(::nameSimple)
-        val result = first.result?.let(::nameSimple)
-        val label = "$name(${parameters.joinToString(", ")})" + (result?.let { ": $it" } ?: "")
-        return SignatureKotlin(label = label, parameters = parameters, documentation = null)
+        val first = chain.signatures.firstOrNull()
+            ?: return SignatureKotlin(name, emptyList(), null)
+        return signatureOf(
+            name = name,
+            parameters = first.parameters.orEmpty().map(::nameSimple),
+            result = first.result?.let(::nameSimple),
+            documentation = null,
+        )
     }
 
     /**
@@ -446,10 +596,10 @@ internal object SignatureDocuments {
         val members = type.members.filter { it.name == name && it.kind == jo.forge.lsp.engine.kotlin.resolve.KindMemberProject.FUNCTION }
         if (members.isEmpty()) return null
         return members.map { member ->
-            val parameters = member.parameters.map(::renderedParameter)
-            SignatureKotlin(
-                label = labelProject(name, parameters, member.typeResultNomme),
-                parameters = parameters,
+            signatureOf(
+                name = name,
+                parameters = member.parameters.map(::renderedParameter),
+                result = member.typeResultNomme,
                 documentation = kdocMemberEnglobant(target, name),
             )
         }
@@ -462,6 +612,33 @@ internal object SignatureDocuments {
     /** L'étiquette d'une candidate du projet : `nom(params): Retour?`. */
     private fun labelProject(name: String, parameters: List<String>, result: String?): String =
         "$name(${parameters.joinToString(", ")})" + (result?.let { ": $it" } ?: "")
+
+    /**
+     * LA CANDIDATE COMPLÈTE (chantier N) : l'étiquette rendue ET les
+     * décalages `[début, fin)` de chaque paramètre DANS l'étiquette —
+     * calculés à la CONSTRUCTION (l'arithmétique du joint «, » — jamais
+     * une recherche dans la chaîne qui se tromperait sur un type
+     * sous-chaîne d'un autre) ; le client y lit l'étiquette LSP
+     * `[start, end]` du paramètre et surligne l'actif sans re-découper
+     * la ligne.
+     */
+    private fun signatureOf(
+        name: String,
+        parameters: List<String>,
+        result: String?,
+        documentation: String?,
+    ): SignatureKotlin {
+        val label = labelProject(name, parameters, result)
+        val spans = mutableListOf<Pair<Int, Int>>()
+        var cursor = name.length + 1
+        for (parameter in parameters) {
+            if (parameter.isNotEmpty()) {
+                spans.add(cursor to cursor + parameter.length)
+            }
+            cursor += parameter.length + 2
+        }
+        return SignatureKotlin(label, parameters, documentation, spans)
+    }
 
     /** Le rendu d'un paramètre du projet : `nom: Type` (le type écrit seul sinon). */
     private fun renderedParameter(parameter: jo.forge.lsp.engine.kotlin.resolve.ParameterProject): String = when {
@@ -487,14 +664,14 @@ internal object SignatureDocuments {
      * rend `java.util` visible) et les paquets importés PAR DÉFAUT de la
      * spécification Kotlin.
      *
-     * @param cible le document ouvert visé (ses directives d'import) ;
+     * @param arbre l'arbre du document (ses directives d'import) ;
      * @param univers l'univers des preuves (le paquet du document) ;
      * @return l'ensemble des paquets où un appelable est visible.
      */
-    private fun pkgsVisible(target: DocumentOpened, univers: UniversPreuves): Set<String> {
+    internal fun pkgsVisible(tree: KtFile, univers: UniversPreuves): Set<String> {
         val visible = HashSet<String>(UniversPreuves.PKGS_DEFAUT)
         visible.add(univers.pkg)
-        for (directive in target.tree.imports()) {
+        for (directive in tree.imports()) {
             val path = directive.nameQualifie() ?: continue
             if (directive.isJoker()) {
                 // `import androidx.compose.material3.*` : le PAQUET est

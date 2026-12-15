@@ -50,6 +50,14 @@ internal object CompletionNames {
     private const val LIMIT_INDEX: Int = 24
 
     /**
+     * CHANTIER A/M — la borne des PAQUETS par nom d'appelable : un nom
+     * porté par plusieurs paquets (le `Modifier` d'androidx à côté de
+     * celui de java.lang.reflect) y survit en propositions DISTINCTES
+     * — la borne contient l'avalanche des noms très portés.
+     */
+    private const val LIMIT_PKGS_PAR_NOM: Int = 3
+
+    /**
      * V-A — la borne du catalogue KP8 à préfixe VIDE (ordre alphabétique
      * déterministe) : le plafond d'affichage laisse vivre le TÉMOIN
      * mots-clés du régime de repli (fiche 043) quand le catalogue s'élargit.
@@ -99,14 +107,25 @@ internal object CompletionNames {
             .toSet()
 
         fun place(label: String, nature: NatureProposalKotlin, detail: String? = null, fqcnImport: String? = null) {
-            if (label.isEmpty() || label in proposals) return
+            if (label.isEmpty()) return
             if (prefix.isNotEmpty() && !label.startsWith(prefix, ignoreCase = true)) return
+            // CHANTIER M — la CLÉ de déduplication distingue l'HOMONYME
+            // par son FQCN d'import (le `Modifier` d'androidx.compose.ui
+            // et celui de java.lang.reflect vivent ENSEMBLE — la référence
+            // les montre tous deux, chacun avec son paquet sous le nom)
+            // ; sans FQCN, le libellé seul demeure (l'ombre locale
+            // l'emporte comme avant).
+            val key = if (fqcnImport == null) label else "$label\u0000$fqcnImport"
+            if (key in proposals) return
+            // CHANTIER M — la portée par défaut suit la LISTE EXACTE des
+            // paquets importés par défaut de la spécification (le
+            // préfixe large « kotlin. » d'avant y rangeait kotlin.system
+            // à tort — exitProcess EXIGE son import, le sortText du
+            // client le dit hors portée).
             val candidatePackage = fqcnImport?.substringBeforeLast('.')
-            val defaultImported = candidatePackage != null && (
-                candidatePackage == "kotlin" || candidatePackage.startsWith("kotlin.") ||
-                    candidatePackage == "java.lang" || candidatePackage.startsWith("java.lang.")
-                )
-            proposals[label] = ProposalKotlin(
+            val defaultImported = candidatePackage != null &&
+                candidatePackage in UniversPreuves.PKGS_DEFAUT
+            proposals[key] = ProposalKotlin(
                 label = label,
                 nature = nature,
                 detail = detail,
@@ -165,7 +184,13 @@ internal object CompletionNames {
         // Les sources INFINIES ne se consultent qu'à préfixe NON VIDE
         // (jamais l'avalanche du préfixe vide — miroir du germe 2e).
         if (prefix.isNotEmpty()) {
-            // 5. Les appelables de premier niveau de l'index (bornés).
+            // 5. Les appelables de premier niveau de l'index (bornés) —
+            //    CHANTIER A/M : le FQCN D'IMPORT voyage avec la proposition
+            //    (`androidx.compose.material3.Text`) : l'acceptation insère
+            //    la directive (le resolve rend l'édition — le comportement
+            //    « choisir Text ajoute l'import » de l'IDE), et CHAQUE
+            //    PAQUET porte sa proposition (l'homonyme d'un autre paquet
+            //    survit, son paquet se lit sous le nom).
             if (index != null) {
                 for (name in index.namesTopPerPrefix(prefix, LIMIT_INDEX)) {
                     val callables = index.topPerName(name)
@@ -174,7 +199,12 @@ internal object CompletionNames {
                             NatureProposalKotlin.PROPERTY
                         else -> NatureProposalKotlin.FUNCTION
                     }
-                    place(name, nature, callables.firstOrNull()?.typeResult)
+                    val paquetsVus = mutableSetOf<String>()
+                    for (callable in callables) {
+                        if (!paquetsVus.add(callable.pkg)) continue
+                        place(name, nature, callable.typeResult, "${callable.pkg}.$name")
+                        if (paquetsVus.size >= LIMIT_PKGS_PAR_NOM) break
+                    }
                 }
             }
 

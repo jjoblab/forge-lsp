@@ -80,29 +80,56 @@ internal object CompletionContextuelle {
         val fournis = namesFournis(list)
         val prefix = CompletionContexts.prefixAuPoint(tree.node, move)
 
-        // L'appel NU : les surcharges du projet du même nom (le document
-        // courant et le scan du même package — l'union des paramètres).
+        // L'appel NU : les surcharges du PROJET du même nom (le document
+        // courant et le scan du même package) PUIS celles du CLASSPATH
+        // (chantier M — le terrain Compose : « Text(text = "Title", mo… »
+        // de material3 porte ses paramètres nommés), l'UNION dédupliquée
+        // par nom de paramètre (la surcharge la plus proche parle la
+        // première) — le détail de chaque proposition porte le TYPE du
+        // paramètre (la facture de la référence : « modifier = » avec
+        // « Modifier » à droite).
         val nameNu = call.children
             .firstOrNull { it.kind == KtNodeTypes.REFERENCE_EXPRESSION }
             ?.textCanonique.orEmpty()
         val proposals = mutableListOf<ProposalKotlin>()
         if (nameNu.isNotEmpty()) {
+            val vus = mutableSetOf<String>()
             for (callable in univers.model.callables(nameNu, univers.pkg)) {
-                val detail = signatureEcrit(
-                    nameNu,
-                    callable.parameters.mapNotNull { parameter ->
-                        parameter.name?.let { it to parameter.typeEcrit }
-                    },
-                )
                 for (parameter in callable.parameters) {
                     val name = parameter.name ?: continue
-                    if (name in fournis) continue
+                    if (name in fournis || name in vus) continue
                     if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
+                    vus.add(name)
                     proposals.add(
                         ProposalKotlin(
                             label = "$name =",
                             nature = NatureProposalKotlin.PARAMETER,
-                            detail = detail,
+                            detail = parameter.typeEcrit,
+                            textInsertion = "$name = ",
+                        ),
+                    )
+                }
+            }
+            // CHANTIER M — les surcharges du CLASSPATH par l'index réel :
+            // les paquets VISIBLES du document seuls (le miroir de l'aide
+            // à la signature — l'import écrit rend l'appelable visible),
+            // les EXTENSIONS écartées (un appel NU désigne un appelable
+            // SANS récepteur).
+            val visible = SignatureDocuments.pkgsVisible(tree, univers)
+            for (callable in univers.index?.topPerName(nameNu).orEmpty()) {
+                if (callable.kind != jo.forge.lsp.engine.kotlin.index.KindCallable.FUNCTION) continue
+                if (callable.receiver != null) continue
+                if (callable.pkg !in visible) continue
+                for (parameter in callable.parameters) {
+                    val name = parameter.name ?: continue
+                    if (name in fournis || name in vus) continue
+                    if (prefix.isNotEmpty() && !name.startsWith(prefix, ignoreCase = true)) continue
+                    vus.add(name)
+                    proposals.add(
+                        ProposalKotlin(
+                            label = "$name =",
+                            nature = NatureProposalKotlin.PARAMETER,
+                            detail = parameter.type,
                             textInsertion = "$name = ",
                         ),
                     )
@@ -116,14 +143,9 @@ internal object CompletionContextuelle {
 
         // L'appel MEMBRE QUALIFIÉ : le récepteur se type, le membre se lit
         // dans SES déclarations (les paramètres du MEMBRE, pas de la
-        // clôture entière).
+        // clôture entière) — le détail porte le TYPE du paramètre (la
+        // facture de la référence, chantier M).
         val member = memberAppele(tree, call, univers, link, stack, move) ?: return null
-        val detail = signatureEcrit(
-            member.first,
-            member.second.mapNotNull { parameter ->
-                parameter.name?.let { it to parameter.typeEcrit }
-            },
-        )
         for (parameter in member.second) {
             val name = parameter.name ?: continue
             if (name in fournis) continue
@@ -132,7 +154,7 @@ internal object CompletionContextuelle {
                 ProposalKotlin(
                     label = "$name =",
                     nature = NatureProposalKotlin.PARAMETER,
-                    detail = detail,
+                    detail = parameter.typeEcrit,
                     textInsertion = "$name = ",
                 ),
             )
@@ -441,14 +463,6 @@ internal object CompletionContextuelle {
         quand.children.firstOrNull {
             it.kind != KtNodeTypes.WHEN_ENTRY
         }
-
-    /** La signature ÉCRITE d'un appelable (`creer(nom: String, age: Int)`) — les paramètres SANS nom lus sont écartés (signatures de sources décompilées). */
-    private fun signatureEcrit(name: String, parameters: List<Pair<String, String?>>): String {
-        val rendered = parameters.map { (nameParameter, type) ->
-            if (type == null) nameParameter else "$nameParameter: $type"
-        }
-        return "$name(${rendered.joinToString(", ")})"
-    }
 
     /** La chaîne des ANCÊTRES d'un nœud (de la racine vers le nœud). */
     private fun chainAncestors(root: NodeTree, position: Int): List<NodeTree> {

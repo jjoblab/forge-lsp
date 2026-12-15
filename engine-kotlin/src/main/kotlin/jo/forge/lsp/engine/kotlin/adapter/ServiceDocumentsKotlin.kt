@@ -736,7 +736,25 @@ public class ServiceDocumentsKotlin(
             rendered.signatures = aide.signatures.map { candidate ->
                 val information = SignatureInformation()
                 information.label = candidate.label
-                information.parameters = candidate.parameters.map { ParameterInformation(it) }
+                // CHANTIER N — les PLAGES des paramètres (la forme
+                // `[start, end]` du protocole, `labelOffsetSupport`) : le
+                // client y surligne le paramètre ACTIF sans re-découper la
+                // ligne (la découpe ne se trompe jamais sur la virgule des
+                // génériques `Function1<A, B>`) ; la forme CHAÎNE demeure
+                // pour les candidates sans plages (la compatibilité
+                // d'avant).
+                information.parameters = candidate.parameters.mapIndexed { index, parameter ->
+                    val span = candidate.parameterSpans.getOrNull(index)
+                    if (span != null) {
+                        val withOffsets = ParameterInformation()
+                        withOffsets.label = org.eclipse.lsp4j.jsonrpc.messages.Either.forRight(
+                            org.eclipse.lsp4j.jsonrpc.messages.Tuple.Two(span.first, span.second),
+                        )
+                        withOffsets
+                    } else {
+                        ParameterInformation(parameter)
+                    }
+                }
                 candidate.documentation?.let { documentation ->
                     information.documentation = Either.forLeft<String, MarkupContent>(documentation)
                 }
