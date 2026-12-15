@@ -114,6 +114,34 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.5.0 — la COHÉRENCE DES DEUX POPUPS côté serveur (chantiers M et
+// N du plan de parité Kotlin) : les ARGUMENTS NOMMÉS du CLASSPATH
+// (le terrain : « Text(text = "Title", mo… » propose « modifier = »
+// en PREMIER, le type du paramètre à droite — les surcharges de
+// bibliothèque décodées de @Metadata portent leurs paramètres nommés
+// comme celles du projet), L'AUTO-IMPORT des appelables de premier
+// niveau (le FQCN voyage avec la proposition — choisir « Text »
+// ajoute l'import), les HOMONYMES du classpath (chaque paquet porte
+// sa proposition — le Modifier d'androidx à côté de celui de
+// java.lang.reflect), la SIGNATURE ACTIVE qui ÉCOUTE les noms écrits
+// (la surcharge qui porte tous les noms l'emporte, le littéral de
+// chaîne tranche les types — text = "Title" ne remplit pas un
+// text: AnnotatedString —, la plus complète gagne : la facture
+// Compose), les PLAGES DE PARAMÈTRES au protocole (labelOffsetSupport
+// : les décalages [start, end] de chaque paramètre — le client
+// surligne l'actif sans re-découper la ligne), l'APPEL OUVERT robuste
+// (une passe avant à pile de cadres : les chaînes, caractères et
+// commentaires ne comptent plus, l'appel niché gagne, les virgules
+// des lambdas ne décalent pas), la PORTÉE PAR DÉFAUT EXACTE
+// (kotlin.system n'est plus « par défaut » à tort — exitProcess se
+// dit hors portée, le sortText du client le classe).
+// 0.4.0 — le GOTO RICHE et la COMPLÉTION du prompt éditeur : le
+// CONTRAT EXPÉRIMENTAL textDocument/superDefinition (la méthode de
+// base d'une redéfinition, sinon le supertype direct) et
+// textDocument/decompiledSource (l'onglet lecture seule de la classe
+// jar), la RANGÉE RICHE labelDetails (description = le FQN sous le
+// nom, detail = la forme à droite), le sortText de PORTÉE, les
+// CARACTÈRES DE VALIDATION par nature.
 // 0.3.0 — le terrain de retour de JoIDE, jours un et deux (L44,
 // L45) : la SIGNATURE de l'appel OUVERT au caret (niveau 4 — le
 // miroir des variantes réparées Java : « Scaffold( sans signature »),
@@ -170,7 +198,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.4.0"
+    version = "0.5.0"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
