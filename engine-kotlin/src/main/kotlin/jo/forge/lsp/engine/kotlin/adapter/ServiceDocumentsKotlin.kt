@@ -15,6 +15,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import jo.forge.lsp.engine.kotlin.format.StyleFormattingKotlin
 import jo.forge.lsp.engine.kotlin.api.KindActionKotlin
+import jo.forge.lsp.engine.kotlin.api.NatureProposalKotlin
 import jo.forge.lsp.engine.kotlin.api.PlanActionKotlin
 import jo.forge.lsp.engine.kotlin.api.KindIndexKotlin
 import jo.forge.lsp.engine.kotlin.api.KindRangePliable
@@ -610,6 +611,26 @@ public class ServiceDocumentsKotlin(
             // client y lit l'ordre de sa liste (le serveur y dit sa
             // pertinence, le protocole le veut ainsi).
             item.sortText = if (proposal.inScope) "0" else "1"
+            // LES CARACTÈRES DE VALIDATION (commitCharacters du
+            // protocole — le chantier F du prompt éditeur/LSP) : la
+            // frappe du caractère POSE le candidat retenu, le caractère
+            // se tape après lui. La FONCTION se valide par son
+            // ouvrante (« println( »), le TYPE, le PAQUET, la
+            // PROPRIÉTÉ et la LOCALE par leur point d'accès membre
+            // (« Column. », « java. », « padding. ») ; le MOT-CLÉ ne
+            // se valide par AUCUN caractère (la frappe demeure).
+            item.commitCharacters = when (proposal.nature) {
+                NatureProposalKotlin.FUNCTION -> listOf("(", ".")
+                NatureProposalKotlin.VARIABLE,
+                NatureProposalKotlin.PARAMETER,
+                NatureProposalKotlin.PROPERTY,
+                NatureProposalKotlin.CLASSE,
+                NatureProposalKotlin.INTERFACE,
+                NatureProposalKotlin.ANNOTATION,
+                NatureProposalKotlin.ENUM,
+                NatureProposalKotlin.PKG -> listOf(".")
+                NatureProposalKotlin.WORD_KEY -> null
+            }
             // data = {import?, symbole?, uri} : le RESOLVE en tire
             // l'édition d'import (chantier A — auto-import) et la KDoc
             // de la déclaration du document (chantier K — doc différée).

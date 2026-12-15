@@ -179,6 +179,54 @@ class ChantierFRangeeCompletionTest {
         }
     }
 
+    @Test
+    fun `les caracteres de validation suivent la nature du candidat`() {
+        val (adaptateur, source) = monter()
+        try {
+            // le caret juste après « compt » : les membres implicites du corps
+            val caret = source.indexOf("zzTotal(): Int") + "zz".length
+            val items = adaptateur.completion(
+                CompletionParams(
+                    TextDocumentIdentifier("file:///rangee.kt"),
+                    position(source, caret),
+                ),
+            ).get()!!.right.items
+            assertTrue(items.isNotEmpty(), "les membres implicites vivent")
+            // LA FONCTION se valide par son OUVRANTE (et son point) :
+            // la frappe de « ( » pose le candidat retenu
+            val total = items.firstOrNull { it.label == "zzTotal" }
+            assertNotNull(total, "zzTotal vit dans les membres implicites")
+            assertNotNull(total.commitCharacters, "la fonction porte ses caractères de validation")
+            assertTrue(
+                total.commitCharacters.contains("("),
+                "la fonction se valide par son ouvrante",
+            )
+            assertTrue(
+                total.commitCharacters.contains("."),
+                "la fonction se valide aussi par son point d'accès",
+            )
+            // LA PROPRIÉTÉ se valide par son point seul ; le MOT-CLÉ
+            // ne se valide par aucun caractère
+            val compteur = items.firstOrNull { it.label == "compteur" }
+            if (compteur != null) {
+                assertEquals(
+                    listOf("."),
+                    compteur.commitCharacters,
+                    "la propriété se valide par son point d'accès seul",
+                )
+            }
+            val motCle = items.firstOrNull { it.kind == org.eclipse.lsp4j.CompletionItemKind.Keyword }
+            if (motCle != null) {
+                assertNull(
+                    motCle.commitCharacters,
+                    "le mot-clé ne se valide par aucun caractère",
+                )
+            }
+        } finally {
+            adaptateur.fermer()
+        }
+    }
+
     /** La ligne/colonne d'un offset dans le texte (le repère du protocole). */
     private fun position(source: String, offset: Int): Position {
         val at = offset.coerceIn(0, source.length)

@@ -20,6 +20,7 @@ import jo.forge.lsp.engine.java.completion.ScorerCompatibility
 import jo.forge.lsp.engine.java.completion.ScorerMapping
 import jo.forge.lsp.engine.java.completion.ScorerLength
 import jo.forge.lsp.engine.java.completion.ScorerNature
+import jo.forge.lsp.engine.java.internal.NatureItem
 import jo.forge.lsp.engine.java.rename.CapsWorkspaceClient
 import jo.forge.lsp.engine.java.rename.RenameWithoutTarget
 import jo.forge.lsp.engine.java.rename.ServiceRename
@@ -972,6 +973,17 @@ public class ServiceDocumentsJava(
             item.detail?.let { lsp.detail = it }
             // I12 — filterText STRICTEMENT ÉGAL au label (fiche 058).
             lsp.filterText = item.label
+            // LES CARACTÈRES DE VALIDATION (commitCharacters du
+            // protocole — le chantier F du prompt éditeur/LSP) : la
+            // frappe du caractère POSE le candidat retenu ; la MÉTHODE
+            // par son ouvrante, le reste par son point d'accès membre ;
+            // le MOT-CLÉ et l'EXTRAIT ne se valident par aucun caractère.
+            lsp.commitCharacters = when (item.nature) {
+                NatureItem.METHOD -> listOf("(", ".")
+                NatureItem.CLASSE, NatureItem.INTERFACE, NatureItem.FIELD,
+                NatureItem.VARIABLE, NatureItem.PARAMETER, NatureItem.PKG -> listOf(".")
+                else -> null
+            }
             lsp.insertText = item.textInsertion ?: item.label
             if (item.extracted) lsp.insertTextFormat = InsertTextFormat.Snippet
             if (item.editsAdditional.isNotEmpty()) {
