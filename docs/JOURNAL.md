@@ -2137,3 +2137,31 @@ repasse la suite AVANT de pousser.
 - la suite repassée à la reprise : **81 tâches vertes**, zéro
   échec (306 fichiers de résultats), puis poussée de `main`.
 
+
+## Lot L47 — la publication 0.4.0 : le goto riche et la complétion du prompt éditeur atteignent l'hôte (2026-12-15)
+
+**Le fil** : le maillon manquant consigné au rapport de la reprise —
+les contrats serveur du goto riche et de la rangée riche de
+complétion vivaient sur `main` depuis le lot L46, mais l'hôte
+consomme la branche `maven` épinglée à 0.3.0 : le Super, la source
+décompilée et le `labelDetails` n'atteignaient pas l'application.
+La reprise du soir reçoit un jeton vivant, pousse `main` (Pigma
+v1.13.0 → v1.15.0, forge-lsp L46 + les caractères de validation),
+puis referme le circuit.
+
+**Ce que le lot porte** :
+
+- les **caractères de validation** par nature du candidat (la
+  fonction par son ouvrante « ( », le type, le paquet et la propriété
+  par leur point d'accès « . », le mot-clé par AUCUN — le client
+  Pigma les consomme par `completionCommitTaken` depuis v1.15.0) ;
+  preuve : `ChantierFRangeeCompletionTest` (+1 — la nature porte
+  son caractère, le mot-clé aucun) ;
+- la **version 0.4.0** : le contrat expérimental du goto riche
+  (L46, ADR 0016), la rangée riche de complétion (L46) et les
+  caractères de validation, assemblés aux neuf modules du groupe
+  `jo.forge.lsp` ;
+- la **branche maven régénérée** par `tools/publier-maven.sh`
+  (force-with-lease contre la 0.3.0 [52d244c]) ;
+- le **bump de l'hôte** suit dans joide (forgeLsp 0.4.0, pigma
+  v1.15.0 — le réglage de la pastille du nombre y naît).
