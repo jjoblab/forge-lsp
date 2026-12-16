@@ -114,6 +114,28 @@ val paquetsInterdits = listOf(
 // La version du dépôt (lot L8) : les distributions l'emportent dans
 // leurs manifestes (Implementation-Version) et leurs noms d'archive —
 // la même source de vérité que les descripteurs de pack des moteurs.
+// 0.6.0 — LE RETOUR DU TERRAIN DES QUATRE ÉCARTS (chantiers P, Q et
+// R du plan de parité Kotlin) : le PARAMÈTRE ACTIF suit le NOM de
+// l'argument (le terrain : « le popup signature doit savoir exactement
+// où je suis même si l'ordre n'est pas celui attendu — le caret sur
+// color, le popup pensait que j'étais dans modifier » — le nom de
+// l'argument au caret tranche, la prochaine place sert le caret entre
+// deux arguments, le repli ordinal demeure), le FQN DU PROPRIÉTAIRE
+// sous le nom des membres (le terrain : « En tapant "Arrangement."
+// End, Start… devrait aussi afficher le fqn » — le maillon déclarant
+// de la chaîne porte la rangée à deux lignes, DEVISE en points (le $
+// binaire ne s'affiche jamais), la FEUILLE du binaire en badge de
+// type (Horizontal, jamais Arrangement$Horizontal) ; la face de
+// l'affichage seule, JAMAIS une commande d'import), LA FORME DE
+// FONCTION des appelables de premier niveau (le terrain : « J'ai tapé
+// Row il devrait afficher les fonctions comme dans [la référence] » —
+// les paramètres nommés décodés de @Metadata puis le type de retour :
+// (times: Int, action: Function1<Int, Unit>): Unit sous repeat), la
+// CHAÎNE D'AUTO-IMPORT éprouvée au banc d'adaptateur (le resolve rend
+// l'édition après la directive de package, le garde anti-doublon rend
+// null quand l'import y figure déjà, la fraîcheur suit le didChange —
+// le serveur est hors de cause dans la boucle du terrain : la cause
+// vivait côté client, la feuille 168 du dépôt frère Pigma).
 // 0.5.0 — la COHÉRENCE DES DEUX POPUPS côté serveur (chantiers M et
 // N du plan de parité Kotlin) : les ARGUMENTS NOMMÉS du CLASSPATH
 // (le terrain : « Text(text = "Title", mo… » propose « modifier = »
@@ -198,7 +220,7 @@ val paquetsInterdits = listOf(
 // serveur, l'aller-retour des correctifs (code Either, arguments dans
 // data, plages du document courant), la fiche editeurs/pigma.md.
 allprojects {
-    version = "0.5.0"
+    version = "0.6.0"
 }
 
 // L'OUTIL de dexage du pack ART (lot L8, ADR 0010) : d8 embarqué dans
