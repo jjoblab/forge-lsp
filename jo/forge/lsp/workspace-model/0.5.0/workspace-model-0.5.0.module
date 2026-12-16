@@ -1,0 +1,96 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "jo.forge.lsp",
+    "module": "workspace-model",
+    "version": "0.5.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json-jvm",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "workspace-model-0.5.0.jar",
+          "url": "workspace-model-0.5.0.jar",
+          "size": 116040,
+          "sha512": "ae3feb665c7e57745d438b601291064ea2db4fe012e9ea1e1662626afc5d49b45971bbee00380d4b3310ddd748cbaf0d794394fe812f8cc335128a81f0a406a3",
+          "sha256": "cd6c2a122b9c88eb447357448eaea5a3d832db8feeedde0818055035e6b7bd9e",
+          "sha1": "8825a550563df297238e6f9476842ce703778b9e",
+          "md5": "fe813a4e8534839745a0b8cf41fe1fee"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json-jvm",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "workspace-model-0.5.0.jar",
+          "url": "workspace-model-0.5.0.jar",
+          "size": 116040,
+          "sha512": "ae3feb665c7e57745d438b601291064ea2db4fe012e9ea1e1662626afc5d49b45971bbee00380d4b3310ddd748cbaf0d794394fe812f8cc335128a81f0a406a3",
+          "sha256": "cd6c2a122b9c88eb447357448eaea5a3d832db8feeedde0818055035e6b7bd9e",
+          "sha1": "8825a550563df297238e6f9476842ce703778b9e",
+          "md5": "fe813a4e8534839745a0b8cf41fe1fee"
+        }
+      ]
+    }
+  ]
+}

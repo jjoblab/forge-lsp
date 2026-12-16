@@ -1,0 +1,110 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "jo.forge.lsp",
+    "module": "lsp-core",
+    "version": "0.5.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.10.2"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "jo.forge.lsp",
+          "module": "workspace-model",
+          "version": {
+            "requires": "0.5.0"
+          }
+        },
+        {
+          "group": "org.eclipse.lsp4j",
+          "module": "org.eclipse.lsp4j",
+          "version": {
+            "requires": "0.21.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "lsp-core-0.5.0.jar",
+          "url": "lsp-core-0.5.0.jar",
+          "size": 127250,
+          "sha512": "d6ccafce6bf9a28dd2db324b7c716f2a6f51b07dcf62421054236d6257d5ab2dc8c9e9d6df80e4289fc290d63366a932fdac943900b82109161ca284008830d3",
+          "sha256": "6129dfd8147a2681734f8c3d9b165c39a443638fd988cabfd790a6deb5c57e5c",
+          "sha1": "dce19156ab34aea8a18f14e62ed23c1ae7f7d256",
+          "md5": "9b2a6ff2302c3ee07c41e0b7c934c2c8"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "jo.forge.lsp",
+          "module": "workspace-model",
+          "version": {
+            "requires": "0.5.0"
+          }
+        },
+        {
+          "group": "org.eclipse.lsp4j",
+          "module": "org.eclipse.lsp4j",
+          "version": {
+            "requires": "0.21.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "lsp-core-0.5.0.jar",
+          "url": "lsp-core-0.5.0.jar",
+          "size": 127250,
+          "sha512": "d6ccafce6bf9a28dd2db324b7c716f2a6f51b07dcf62421054236d6257d5ab2dc8c9e9d6df80e4289fc290d63366a932fdac943900b82109161ca284008830d3",
+          "sha256": "6129dfd8147a2681734f8c3d9b165c39a443638fd988cabfd790a6deb5c57e5c",
+          "sha1": "dce19156ab34aea8a18f14e62ed23c1ae7f7d256",
+          "md5": "9b2a6ff2302c3ee07c41e0b7c934c2c8"
+        }
+      ]
+    }
+  ]
+}
