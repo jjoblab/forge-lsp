@@ -44,6 +44,7 @@ import jo.forge.lsp.engine.xml.completion.CompletionXml
 import jo.forge.lsp.engine.xml.context.Context
 import jo.forge.lsp.engine.xml.context.ContextCursor
 import jo.forge.lsp.engine.xml.parse.ParseurXml
+import jo.forge.lsp.engine.xml.parse.TextRange
 import jo.forge.lsp.engine.xml.parse.XmlAttribute
 import jo.forge.lsp.engine.xml.parse.XmlElement
 import jo.forge.lsp.engine.xml.plis.PlisDocumentXml
@@ -255,7 +256,52 @@ internal class SessionLanguageXmlImpl(
         val kind = KindDocument.sinceUri(uri)
         if (kind !in KINDS_COMPLETABLES) return emptyList()
         val context = ContextCursor.analyze(document.text, offset, document.document)
-        return completionPerKind(kind, context)
+        return completionPerKind(kind, context).map { porterPlageEtInsertion(it, context, offset) }
+    }
+
+    /**
+     * LE CHANTIER PLAGES du plan de parité XML (la facture de la
+     * référence) : la proposition embarque la plage du JETON PARTIEL
+     * sous le caret — le préfixe tapé du contexte y vit ENTIER (le
+     * deux-points d'un espace de noms `android:te`, la barre oblique
+     * d'une référence `@string/ho` — la frontière de mot de l'hôte les
+     * couperait) — et l'ATTRIBUT porte son INSERTION `nom=""` (le
+     * gabarit `$0` pose le curseur ENTRE les guillemets), la
+     * déclaration `xmlns:` son URI ENTIÈRE.
+     *
+     * @param proposal la proposition du contributeur ;
+     * @param context la zone du curseur (porte le préfixe tapé) ;
+     * @param offset le décalage du curseur ;
+     * @return la proposition enrichie de sa plage et de son insertion.
+     */
+    private fun porterPlageEtInsertion(
+        proposal: ProposalCompletionXml,
+        context: Context,
+        offset: Int,
+    ): ProposalCompletionXml {
+        val prefix = when (context) {
+            is Context.NameOfBalise -> context.prefixTape
+            is Context.NameAttribute -> context.prefixTape
+            is Context.Value -> context.prefixTape
+            Context.Muet -> ""
+        }
+        val range = if (prefix.isEmpty()) {
+            TextRange(offset, offset)
+        } else {
+            TextRange(offset - prefix.length, offset)
+        }
+        val insertion = when {
+            proposal.kind != KindCompletionXml.ATTRIBUTE -> null
+            // La DÉCLARATION xmlns pose son URI ENTIÈRE (le libellé
+            // `xmlns:android` ne suffit pas — la rangée se valide
+            // d'un geste, le curseur à la fin).
+            proposal.label.startsWith("xmlns:") ->
+                proposal.detail?.let { uri -> "${proposal.label}=\"$uri\"" }
+            // L'ATTRIBUT pose `nom=""` — le gabarit `$0` du curseur
+            // ENTRE les guillemets, prêt pour la complétion de valeur.
+            else -> "${proposal.label}=\"\$0\""
+        }
+        return proposal.copy(textInsertion = insertion, rangeReplacement = range)
     }
 
     /**

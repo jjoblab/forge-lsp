@@ -1,5 +1,7 @@
 package jo.forge.lsp.engine.xml.api
 
+import jo.forge.lsp.engine.xml.parse.TextRange
+
 /**
  * Types NEUTRES des requêtes de symboles du moteur XML (XE2/XE3/XE4,
  * LSP_XML.md §4.3) — miroir de `SymbolesKotlin` : le moteur n'expose
@@ -24,12 +26,25 @@ package jo.forge.lsp.engine.xml.api
  *           décroissante + longueur + libellé — le client LSP trie par
  *           sortText seul, le tie-break voyage dans la clé, motif du
  *           LSP Java/Kotlin).
+ * @property texteInsertion le texte À INSÉRER au caret quand il diffère
+ *           du libellé (le chantier plages du plan de parité XML, à la
+ *           facture de la référence : un ATTRIBUT pose `nom=""` — le
+ *           gabarit `$0` y pose le curseur ENTRE les guillemets, prêt
+ *           pour la complétion de valeur ; une déclaration `xmlns:`
+ *           pose `xmlns:prefix="uri"` ENTIÈRE) ; `null` = le libellé
+ *           s'insère tel quel.
+ * @property plageRemplacement la plage REMPLACÉE par l'insertion (le
+ *           JETON PARTIEL sous le caret — `android:te`, `@string/ho`,
+ *           `Tex` — décalages du texte source) ; `null` = l'hôte y
+ *           applique sa propre frontière de mot.
  */
 public data class ProposalCompletionXml(
     public val label: String,
     public val kind: KindCompletionXml,
     public val detail: String?,
     public val textTri: String,
+    public val textInsertion: String? = null,
+    public val rangeReplacement: TextRange? = null,
 )
 
 /** Genre d'une proposition (→ CompletionItemKind LSP côté hôte). */

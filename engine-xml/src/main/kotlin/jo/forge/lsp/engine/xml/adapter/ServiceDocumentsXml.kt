@@ -43,6 +43,7 @@ import org.eclipse.lsp4j.Command
 import org.eclipse.lsp4j.CompletionItem
 import org.eclipse.lsp4j.CompletionItemKind
 import org.eclipse.lsp4j.CompletionList
+import org.eclipse.lsp4j.InsertTextFormat
 import org.eclipse.lsp4j.CompletionParams
 import org.eclipse.lsp4j.Diagnostic
 import org.eclipse.lsp4j.DefinitionParams
@@ -369,13 +370,56 @@ public class ServiceDocumentsXml(
 
     override fun completion(position: CompletionParams): CompletableFuture<Either<List<CompletionItem>, CompletionList>> {
         val uri = position.textDocument.uri
-        val proposals = session?.completion(uri, offsetOf(uri, position.position)) ?: emptyList()
+        val offset = offsetOf(uri, position.position)
+        val proposals = session?.completion(uri, offset) ?: emptyList()
         val items = proposals.map { proposal ->
             CompletionItem().apply {
                 label = proposal.label
                 kind = completionKindOf(proposal.kind)
                 proposal.detail?.let { detail = it }
                 sortText = proposal.textTri
+                // filterText STRICTEMENT ÉGAL au libellé (miroir I12
+                // Java, chantier F Kotlin — l'hôte filtre sur lui).
+                filterText = proposal.label
+                // LE CHANTIER PLAGES du plan de parité XML : la plage du
+                // JETON PARTIEL sous le caret (le deux-points
+                // `android:te`, la barre `@string/ho` y vivent ENTIERS
+                // — la frontière de mot de l'hôte les couperait)
+                // devient le TextEdit LSP du remplacement ; l'insertion
+                // propre (l'attribut `nom=""` au gabarit `$0`, la
+                // déclaration xmlns ENTIÈRE) y voyage.
+                val range = proposal.rangeReplacement
+                if (range != null) {
+                    textEdit = org.eclipse.lsp4j.jsonrpc.messages.Either.forLeft(
+                        editOf(uri, range.start, range.end, proposal.textInsertion ?: proposal.label),
+                    )
+                } else if (proposal.textInsertion != null) {
+                    insertText = proposal.textInsertion
+                }
+                if (proposal.textInsertion != null && proposal.textInsertion.contains("$")) {
+                    insertTextFormat = InsertTextFormat.Snippet
+                }
+                // LES CARACTÈRES DE VALIDATION (commitCharacters du
+                // protocole — la frappe du caractère POSE le candidat
+                // retenu, le caractère se tape après lui) : la BALISE se
+                // valide par son ESPACE d'attributs, sa fermeture `>`
+                // et son auto-fermeture `/` ; la VALEUR d'énumération
+                // et la RÉFÉRENCE par leur guillemet FERMANT (l'hôte y
+                // SAUTE le fermant déjà présent) ; le FANION aussi par
+                // sa barre de COMBINAISON (`center|` continue) ;
+                // l'ATTRIBUT ne se valide par AUCUN caractère (son
+                // insertion pose déjà `=""` — le `=` frappé doublerait).
+                commitCharacters = when (proposal.kind) {
+                    KindCompletionXml.BALISE,
+                    KindCompletionXml.ENTRY_VALUES,
+                    -> listOf(" ", ">", "/")
+                    KindCompletionXml.VALUE_ENUM,
+                    KindCompletionXml.REFERENCE,
+                    KindCompletionXml.STYLE,
+                    -> listOf("\"")
+                    KindCompletionXml.VALUE_FANION -> listOf("\"", "|")
+                    KindCompletionXml.ATTRIBUTE -> null
+                }
             }
         }
         return CompletableFuture.completedFuture(
@@ -686,15 +730,21 @@ public class ServiceDocumentsXml(
         KindSymbolXml.OTHER -> SymbolKind.Field
     }
 
-    /** Le kind LSP d'un genre de complétion moteur (couverture complète). */
+    /**
+     * Le kind LSP d'un genre de complétion moteur (couverture complète) —
+     * la facture de la référence : la BALISE y est une CLASSE (l'icône
+     * type de la vue), l'ATTRIBUT et la RÉFÉRENCE des CHAMPS, la VALEUR
+     * une CONSTANTE d'enum. Le kind LSP `Reference` ne se traduit en
+     * AUCUNE icône côté hôte (il y vit inconnu) — le champ le porte.
+     */
     private fun completionKindOf(kind: KindCompletionXml): CompletionItemKind = when (kind) {
         KindCompletionXml.BALISE -> CompletionItemKind.Class
-        KindCompletionXml.ATTRIBUTE -> CompletionItemKind.Property
+        KindCompletionXml.ATTRIBUTE -> CompletionItemKind.Field
         KindCompletionXml.VALUE_ENUM -> CompletionItemKind.EnumMember
         KindCompletionXml.VALUE_FANION -> CompletionItemKind.EnumMember
-        KindCompletionXml.REFERENCE -> CompletionItemKind.Reference
-        KindCompletionXml.ENTRY_VALUES -> CompletionItemKind.Variable
-        KindCompletionXml.STYLE -> CompletionItemKind.Class
+        KindCompletionXml.REFERENCE -> CompletionItemKind.Field
+        KindCompletionXml.ENTRY_VALUES -> CompletionItemKind.Class
+        KindCompletionXml.STYLE -> CompletionItemKind.Field
     }
 
     /**
