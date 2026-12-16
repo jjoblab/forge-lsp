@@ -66,11 +66,17 @@ internal object CompletionMembers {
         // CHANTIERS C1/C2 (plan de parité Kotlin) : les DEUX SIGNAUX de
         // rangement de la collecte détaillée (poids d'appelable, distance
         // au récepteur) voyagent jusqu'à la proposition — le peseur les lit.
+        // CHANTIER Q — le FQN du PROPRIÉTAIRE déclarant suit le membre (le
+        // terrain : `Arrangement.` y rend `exo.layout.Arrangement` sous
+        // `End`) : la FACE DE L'AFFICHAGE seule, JAMAIS une commande
+        // d'import (le propriétaire est déjà en portée — le récepteur
+        // s'est résolu) : la rangée à deux lignes du client.
         val proposals = univers.proposalsMembersDetaillees(typeReceiver).map {
             ProposalKotlin(
                 label = it.name,
                 nature = it.nature,
                 detail = it.detail,
+                fqnAffiche = it.fqnAffiche,
                 poidsAppelable = it.poidsAppelable,
                 distanceReceveur = it.distanceReceveur,
             )

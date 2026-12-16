@@ -191,6 +191,14 @@ internal object CompletionNames {
             //    « choisir Text ajoute l'import » de l'IDE), et CHAQUE
             //    PAQUET porte sa proposition (l'homonyme d'un autre paquet
             //    survit, son paquet se lit sous le nom).
+            //    CHANTIER R — la FORME DE FONCTION de la référence (le
+            //    terrain : « J'ai tapé Row il devrait afficher les
+            //    fonctions comme dans [l'éditeur de référence] ») : le
+            //    détail d'un APPELABLE DE FONCTION y porte ses PARAMÈTRES
+            //    nommés décodés de @Metadata puis le type de retour
+            //    (`(action: (Int) -> Unit): Unit` sous `repeat`) — le
+            //    nom de la fonction seule ne suffit plus, la FACTURE
+            //    complète se lit à droite de la rangée.
             if (index != null) {
                 for (name in index.namesTopPerPrefix(prefix, LIMIT_INDEX)) {
                     val callables = index.topPerName(name)
@@ -202,7 +210,7 @@ internal object CompletionNames {
                     val paquetsVus = mutableSetOf<String>()
                     for (callable in callables) {
                         if (!paquetsVus.add(callable.pkg)) continue
-                        place(name, nature, callable.typeResult, "${callable.pkg}.$name")
+                        place(name, nature, formeDAppelable(callable), "${callable.pkg}.$name")
                         if (paquetsVus.size >= LIMIT_PKGS_PAR_NOM) break
                     }
                 }
@@ -243,6 +251,46 @@ internal object CompletionNames {
         } else {
             NatureProposalKotlin.CLASSE
         }
+    }
+
+    /**
+     * La FORME D'AFFICHAGE d'un appelable de premier niveau (CHANTIER R —
+     * la facture de fonction de la référence : « J'ai tapé Row il
+     * devrait afficher les fonctions comme dans [l'éditeur de
+     * référence] ») : les PARAMÈTRES nommés décodés de @Metadata puis
+     * le type de retour — `(action: (Int) -> Unit): Unit` sous
+     * `repeat`, la facture Compose `(content: @Composable () -> Unit)`
+     * sous `Row`. Une PROPRIÉTÉ garde son type seul ; une FONCTION
+     * sans paramètres décodés garde le type de retour seul (le
+     * conservatisme D3 : un paramètre non démontrable ne s'invente
+     * pas).
+     *
+     * @param appelable l'appelable de l'index ;
+     * @return la forme de droite de la rangée ; `null` sans rien
+     * démontrable.
+     */
+    private fun formeDAppelable(
+        appelable: jo.forge.lsp.engine.kotlin.index.CallableKotlin,
+    ): String? {
+        val typeSeul = appelable.typeResult
+        val parametres = appelable.parameters
+        if (appelable.kind != jo.forge.lsp.engine.kotlin.index.KindCallable.FUNCTION ||
+            parametres.isEmpty()
+        ) {
+            return typeSeul
+        }
+        val liste = parametres.joinToString(", ") { parametre ->
+            val nom = parametre.name
+            val type = parametre.type
+            when {
+                nom != null && type != null -> "$nom: $type"
+                type != null -> type
+                nom != null -> nom
+                else -> ""
+            }
+        }
+        val retour = typeSeul?.let { ": $it" } ?: ""
+        return "($liste)$retour"
     }
 
     /**

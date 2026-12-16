@@ -595,11 +595,19 @@ public class ServiceDocumentsKotlin(
             // FQN/paquet SOUS le nom (l'origine de la rangée à deux
             // lignes de la référence), detail = la FORME (paramètres,
             // lambda, type de retour) à droite.
+            // CHANTIER Q — la FACE DE L'AFFICHAGE seule décide de
+            // l'origine : le FQN du PROPRIÉTAIRE déclarant d'un membre
+            // (`Arrangement` sous `End` — le terrain : « En tapant
+            // `Arrangement.` End, Start… devrait aussi afficher le fqn
+            // comme [l'éditeur de référence] ») PRIME le FQCN d'import
+            // du régime de nom ; ils ne font QU'UN pour un appelable de
+            // premier niveau (l'import EST l'origine).
             val labelDetails = CompletionItemLabelDetails()
-            if (proposal.fqcnImport != null) {
-                labelDetails.description = proposal.fqcnImport
+            val origine = proposal.fqnAffiche ?: proposal.fqcnImport
+            if (origine != null) {
+                labelDetails.description = origine
             }
-            if (proposal.detail != null && proposal.detail != proposal.fqcnImport) {
+            if (proposal.detail != null && proposal.detail != origine) {
                 labelDetails.detail = proposal.detail
             }
             if (labelDetails.description != null || labelDetails.detail != null) {

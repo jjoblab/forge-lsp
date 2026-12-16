@@ -73,6 +73,15 @@ public enum class NatureProposalKotlin {
  * @property fqcnImport le FQCN à IMPORTER côté hôte quand la proposition
  * exige un import auto-éditable (`android.widget.TextView`) ; `null`
  * sinon ;
+ * @property fqnAffiche le FQN D'AFFICHAGE SOUS LE NOM (chantier Q — le
+ * terrain : « En tapant `Arrangement.` End, Start… devrait aussi
+ * afficher le fqn comme [l'éditeur de référence] ») : le FQN du
+ * PROPRIÉTAIRE déclarant d'un membre (`exo.layout.Arrangement` sous
+ * `End`) ou le PAQUET d'une extension (`kotlin.collections` sous `map`)
+ * — DEVISE en points (le `$` binaire ne s'affiche jamais). Il ne
+ * commande AUCUN import (c'est la face de l'affichage, la rangée à
+ * deux lignes du client) ; `null` = la proposition puise son origine
+ * dans [fqcnImport] ou n'en montre pas ;
  * @property poidsAppelable le POIDS D'APPELABLE (chantier C1 du plan de
  * parité Kotlin) : 0 = membre du récepteur (ou sans signal — les autres
  * régimes), 1 = extension DU PROJET, 2 = extension de BIBLIOTHÈQUE,
@@ -98,6 +107,7 @@ public class ProposalKotlin(
     public val textInsertion: String? = null,
     public val rangeReplacement: RangeText? = null,
     public val fqcnImport: String? = null,
+    public val fqnAffiche: String? = null,
     public val poidsAppelable: Int = 0,
     public val distanceReceveur: Int = 0,
     public val inScope: Boolean = true,

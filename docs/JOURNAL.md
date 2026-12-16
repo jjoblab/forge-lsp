@@ -2165,3 +2165,48 @@ puis referme le circuit.
   (force-with-lease contre la 0.3.0 [52d244c]) ;
 - le **bump de l'hôte** suit dans joide (forgeLsp 0.4.0, pigma
   v1.15.0 — le réglage de la pastille du nombre y naît).
+
+## Lot L48 — la publication 0.6.0 : le paramètre actif par le nom, le FQN du propriétaire, la forme de fonction (2026-12-16)
+
+**Le fil** : le retour du terrain après l'éprouve des deux popups —
+quatre écarts demeuraient sur les captures de l'éditeur de référence.
+Trois se referment ici (le quatrième — l'import qui ne s'inscrit pas —
+vit côté client Pigma, la feuille 168 du dépôt frère : la liaison
+homonyme du choix par l'ORIGINE de la rangée).
+
+**Ce que le lot porte** :
+
+- le **CHANTIER P** (la signature exacte) : le NOM de l'argument au
+  caret tranche (`parametreActifExact`) — le caret sur `color`
+  surligne `color`, l'ordre d'écriture ne compte plus ; la PROCHAINE
+  PLACE sert le caret entre deux arguments, le repli ordinal demeure
+  (éprouve : `ChantierPSignatureExacteTest`, six comportements) ;
+- le **CHANTIER Q** (le FQN du propriétaire) : chaque membre emporte
+  le FQN du maillon DÉCLARANT de sa chaîne (`exo.layout.Arrangement`
+  sous `End`, `spacedBy` et l'imbriquée `Horizontal`), DEVISE en
+  points (le `$` binaire `Conteneur$Imbriquee` s'affiche
+  `Conteneur.Imbriquee`), la FEUILLE du binaire en badge de type
+  (`Horizontal`, jamais `Arrangement$Horizontal`) — le
+  `labelDetails.description` du protocole le porte SOUS le nom, la
+  face de l'affichage seule, JAMAIS une commande d'import (le
+  propriétaire est déjà en portée : le récepteur s'est résolu) ;
+  éprouve : `ChantierQFqnMembresTest` (session) et
+  `ChantierQRangeeMembresTest` (adaptateur) sur le miroir exact de
+  l'objet Compose (INSTANCE statique, `End`/`Start` de type
+  `Arrangement$Horizontal`, `spacedBy`, imbriquées) ;
+- le **CHANTIER R** (la forme de fonction) : le détail d'un appelable
+  de premier niveau porte ses PARAMÈTRES nommés décodés de @Metadata
+  puis le type de retour — `(times: Int, action: Function1<Int,
+  Unit>): Unit` sous `repeat`, la facture Compose sous `Row` — le nom
+  de la fonction seule ne suffit plus ;
+- la **CHAÎNE D'AUTO-IMPORT au protocole** éprouvée de bout en bout
+  (le banc d'adaptateur) : la complétion pose `data.import`, le
+  resolve rend l'additionalTextEdit APRÈS la directive de package,
+  le garde anti-doublon rend NULL quand l'import y figure déjà, la
+  fraîcheur suit le didChange (l'édition se calcule sur le texte
+  VIVANT) — le serveur est hors de cause dans la boucle du terrain,
+  la cause vivait côté client (la liaison homonyme, ci-dessus).
+
+Tous les tests du module engine-kotlin verts (la suite entière,
+7 min 28 s), l'assemblage complet compilé, la branche `maven`
+régénérée à la version du dépôt.

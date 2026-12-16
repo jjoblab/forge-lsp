@@ -806,7 +806,15 @@ internal class UniversPreuves(
      * Kotlin) : le POIDS D'APPELABLE (membre du récepteur < extension du
      * projet < extension de bibliothèque < portée universelle) et la
      * DISTANCE AU RÉCEPTEUR (déclaré par SA classe < hérité d'un
-     * supertype).
+     * supertype). CHANTIER Q — le FQN du PROPRIÉTAIRE déclarant suit
+     * chaque proposition (le maillon de la chaîne qui DÉCLARE le
+     * membre : `exo.layout.Arrangement` sous `End`, `spacedBy` et
+     * l'imbriquée `Horizontal`), DEVISE en points (le `$` binaire
+     * `java.lang.Thread$State` y devient `java.lang.Thread.State`), la
+     * FEUILLE du binaire en détail (`Horizontal`, jamais
+     * `Arrangement$Horizontal`) ; `null` quand le déclarant n'est pas
+     * démontrable (portée universelle `Any`, jeu dégradé) — jamais une
+     * invention.
      *
      * @param recepteur le type du récepteur (projet ou classpath) ;
      * @return les propositions détaillées ; liste vide si rien.
@@ -820,6 +828,7 @@ internal class UniversPreuves(
             detail: String? = null,
             poidsAppelable: Int = 0,
             distanceReceveur: Int = 0,
+            fqnAffiche: String? = null,
         ) {
             if (name.isNotEmpty() && name !in proposals) {
                 proposals[name] = ProposalDetaillee(
@@ -828,16 +837,23 @@ internal class UniversPreuves(
                     detail,
                     poidsAppelable,
                     distanceReceveur,
+                    // CHANTIER Q — la DEVISE d'affichage : le `$` binaire
+                    // du classpath y devient le `.` des sources
+                    // (`java.lang.Thread$State` → `java.lang.Thread.State`),
+                    // la rangée du client n'affiche JAMAIS le binaire brut.
+                    fqnAffiche?.replace('$', '.'),
                 )
             }
         }
 
-        fun placeMemberProject(member: MemberProject) {
+        fun placeMemberProject(member: MemberProject, ownerFqcn: String) {
             when (member.kind) {
-                KindMemberProject.FUNCTION -> place(member.name, NatureProposalKotlin.FUNCTION)
+                KindMemberProject.FUNCTION ->
+                    place(member.name, NatureProposalKotlin.FUNCTION, fqnAffiche = ownerFqcn)
                 KindMemberProject.PROPERTY ->
-                    place(member.name, NatureProposalKotlin.PROPERTY, member.typeResultNomme)
-                KindMemberProject.TYPE_NESTED -> place(member.name, NatureProposalKotlin.CLASSE)
+                    place(member.name, NatureProposalKotlin.PROPERTY, member.typeResultNomme, fqnAffiche = ownerFqcn)
+                KindMemberProject.TYPE_NESTED ->
+                    place(member.name, NatureProposalKotlin.CLASSE, fqnAffiche = ownerFqcn)
             }
         }
 
@@ -853,26 +869,26 @@ internal class UniversPreuves(
                     val distance = if (member.ownerFqcn == receiver.type.fqcn) 0 else 1
                     when (member.kind) {
                         KindMemberInherited.FUNCTION ->
-                            place(name, NatureProposalKotlin.FUNCTION, distanceReceveur = distance)
+                            place(name, NatureProposalKotlin.FUNCTION, distanceReceveur = distance, fqnAffiche = member.ownerFqcn)
                         KindMemberInherited.PROPERTY ->
-                            place(name, NatureProposalKotlin.PROPERTY, member.typeEcrit, distanceReceveur = distance)
+                            place(name, NatureProposalKotlin.PROPERTY, member.typeEcrit, distanceReceveur = distance, fqnAffiche = member.ownerFqcn)
                         KindMemberInherited.TYPE_NESTED ->
-                            place(name, NatureProposalKotlin.CLASSE, distanceReceveur = distance)
+                            place(name, NatureProposalKotlin.CLASSE, distanceReceveur = distance, fqnAffiche = member.ownerFqcn)
                     }
                 }
             } else {
-                for (member in receiver.type.members) placeMemberProject(member)
+                for (member in receiver.type.members) placeMemberProject(member, receiver.type.fqcn)
             }
             if (receiver.type.kind == KindTypeProject.ENUM) {
                 for (entry in receiver.type.entriesEnum) {
-                    place(entry, NatureProposalKotlin.ENUM, receiver.type.nameSimple)
+                    place(entry, NatureProposalKotlin.ENUM, receiver.type.nameSimple, fqnAffiche = receiver.type.fqcn)
                 }
             }
             // CHANTIER C1 : les implicites sont la PORTÉE UNIVERSELLE (le
             // socle commun d'`Any`) — elles rangent SOUS les extensions.
             MEMBERS_IMPLICITS.forEach { place(it, NatureProposalKotlin.FUNCTION, poidsAppelable = 3) }
             // Les membres du COMPAGNON (portée STATIQUE du conteneur).
-            for (member in receiver.type.membersCompagnon) placeMemberProject(member)
+            for (member in receiver.type.membersCompagnon) placeMemberProject(member, receiver.type.fqcn)
             // CHANTIER C1 : l'extension DU PROJET (poids 1) précède
             // l'extension de BIBLIOTHÈQUE (poids 2) — le membre du
             // récepteur reste devant (poids 0).
@@ -882,6 +898,7 @@ internal class UniversPreuves(
                     NatureProposalKotlin.FUNCTION,
                     extension.typeResultNomme,
                     poidsAppelable = 1,
+                    fqnAffiche = extension.pkgSource,
                 )
             }
             if (index != null) {
@@ -891,6 +908,10 @@ internal class UniversPreuves(
                         NatureProposalKotlin.FUNCTION,
                         extension.typeResult,
                         poidsAppelable = 2,
+                        // CHANTIER Q — le PAQUET SOURCE de l'extension (la
+                        // face Kotlin du propriétaire — `kotlin.collections`
+                        // sous `map` d'un récepteur de projet).
+                        fqnAffiche = extension.pkg,
                     )
                 }
             }
@@ -905,10 +926,12 @@ internal class UniversPreuves(
         if (detailles != null) {
             for (member in detailles) {
                 when (member.kind) {
-                    KindMemberInherited.FUNCTION -> place(member.name, NatureProposalKotlin.FUNCTION)
+                    KindMemberInherited.FUNCTION ->
+                        place(member.name, NatureProposalKotlin.FUNCTION, fqnAffiche = member.ownerFqcn)
                     KindMemberInherited.PROPERTY ->
-                        place(member.name, NatureProposalKotlin.PROPERTY, member.typeDetail)
-                    KindMemberInherited.TYPE_NESTED -> place(member.name, NatureProposalKotlin.CLASSE)
+                        place(member.name, NatureProposalKotlin.PROPERTY, member.typeDetail, fqnAffiche = member.ownerFqcn)
+                    KindMemberInherited.TYPE_NESTED ->
+                        place(member.name, NatureProposalKotlin.CLASSE, fqnAffiche = member.ownerFqcn)
                 }
             }
             // Les PROPRIÉTÉS BUILTINS des collections (étage 3d — fiche 038 :
@@ -916,14 +939,19 @@ internal class UniversPreuves(
             // KOTLIN quand l'accesseur JVM vit dans le jeu.
             BUILTINS_PROPERTIES[mappes]?.forEach { (nameJvm, nameKotlin) ->
                 if (detailles.any { it.name == nameJvm }) {
-                    place(nameKotlin, NatureProposalKotlin.PROPERTY)
+                    // CHANTIER Q — le FQN du RÉCEPTEUR (la face Kotlin du
+                    // propriétaire — `java.util.Map` ne s'affiche jamais
+                    // sous `entries` d'un récepteur Kotlin).
+                    place(nameKotlin, NatureProposalKotlin.PROPERTY, fqnAffiche = fqcn)
                 }
             }
         } else {
             viewJvm?.setComplet(mappes)?.names?.forEach { place(it, NatureProposalKotlin.FUNCTION) }
         }
-        // Les IMBRIQUÉES `$` du conteneur et de sa chaîne (vague 2c).
-        viewJvm?.imbriquesOf(mappes)?.forEach { place(it, NatureProposalKotlin.CLASSE) }
+        // Les IMBRIQUÉES `$` du conteneur et de sa chaîne (vague 2c) :
+        // CHANTIER Q — le FQN du CONTENEUR les porte (le parent DÉCLARE
+        // l'imbriquée — `Arrangement` sous `Horizontal`).
+        viewJvm?.imbriquesOf(mappes)?.forEach { place(it, NatureProposalKotlin.CLASSE, fqnAffiche = fqcn) }
         // CHANTIER C1 : la portée UNIVERSELLE après les extensions.
         MEMBERS_IMPLICITS.forEach { place(it, NatureProposalKotlin.FUNCTION, poidsAppelable = 3) }
         // Les membres du COMPAGNON du classpath — l'illisible ne propose
@@ -936,9 +964,9 @@ internal class UniversPreuves(
                 val detail = detailsCompagnon[name]
                 when (detail?.kind) {
                     KindMemberInherited.PROPERTY ->
-                        place(name, NatureProposalKotlin.PROPERTY, detail.typeDetail)
-                    KindMemberInherited.TYPE_NESTED -> place(name, NatureProposalKotlin.CLASSE)
-                    else -> place(name, NatureProposalKotlin.FUNCTION)
+                        place(name, NatureProposalKotlin.PROPERTY, detail.typeDetail, fqnAffiche = fqcn)
+                    KindMemberInherited.TYPE_NESTED -> place(name, NatureProposalKotlin.CLASSE, fqnAffiche = fqcn)
+                    else -> place(name, NatureProposalKotlin.FUNCTION, fqnAffiche = fqcn)
                 }
             }
         }
@@ -949,6 +977,9 @@ internal class UniversPreuves(
                     NatureProposalKotlin.FUNCTION,
                     extension.typeResult,
                     poidsAppelable = 2,
+                    // CHANTIER Q — le PAQUET SOURCE de l'extension (la face
+                    // Kotlin du propriétaire — `kotlin.collections` sous `map`).
+                    fqnAffiche = extension.pkg,
                 )
             }
         }
@@ -1392,10 +1423,22 @@ private fun KtDirectiveImport.nameEffectif(): String? {
  * matière interne du régime MEMBRE, convertie en
  * [jo.forge.lsp.engine.kotlin.api.PropositionKotlin] par le pipeline.
  *
+ * CHANTIER Q — le FQN DU PROPRIÉTAIRE voyage avec la proposition (le
+ * terrain : « En tapant `Arrangement.` End, Start… devrait aussi
+ * afficher le fqn comme [l'éditeur de référence] ») : la rangée à
+ * deux lignes du client y porte l'ORIGINE sous le nom
+ * (`androidx.compose.foundation.layout.Arrangement` sous `End`).
+ *
  * @property nom le nom proposé (nu) ;
  * @property nature la nature de l'entité ;
  * @property detail le détail de présentation (type écrit, type du champ,
- * type de retour d'extension), `null` sans détail démontrable.
+ * type de retour d'extension), `null` sans détail démontrable ;
+ * @property fqnAffiche le FQN D'AFFICHAGE du PROPRIÉTAIRE déclarant —
+ * le maillon de la chaîne qui DÉCLARE le membre (`Arrangement` sous
+ * `End`, `Arrangement` sous `spacedBy`), DEVISE en points (le `$`
+ * binaire `Thread$State` y devient `Thread.State`), `null` quand le
+ * déclarant n'est pas démontrable (portée universelle `Any`, jeu
+ * dégradé) — JAMAIS une invention.
  */
 internal class ProposalDetaillee(
     internal val name: String,
@@ -1403,4 +1446,5 @@ internal class ProposalDetaillee(
     internal val detail: String?,
     internal val poidsAppelable: Int = 0,
     internal val distanceReceveur: Int = 0,
+    internal val fqnAffiche: String? = null,
 )

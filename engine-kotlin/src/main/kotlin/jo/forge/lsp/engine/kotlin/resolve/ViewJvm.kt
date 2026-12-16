@@ -760,7 +760,12 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
                     MemberDetailleJvm(
                         name = member.name,
                         kind = if (member.isField) KindMemberInherited.PROPERTY else KindMemberInherited.FUNCTION,
-                        typeDetail = member.result()?.substringAfterLast('.'),
+                        // CHANTIER Q — le nom SIMPLE seul : le binaire
+                        // « conteneur$Imbriquee » y rend sa FEUILLE
+                        // (« Arrangement$Horizontal » → « Horizontal ») —
+                        // le FQN du propriétaire voyage à part.
+                        typeDetail = member.result()?.let(::nameSimpleMembre),
+                        ownerFqcn = current,
                     ),
                 )
             }
@@ -769,7 +774,8 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
                     MemberDetailleJvm(
                         name = derivee.name,
                         kind = KindMemberInherited.PROPERTY,
-                        typeDetail = derivee.typeFqcn?.substringAfterLast('.'),
+                        typeDetail = derivee.typeFqcn?.let(::nameSimpleMembre),
+                        ownerFqcn = current,
                     ),
                 )
             }
@@ -779,6 +785,16 @@ internal class ViewJvmMembers(private val entries: List<EntryClasspathKotlin>) {
         IMPLICITS_ANY.forEach { add(MemberDetailleJvm(it, KindMemberInherited.FUNCTION, null)) }
         return members.values.toList()
     }
+
+    /**
+     * Le nom SIMPLE de présentation d'un type JVM (chantier Q) : la
+     * FEUILLE après le dernier point ET le dernier dollar — le binaire
+     * `androidx.compose.foundation.layout.Arrangement$Horizontal` y rend
+     * `Horizontal` (le badge de type de la rangée à la référence), le
+     * binaire brut ne s'affiche JAMAIS.
+     */
+    private fun nameSimpleMembre(fqcn: String): String =
+        fqcn.substringAfterLast('.').substringAfterLast('$')
 
     /**
      * Cherche un membre PAR NOM sur la chaîne (vague 2c) : le premier
@@ -1180,18 +1196,27 @@ internal class CompagnonJvm(
 
 /**
  * Un membre du jeu DÉTAILLÉ (étage 3 vague 3a — fiche 045) : le nom, son
- * genre et son type de présentation (nom SIMPLE — `CharSequence`), la
- * matière des propositions de complétion membre riches.
+ * genre, son type de présentation (nom SIMPLE — `CharSequence`) et son
+ * PROPRIÉTAIRE DÉCLARANT (chantier Q — le FQN sous le nom à la facture
+ * de la référence : `Arrangement.End` porte `androidx.compose
+ * .foundation.layout.Arrangement`), la matière des propositions de
+ * complétion membre riches.
  *
  * @property nom le nom appelé ;
  * @property genre fonction ou propriété ;
- * @property typeDetail le type de présentation (nom simple), `null` sans
- * type démontrable (une fonction sans détail de signature).
+ * @property typeDetail le type de présentation (nom SIMPLE — le nom
+ * après le dernier point ET le dernier dollar : `Arrangement$Horizontal`
+ * y rend `Horizontal`, jamais le nom binaire brut), `null` sans type
+ * démontrable (une fonction sans détail de signature) ;
+ * @property proprietaireFqcn le FQCN du maillon DÉCLARANT (le propriétaire
+ * du membre sur la chaîne), `null` pour les implicites des terminaux
+ * connus.
  */
 internal class MemberDetailleJvm(
     internal val name: String,
     internal val kind: KindMemberInherited,
     internal val typeDetail: String?,
+    internal val ownerFqcn: String? = null,
 )
 
 /**
